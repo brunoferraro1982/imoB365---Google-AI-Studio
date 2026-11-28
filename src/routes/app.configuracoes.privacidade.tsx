@@ -1,45 +1,93 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { exportarDadosTenant } from "@/lib/exportacaoTenant.functions";
 import { toast } from "sonner";
-import { Download, Trash2, ShieldCheck } from "lucide-react";
+import { Download, Trash2, ShieldCheck, Building2 } from "lucide-react";
 
 export const Route = createFileRoute("/app/configuracoes/privacidade")({
   component: PrivacidadePage,
 });
 
 function PrivacidadePage() {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [exporting, setExporting] = useState(false);
+  const [exportingTenant, setExportingTenant] = useState(false);
+  const [confirmTenantOpen, setConfirmTenantOpen] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const exportarTenant = useServerFn(exportarDadosTenant);
+
+  async function exportarImobiliaria() {
+    setExportingTenant(true);
+    try {
+      const res = await exportarTenant();
+      const bytes = Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.nomeArquivo;
+      a.click();
+      URL.revokeObjectURL(url);
+      setConfirmTenantOpen(false);
+      toast.success(`Exportação concluída (${res.linhas} registros)`);
+      for (const aviso of res.avisos) toast.warning(aviso);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao exportar os dados da imobiliária");
+    } finally {
+      setExportingTenant(false);
+    }
+  }
 
   async function exportar() {
     if (!user) return;
     setExporting(true);
     try {
-      const tables = [
-        "profiles",
-        "leads",
-        "lead_interacoes",
-        "lead_mensagens",
-        "notifications",
-        "notification_prefs",
+      // Somente dados do próprio titular: leads atribuídos ao usuário, suas interações e mensagens.
+      const consultas: Array<[string, any]> = [
+        ["profiles", (supabase as any).from("profiles").select("*").eq("id", user.id)],
+        ["leads", (supabase as any).from("leads").select("*").eq("corretor_id", user.id)],
+        [
+          "lead_interacoes",
+          (supabase as any).from("lead_interacoes").select("*").eq("user_id", user.id),
+        ],
+        [
+          "lead_mensagens",
+          (supabase as any).from("lead_mensagens").select("*").eq("autor_user_id", user.id),
+        ],
+        [
+          "notifications",
+          (supabase as any).from("notifications").select("*").eq("user_id", user.id),
+        ],
+        [
+          "notification_prefs",
+          (supabase as any).from("notification_prefs").select("*").eq("user_id", user.id),
+        ],
       ];
       const dump: Record<string, unknown> = {
         exported_at: new Date().toISOString(),
         user_id: user.id,
         email: user.email,
       };
-      for (const t of tables) {
-        const q = (supabase as any).from(t).select("*");
-        const { data } =
-          t === "profiles" || t === "notification_prefs"
-            ? await q.eq(t === "profiles" ? "id" : "user_id", user.id)
-            : await q;
+      for (const [t, q] of consultas) {
+        const { data, error } = await q;
+        if (error) throw new Error(`Falha ao ler ${t}: ${error.message}`);
         dump[t] = data ?? [];
       }
       const blob = new Blob([JSON.stringify(dump, null, 2)], { type: "application/json" });
@@ -101,6 +149,51 @@ function PrivacidadePage() {
           <Download className="mr-2 h-4 w-4" /> {exporting ? "Exportando…" : "Exportar JSON"}
         </Button>
       </section>
+
+      {isAdmin && (
+        <section className="rounded-xl border bg-card p-6">
+          <div className="flex items-start gap-3">
+            <Building2 className="h-5 w-5 text-primary mt-0.5" />
+            <div>
+              <h3 className="font-semibold">Exportar dados da imobiliária</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Baixe um ZIP com um CSV por tabela (imóveis, leads, contratos, financeiro, locação e
+                empreendimentos) e um manifesto. Credenciais e chaves de integração não são
+                incluídas.
+              </p>
+            </div>
+          </div>
+          <AlertDialog open={confirmTenantOpen} onOpenChange={setConfirmTenantOpen}>
+            <AlertDialogTrigger asChild>
+              <Button className="mt-4" variant="outline">
+                <Download className="mr-2 h-4 w-4" /> Exportar todos os dados da imobiliária
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Confirmar exportação?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  O arquivo contém dados pessoais de clientes e leads. Guarde-o em local seguro e
+                  não o compartilhe por canais não controlados. Cada exportação fica registrada no
+                  histórico da imobiliária.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={exportingTenant}>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={exportingTenant}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void exportarImobiliaria();
+                  }}
+                >
+                  {exportingTenant ? "Gerando arquivo…" : "Gerar exportação"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </section>
+      )}
 
       <section className="rounded-xl border bg-card p-6">
         <h3 className="font-semibold text-destructive">Encerrar conta</h3>
