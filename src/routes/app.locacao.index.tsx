@@ -8,7 +8,25 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { moduleGuard } from "@/lib/routeGuard";
 import { formatBRL } from "@/lib/format";
 import { STATUS_LABEL, STATUS_VARIANT } from "@/lib/contratosLabels";
-import { FileText, Home, Landmark, Pencil, Receipt, Search, Trash2, Wallet } from "lucide-react";
+import {
+  Download,
+  FileText,
+  Home,
+  Landmark,
+  Pencil,
+  Receipt,
+  RefreshCw,
+  Search,
+  Trash2,
+  Wallet,
+  XCircle,
+} from "lucide-react";
+import { EncerrarLocacaoDialog } from "@/components/locacao/EncerrarLocacaoDialog";
+import { RenovarLocacaoDialog } from "@/components/locacao/RenovarLocacaoDialog";
+import type { ContratoLocacao } from "@/components/locacao/tipos";
+import { STATUS_ENCERRADOS } from "@/components/locacao/tipos";
+import { baixarCsv, montarCsv } from "@/lib/locacaoCsv";
+import { fmtDataBR } from "@/lib/locacaoDatas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -50,13 +68,36 @@ type ContratoRow = {
   valor_iptu: number | null;
   valor_condominio: number | null;
   valor_seguro: number | null;
+  imovel_id: string | null;
+  numero_parcelas: number | null;
   imovel: { titulo: string | null } | null;
 };
 
 type LinhaLocacao = ContratoRow & {
   locadores: string;
   locatarios: string;
+  /** Vindos de consulta separada: colunas da migração de encerramento (podem não existir ainda). */
+  encerrado_em: string | null;
+  encerramento_tipo: string | null;
 };
+
+/** Campos do contrato que os diálogos de encerramento/renovação precisam. */
+function paraContratoLocacao(l: LinhaLocacao): ContratoLocacao {
+  return {
+    id: l.id,
+    numero: l.numero,
+    status: l.status,
+    imovel_id: l.imovel_id,
+    titulo: l.imovel?.titulo ?? null,
+    data_fim: l.data_fim,
+    numero_parcelas: l.numero_parcelas,
+  };
+}
+
+function fmtNumeroCsv(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "";
+  return Number(n).toFixed(2).replace(".", ",");
+}
 
 type Vinculos = {
   parcelas: number;
@@ -188,19 +229,28 @@ function LocacaoIndex() {
   const [loteForm, setLoteForm] = useState<LoteForm>(LOTE_VAZIO);
   const [resumoLote, setResumoLote] = useState<ResumoLote | null>(null);
   const [bloqueio, setBloqueio] = useState<Bloqueio | null>(null);
+  const [encerrarAlvo, setEncerrarAlvo] = useState<ContratoLocacao | null>(null);
+  const [renovarAlvo, setRenovarAlvo] = useState<ContratoLocacao | null>(null);
 
   async function load() {
     if (!tenantId) return;
     setLoading(true);
-    const [contratosRes, partesRes, osRes] = await Promise.all([
+    const [contratosRes, partesRes, osRes, encerramentoRes] = await Promise.all([
       (supabase as any)
         .from("contratos")
         .select(
-          "id,numero,valor,status,data_inicio,data_fim,dia_vencimento,indice_reajuste,taxa_administracao_percentual,valor_iptu,valor_condominio,valor_seguro,imovel:imoveis(titulo)",
+          "id,numero,valor,status,data_inicio,data_fim,dia_vencimento,indice_reajuste,taxa_administracao_percentual,valor_iptu,valor_condominio,valor_seguro,imovel_id,numero_parcelas,imovel:imoveis(titulo)",
         )
         .eq("tenant_id", tenantId)
         .eq("tipo", "locacao")
         .order("created_at", { ascending: false }),
+      // Consulta separada: se a migração de encerramento ainda não foi aplicada,
+      // só esta consulta falha e a listagem continua funcionando.
+      (supabase as any)
+        .from("contratos")
+        .select("id,encerrado_em,encerramento_tipo")
+        .eq("tenant_id", tenantId)
+        .eq("tipo", "locacao"),
       (supabase as any)
         .from("contrato_partes")
         .select("contrato_id,nome,papel")
@@ -214,6 +264,21 @@ function LocacaoIndex() {
     ]);
 
     if (contratosRes.error) toast.error(contratosRes.error.message);
+    if (encerramentoRes.error)
+      toast.warning(
+        `Datas de encerramento indisponíveis (verifique a migração): ${encerramentoRes.error.message}`,
+      );
+    const encerramento = new Map<
+      string,
+      { encerrado_em: string | null; encerramento_tipo: string | null }
+    >();
+    for (const e of (encerramentoRes.data ?? []) as {
+      id: string;
+      encerrado_em: string | null;
+      encerramento_tipo: string | null;
+    }[]) {
+      encerramento.set(e.id, e);
+    }
 
     const locadores = new Map<string, string[]>();
     const locatarios = new Map<string, string[]>();
@@ -232,6 +297,8 @@ function LocacaoIndex() {
         ...c,
         locadores: (locadores.get(c.id) ?? []).join(", "),
         locatarios: (locatarios.get(c.id) ?? []).join(", "),
+        encerrado_em: encerramento.get(c.id)?.encerrado_em ?? null,
+        encerramento_tipo: encerramento.get(c.id)?.encerramento_tipo ?? null,
       })),
     );
     // Mantém apenas seleções que ainda existem na listagem.
@@ -479,6 +546,42 @@ function LocacaoIndex() {
     await aplicarLote(patch);
   }
 
+  /** Exporta as locações visíveis (após filtros) em CSV, gerado no navegador. */
+  function exportarCsv() {
+    const cabecalho = [
+      "Contrato",
+      "Imóvel",
+      "Locador",
+      "Locatário",
+      "Aluguel (R$)",
+      "Total mensal (R$)",
+      "Vencimento (dia)",
+      "Status",
+      "Vigência",
+      "Próximo reajuste",
+      "Taxa adm. (%)",
+      "Encerrado em",
+    ];
+    const corpo = filtradas.map((l) => [
+      l.numero ?? l.id.slice(0, 8),
+      l.imovel?.titulo ?? "",
+      l.locadores,
+      l.locatarios,
+      fmtNumeroCsv(l.valor),
+      fmtNumeroCsv(totalMensal(l)),
+      l.dia_vencimento ?? "",
+      STATUS_LABEL[l.status] ?? l.status,
+      `${fmtData(l.data_inicio)} a ${fmtData(l.data_fim)}`,
+      l.proxReajuste ? fmtData(l.proxReajuste) : "",
+      l.taxa_administracao_percentual === null || l.taxa_administracao_percentual === undefined
+        ? ""
+        : String(l.taxa_administracao_percentual).replace(".", ","),
+      l.encerrado_em ? fmtDataBR(l.encerrado_em) : "",
+    ]);
+    baixarCsv(`locacoes-${hoje}.csv`, montarCsv(cabecalho, corpo));
+    toast.success(`${plural(corpo.length, "locação exportada", "locações exportadas")}`);
+  }
+
   const linkEditar = { to: "/app/locacao/$id/editar" } as const;
 
   return (
@@ -488,9 +591,19 @@ function LocacaoIndex() {
           <Home className="h-6 w-6 text-primary" />
           <h1 className="text-2xl font-bold">Locação / Administração</h1>
         </div>
-        <Button asChild size="sm">
-          <Link to="/app/locacao/novo">Nova locação</Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={exportarCsv}
+            disabled={filtradas.length === 0}
+          >
+            <Download className="mr-1 h-4 w-4" /> Exportar
+          </Button>
+          <Button asChild size="sm">
+            <Link to="/app/locacao/novo">Nova locação</Link>
+          </Button>
+        </div>
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -706,6 +819,11 @@ function LocacaoIndex() {
                       <Badge variant={STATUS_VARIANT[l.status] ?? "outline"}>
                         {STATUS_LABEL[l.status] ?? l.status}
                       </Badge>
+                      {l.encerrado_em && (
+                        <div className="mt-0.5 text-[10px] text-muted-foreground">
+                          encerrada em {fmtData(l.encerrado_em)}
+                        </div>
+                      )}
                     </td>
                     <td className="px-1.5 py-1.5 whitespace-nowrap">
                       <div className="leading-tight">{fmtData(l.data_inicio)}</div>
@@ -766,6 +884,28 @@ function LocacaoIndex() {
                             <Receipt className="h-3.5 w-3.5" />
                           </Button>
                         </Link>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          title="Renovar"
+                          aria-label="Renovar"
+                          disabled={STATUS_ENCERRADOS.includes(l.status)}
+                          onClick={() => setRenovarAlvo(paraContratoLocacao(l))}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          title="Encerrar"
+                          aria-label="Encerrar"
+                          disabled={STATUS_ENCERRADOS.includes(l.status)}
+                          onClick={() => setEncerrarAlvo(paraContratoLocacao(l))}
+                        >
+                          <XCircle className="h-3.5 w-3.5" />
+                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"
@@ -908,6 +1048,21 @@ function LocacaoIndex() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <RenovarLocacaoDialog
+        open={renovarAlvo !== null}
+        onOpenChange={(o) => !o && setRenovarAlvo(null)}
+        tenantId={tenantId}
+        contrato={renovarAlvo}
+        onDone={load}
+      />
+      <EncerrarLocacaoDialog
+        open={encerrarAlvo !== null}
+        onOpenChange={(o) => !o && setEncerrarAlvo(null)}
+        tenantId={tenantId}
+        contrato={encerrarAlvo}
+        onDone={load}
+      />
 
       <ConfirmDialog />
     </div>

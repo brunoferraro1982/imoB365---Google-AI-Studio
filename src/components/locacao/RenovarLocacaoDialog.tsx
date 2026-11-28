@@ -1,0 +1,445 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import { z } from "zod";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { addMeses, fmtDataBR, isoValido, mesesEntre } from "@/lib/locacaoDatas";
+import { formatBRL } from "@/lib/format";
+import { STATUS_ENCERRADOS } from "@/components/locacao/tipos";
+import type { ContratoLocacao } from "@/components/locacao/tipos";
+
+const INDICES = ["IPCA", "IGP-M", "INPC"] as const;
+
+/** Entrada gravada em contratos.renovacoes (jsonb array). */
+export type RenovacaoRegistro = {
+  data: string;
+  prazo_meses: number;
+  reajuste: { indice: string; percentual: number };
+  termo_aditivo: string | null;
+  criado_em: string;
+};
+
+const renovarSchema = z
+  .object({
+    modo: z.enum(["prazo", "data"]),
+    prazoMeses: z
+      .number({ required_error: "Informe o prazo em meses", invalid_type_error: "Prazo inválido" })
+      .int("Prazo deve ser um número inteiro de meses")
+      .min(1, "Prazo mínimo de 1 mês")
+      .max(120, "Prazo máximo de 120 meses")
+      .optional(),
+    novaData: z.string().refine(isoValido, "Nova data de término inválida").optional(),
+    indice: z.enum(INDICES, { errorMap: () => ({ message: "Escolha o índice de reajuste" }) }),
+    percentual: z
+      .number({
+        required_error: "Informe o percentual do reajuste",
+        invalid_type_error: "Percentual inválido",
+      })
+      .min(0, "Percentual não pode ser negativo")
+      .max(100, "Percentual não pode passar de 100%"),
+    geraParcelas: z.boolean(),
+    temAditivo: z.boolean(),
+    termoAditivo: z.string().trim().max(5000, "Termo aditivo muito longo (máx. 5000 caracteres)"),
+  })
+  .superRefine((v, ctx) => {
+    if (v.modo === "prazo" && v.prazoMeses === undefined)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["prazoMeses"],
+        message: "Informe o prazo em meses",
+      });
+    if (v.modo === "data" && !v.novaData)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["novaData"],
+        message: "Informe a nova data de término",
+      });
+    if (v.temAditivo && v.termoAditivo.length < 3)
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["termoAditivo"],
+        message: "Descreva o termo aditivo (mín. 3 caracteres)",
+      });
+  });
+
+type RenovarForm = {
+  modo: "prazo" | "data";
+  prazo: string;
+  novaData: string;
+  indice: (typeof INDICES)[number];
+  percentual: string;
+  geraParcelas: boolean;
+  temAditivo: boolean;
+  termoAditivo: string;
+};
+
+const FORM_INICIAL: RenovarForm = {
+  modo: "prazo",
+  prazo: "12",
+  novaData: "",
+  indice: "IPCA",
+  percentual: "",
+  geraParcelas: true,
+  temAditivo: false,
+  termoAditivo: "",
+};
+
+/** Converte texto pt-BR ("5,5") em número; vazio vira undefined. */
+function numeroForm(texto: string): number | undefined {
+  const limpo = texto.trim().replace(",", ".");
+  if (limpo === "") return undefined;
+  return Number(limpo);
+}
+
+function arredondar2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+type Props = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  tenantId: string | null;
+  contrato: ContratoLocacao | null;
+  onDone: () => void;
+};
+
+export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, onDone }: Props) {
+  const [form, setForm] = useState<RenovarForm>(FORM_INICIAL);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  function atualizar<K extends keyof RenovarForm>(campo: K, valor: RenovarForm[K]) {
+    setForm((f) => ({ ...f, [campo]: valor }));
+  }
+
+  /** Entrada crua do formulário, validada por renovarSchema. */
+  function payload() {
+    return {
+      modo: form.modo,
+      prazoMeses: form.modo === "prazo" ? numeroForm(form.prazo) : undefined,
+      novaData: form.modo === "data" ? form.novaData : undefined,
+      indice: form.indice,
+      percentual: numeroForm(form.percentual),
+      geraParcelas: form.geraParcelas,
+      temAditivo: form.temAditivo,
+      termoAditivo: form.termoAditivo,
+    };
+  }
+
+  /** Dados derivados do formulário (para o resumo e para a gravação). */
+  function calcular(): { novaFim: string; meses: number } | string {
+    if (!contrato?.data_fim)
+      return "Contrato sem data de término cadastrada: ajuste-a na edição da locação antes de renovar.";
+    const parsed = renovarSchema.safeParse(payload());
+    if (!parsed.success) return parsed.error.issues[0]?.message ?? "Dados inválidos";
+    const v = parsed.data;
+    const fimAtual = contrato.data_fim;
+    const novaFim = v.modo === "prazo" ? addMeses(fimAtual, v.prazoMeses ?? 0) : (v.novaData ?? "");
+    if (novaFim <= fimAtual)
+      return `A nova data de término deve ser posterior a ${fmtDataBR(fimAtual)}.`;
+    const meses = v.modo === "prazo" ? (v.prazoMeses ?? 0) : mesesEntre(fimAtual, novaFim);
+    if (meses < 1) return "A nova data de término deve ser pelo menos 1 mês após a atual.";
+    return { novaFim, meses };
+  }
+
+  const calculo = calcular();
+  const resultado = typeof calculo === "string" ? null : calculo;
+
+  function resumo(): string[] {
+    if (!resultado) return [];
+    const linhas = [
+      `Nova data de término: ${fmtDataBR(resultado.novaFim)} (+${resultado.meses} mês(es)).`,
+      `Reajuste: ${form.indice} ${numeroForm(form.percentual) ?? 0}%.`,
+    ];
+    if (form.temAditivo) linhas.push("O termo aditivo será registrado no histórico de renovações.");
+    if (form.geraParcelas)
+      linhas.push(
+        `Serão geradas ${resultado.meses} parcela(s) futura(s), a partir da última parcela existente, com o valor reajustado.`,
+      );
+    return linhas;
+  }
+
+  async function confirmar() {
+    if (!tenantId || !contrato) return;
+    setErro(null);
+    const nome = contrato.numero ?? contrato.id.slice(0, 8);
+    if (STATUS_ENCERRADOS.includes(contrato.status)) {
+      setErro(`A locação ${nome} está com status ${contrato.status} e não pode ser renovada.`);
+      return;
+    }
+    if (typeof calculo === "string") {
+      setErro(calculo);
+      return;
+    }
+    const { novaFim, meses } = calculo;
+    const validado = renovarSchema.safeParse(payload());
+    if (!validado.success) {
+      setErro(validado.error.issues[0]?.message ?? "Dados inválidos");
+      return;
+    }
+    const parsed = validado.data;
+    const percentual = parsed.percentual;
+
+    setSalvando(true);
+    const concluidos: string[] = [];
+    const falha = (etapa: string, motivo: string) => {
+      setErro(
+        `${etapa}: ${motivo}. Concluído até aqui: ${concluidos.length ? concluidos.join("; ") : "nada"}.`,
+      );
+      if (concluidos.length) onDone();
+    };
+
+    try {
+      // 0) Leitura do estado atual (número de parcelas e histórico de renovações).
+      const { data: atual, error: errAtual } = await (supabase as any)
+        .from("contratos")
+        .select("numero_parcelas,renovacoes")
+        .eq("id", contrato.id)
+        .eq("tenant_id", tenantId)
+        .maybeSingle();
+      if (errAtual) return falha("Ler contrato", errAtual.message);
+      if (!atual) return falha("Ler contrato", "não encontrado ou sem permissão");
+      const historico: RenovacaoRegistro[] = Array.isArray(atual.renovacoes)
+        ? atual.renovacoes
+        : [];
+
+      // Última parcela existente: base para as parcelas futuras (número e valor).
+      let ultima: { numero: number; data_vencimento: string; valor: number } | null = null;
+      if (parsed.geraParcelas) {
+        const { data: parcelas, error: errParcelas } = await (supabase as any)
+          .from("contrato_parcelas")
+          .select("numero,data_vencimento,valor")
+          .eq("contrato_id", contrato.id)
+          .eq("tenant_id", tenantId)
+          .order("numero", { ascending: false })
+          .limit(1);
+        if (errParcelas) return falha("Ler parcelas", errParcelas.message);
+        ultima = parcelas?.[0] ?? null;
+        if (!ultima)
+          return falha(
+            "Gerar parcelas",
+            "não há parcelas para servir de base. Desmarque a geração automática ou gere as parcelas pelo contrato",
+          );
+      }
+
+      // 1) Contrato: nova data de término, número de parcelas e registro da renovação.
+      const registro: RenovacaoRegistro = {
+        data: novaFim,
+        prazo_meses: meses,
+        reajuste: { indice: parsed.indice, percentual },
+        termo_aditivo: parsed.temAditivo ? parsed.termoAditivo : null,
+        criado_em: new Date().toISOString(),
+      };
+      const { data: contratoAtualizado, error: errContrato } = await (supabase as any)
+        .from("contratos")
+        .update({
+          data_fim: novaFim,
+          numero_parcelas: (atual.numero_parcelas ?? 0) + meses,
+          renovacoes: [...historico, registro],
+        })
+        .eq("id", contrato.id)
+        .eq("tenant_id", tenantId)
+        .select("id");
+      if (errContrato) return falha("Atualizar contrato", errContrato.message);
+      if (!contratoAtualizado || contratoAtualizado.length === 0)
+        return falha("Atualizar contrato", "não encontrado ou sem permissão");
+      concluidos.push(`contrato renovado até ${fmtDataBR(novaFim)}`);
+
+      // 2) Parcelas futuras: numeração continua da última existente, valor reajustado.
+      if (parsed.geraParcelas && ultima) {
+        const base = ultima;
+        const valorBase = Number(base.valor ?? 0);
+        const valorNovo = arredondar2(valorBase * (1 + percentual / 100));
+        const linhas = Array.from({ length: meses }, (_, i) => ({
+          contrato_id: contrato.id,
+          tenant_id: tenantId,
+          numero: base.numero + i + 1,
+          data_vencimento: addMeses(base.data_vencimento, i + 1),
+          valor: valorNovo,
+          tipo: "parcela",
+          status: "pendente",
+          observacoes: `Renovação (${parsed.indice} ${percentual}%)`,
+        }));
+        const { data: inseridas, error: errInsert } = await (supabase as any)
+          .from("contrato_parcelas")
+          .insert(linhas)
+          .select("id");
+        if (errInsert) return falha("Gerar parcelas futuras", errInsert.message);
+        if (!inseridas || inseridas.length !== meses)
+          return falha("Gerar parcelas futuras", "nem todas as parcelas foram gravadas");
+        concluidos.push(`${meses} parcela(s) futura(s) gerada(s) de ${formatBRL(valorNovo)}`);
+      }
+
+      toast.success(`Locação ${nome} renovada`);
+      onDone();
+      onOpenChange(false);
+      setForm(FORM_INICIAL);
+    } catch (e) {
+      falha("Erro inesperado", e instanceof Error ? e.message : String(e));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !salvando && onOpenChange(o)}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Renovar locação {contrato?.numero ?? ""}</DialogTitle>
+          <DialogDescription>
+            Término atual: {fmtDataBR(contrato?.data_fim ?? null)}. Defina o novo prazo e o reajuste
+            aplicado.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1 sm:col-span-2">
+            <span className="text-sm font-medium">Novo término por</span>
+            <div className="flex gap-4 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="ren-modo"
+                  checked={form.modo === "prazo"}
+                  onChange={() => atualizar("modo", "prazo")}
+                />
+                Prazo em meses
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="radio"
+                  name="ren-modo"
+                  checked={form.modo === "data"}
+                  onChange={() => atualizar("modo", "data")}
+                />
+                Nova data de término
+              </label>
+            </div>
+          </div>
+          {form.modo === "prazo" ? (
+            <div className="space-y-1">
+              <label className="text-sm font-medium" htmlFor="ren-prazo">
+                Prazo (meses)
+              </label>
+              <Input
+                id="ren-prazo"
+                type="number"
+                min={1}
+                max={120}
+                value={form.prazo}
+                onChange={(e) => atualizar("prazo", e.target.value)}
+              />
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <label className="text-sm font-medium" htmlFor="ren-nova-data">
+                Nova data de término
+              </label>
+              <Input
+                id="ren-nova-data"
+                type="date"
+                value={form.novaData}
+                onChange={(e) => atualizar("novaData", e.target.value)}
+              />
+            </div>
+          )}
+          <div className="space-y-1">
+            <label className="text-sm font-medium" htmlFor="ren-indice">
+              Índice de reajuste
+            </label>
+            <select
+              id="ren-indice"
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={form.indice}
+              onChange={(e) => atualizar("indice", e.target.value as RenovarForm["indice"])}
+            >
+              {INDICES.map((i) => (
+                <option key={i} value={i}>
+                  {i}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-sm font-medium" htmlFor="ren-percentual">
+              Percentual aplicado (%)
+            </label>
+            <Input
+              id="ren-percentual"
+              inputMode="decimal"
+              placeholder="Ex.: 5,20"
+              value={form.percentual}
+              onChange={(e) => atualizar("percentual", e.target.value)}
+            />
+          </div>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={form.geraParcelas}
+              onChange={(e) => atualizar("geraParcelas", e.target.checked)}
+            />
+            Gerar parcelas futuras automaticamente
+          </label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={form.temAditivo}
+              onChange={(e) => atualizar("temAditivo", e.target.checked)}
+            />
+            Há termo aditivo nesta renovação
+          </label>
+          {form.temAditivo && (
+            <div className="space-y-1 sm:col-span-2">
+              <label className="text-sm font-medium" htmlFor="ren-aditivo">
+                Termo aditivo
+              </label>
+              <Textarea
+                id="ren-aditivo"
+                rows={3}
+                maxLength={5000}
+                value={form.termoAditivo}
+                onChange={(e) => atualizar("termoAditivo", e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+
+        {resultado ? (
+          <div className="rounded-md border bg-muted/40 p-3 text-xs">
+            <p className="mb-1 font-medium">Resumo da renovação</p>
+            <ul className="list-disc space-y-0.5 pl-5">
+              {resumo().map((linha) => (
+                <li key={linha}>{linha}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">{calculo as string}</p>
+        )}
+
+        {erro && <p className="text-sm text-destructive">{erro}</p>}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={salvando}>
+            Cancelar
+          </Button>
+          <Button onClick={confirmar} disabled={salvando}>
+            {salvando ? "Renovando…" : "Confirmar renovação"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
