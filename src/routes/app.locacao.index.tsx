@@ -8,7 +8,7 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { moduleGuard } from "@/lib/routeGuard";
 import { formatBRL } from "@/lib/format";
 import { STATUS_LABEL, STATUS_VARIANT } from "@/lib/contratosLabels";
-import { Home, Landmark, Pencil, Search, Trash2, Wallet } from "lucide-react";
+import { FileText, Home, Landmark, Pencil, Receipt, Search, Trash2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -642,11 +642,11 @@ function LocacaoIndex() {
               : "Nenhuma locação encontrada com os filtros atuais."}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full min-w-[1300px] text-sm">
-              <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
+          <div className="rounded-lg border">
+            <table className="w-full text-xs">
+              <thead className="bg-muted/50 text-left text-[10px] uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">
+                  <th className="px-1.5 py-1.5">
                     <input
                       type="checkbox"
                       className="h-4 w-4"
@@ -655,24 +655,23 @@ function LocacaoIndex() {
                       onChange={toggleTodas}
                     />
                   </th>
-                  <th className="px-3 py-2">Contrato</th>
-                  <th className="px-3 py-2">Imóvel</th>
-                  <th className="px-3 py-2">Locador</th>
-                  <th className="px-3 py-2">Locatário</th>
-                  <th className="px-3 py-2 text-right">Aluguel</th>
-                  <th className="px-3 py-2 text-right">Total mensal</th>
-                  <th className="px-3 py-2">Venc.</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Vigência</th>
-                  <th className="px-3 py-2">Próx. reajuste</th>
-                  <th className="px-3 py-2">Taxa adm.</th>
-                  <th className="px-3 py-2">Ações</th>
+                  <th className="px-1.5 py-1.5">Contrato</th>
+                  <th className="px-1.5 py-1.5">Imóvel</th>
+                  <th className="px-1.5 py-1.5">Locador</th>
+                  <th className="px-1.5 py-1.5">Locatário</th>
+                  <th className="px-1.5 py-1.5 text-right">Aluguel</th>
+                  <th className="px-1.5 py-1.5 text-right">Total mensal</th>
+                  <th className="px-1.5 py-1.5">Status</th>
+                  <th className="px-1.5 py-1.5">Vigência</th>
+                  <th className="px-1.5 py-1.5">Próx. reajuste</th>
+                  <th className="px-1.5 py-1.5">Taxa adm.</th>
+                  <th className="px-1.5 py-1.5">Ações</th>
                 </tr>
               </thead>
               <tbody>
                 {filtradas.map((l) => (
-                  <tr key={l.id} className="border-t align-top">
-                    <td className="px-3 py-2">
+                  <tr key={l.id} className="border-t align-middle hover:bg-muted/30">
+                    <td className="px-1.5 py-1.5">
                       <input
                         type="checkbox"
                         className="h-4 w-4"
@@ -681,62 +680,101 @@ function LocacaoIndex() {
                         onChange={() => toggleSelecao(l.id)}
                       />
                     </td>
-                    <td className="px-3 py-2 font-medium">{l.numero ?? l.id.slice(0, 8)}</td>
-                    <td className="px-3 py-2">{l.imovel?.titulo ?? "—"}</td>
-                    <td className="px-3 py-2">{l.locadores || "—"}</td>
-                    <td className="px-3 py-2">{l.locatarios || "—"}</td>
-                    <td className="px-3 py-2 text-right">{formatBRL(l.valor)}</td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                    <td className="px-1.5 py-1.5 font-medium">{l.numero ?? l.id.slice(0, 8)}</td>
+                    <td
+                      className="max-w-[170px] truncate px-1.5 py-1.5"
+                      title={l.imovel?.titulo ?? ""}
+                    >
+                      {l.imovel?.titulo ?? "—"}
+                    </td>
+                    <td className="max-w-[140px] truncate px-1.5 py-1.5" title={l.locadores ?? ""}>
+                      {l.locadores || "—"}
+                    </td>
+                    <td className="max-w-[140px] truncate px-1.5 py-1.5" title={l.locatarios ?? ""}>
+                      {l.locatarios || "—"}
+                    </td>
+                    <td className="px-1.5 py-1.5 text-right whitespace-nowrap">
+                      <div>{formatBRL(l.valor)}</div>
+                      <div className="text-muted-foreground">
+                        {l.dia_vencimento ? `venc. dia ${l.dia_vencimento}` : "venc. —"}
+                      </div>
+                    </td>
+                    <td className="px-1.5 py-1.5 text-right whitespace-nowrap">
                       {formatBRL(totalMensal(l))}
                     </td>
-                    <td className="px-3 py-2">
-                      {l.dia_vencimento ? `Dia ${l.dia_vencimento}` : "—"}
-                    </td>
-                    <td className="px-3 py-2">
+                    <td className="px-1.5 py-1.5">
                       <Badge variant={STATUS_VARIANT[l.status] ?? "outline"}>
                         {STATUS_LABEL[l.status] ?? l.status}
                       </Badge>
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      {fmtData(l.data_inicio)} – {fmtData(l.data_fim)}
+                    <td className="px-1.5 py-1.5 whitespace-nowrap">
+                      <div className="leading-tight">{fmtData(l.data_inicio)}</div>
+                      <div className="leading-tight text-muted-foreground">
+                        até {fmtData(l.data_fim)}
+                      </div>
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      {l.proxReajuste
-                        ? `${fmtData(l.proxReajuste)}${l.indice_reajuste ? ` · ${l.indice_reajuste}` : ""}`
-                        : "—"}
+                    <td className="px-1.5 py-1.5 whitespace-nowrap">
+                      {l.proxReajuste ? (
+                        <>
+                          <div className="leading-tight">{fmtData(l.proxReajuste)}</div>
+                          {l.indice_reajuste && (
+                            <div className="leading-tight text-muted-foreground">
+                              {l.indice_reajuste}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </td>
-                    <td className="px-3 py-2 whitespace-nowrap">
+                    <td className="px-1.5 py-1.5 whitespace-nowrap">
                       {fmtPct(l.taxa_administracao_percentual)}
                     </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap gap-2">
-                        <Link {...linkEditar} params={{ id: l.id }}>
-                          <Button size="sm" variant="outline">
-                            <Pencil className="mr-1 h-3.5 w-3.5" /> Editar
+                    <td className="px-1.5 py-1.5">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <Link
+                          {...linkEditar}
+                          params={{ id: l.id }}
+                          title="Editar"
+                          aria-label="Editar"
+                        >
+                          <Button size="icon" variant="ghost" className="h-7 w-7">
+                            <Pencil className="h-3.5 w-3.5" />
                           </Button>
                         </Link>
-                        <Link to="/app/contratos/$id" params={{ id: l.id }}>
-                          <Button size="sm" variant="outline">
-                            Abrir contrato
+                        <Link
+                          to="/app/contratos/$id"
+                          params={{ id: l.id }}
+                          title="Abrir contrato"
+                          aria-label="Abrir contrato"
+                        >
+                          <Button size="icon" variant="ghost" className="h-7 w-7">
+                            <FileText className="h-3.5 w-3.5" />
                           </Button>
                         </Link>
-                        <Link to="/app/locacao/repasses">
-                          <Button size="sm" variant="ghost">
-                            Repasses
+                        <Link to="/app/locacao/repasses" title="Repasses" aria-label="Repasses">
+                          <Button size="icon" variant="ghost" className="h-7 w-7">
+                            <Landmark className="h-3.5 w-3.5" />
                           </Button>
                         </Link>
-                        <Link to="/app/locacao/prestacao-contas">
-                          <Button size="sm" variant="ghost">
-                            Prestação de contas
+                        <Link
+                          to="/app/locacao/prestacao-contas"
+                          title="Prestação de contas"
+                          aria-label="Prestação de contas"
+                        >
+                          <Button size="icon" variant="ghost" className="h-7 w-7">
+                            <Receipt className="h-3.5 w-3.5" />
                           </Button>
                         </Link>
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
-                          className="text-destructive hover:text-destructive"
+                          className="h-7 w-7 text-destructive hover:text-destructive"
+                          title="Excluir"
+                          aria-label="Excluir"
                           onClick={() => excluirLocacao(l)}
                         >
-                          <Trash2 className="mr-1 h-3.5 w-3.5" /> Excluir
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </td>
