@@ -12,6 +12,7 @@ import {
   Palette,
   PenTool,
   Receipt,
+  ShieldCheck,
   Share2,
   Wallet,
   type LucideIcon,
@@ -23,6 +24,7 @@ import { getMetaConnectionStatus } from "@/lib/metaOAuth.functions";
 import { getCanvaConnectionStatus } from "@/lib/canvaOAuth.functions";
 import { getNfeConfigStatus } from "@/lib/nfeFocusNfe.functions";
 import { obterConfigAsaas } from "@/lib/asaas.functions";
+import { obterConfigCredito } from "@/lib/credito.functions";
 import { obterWhatsAppEvolution } from "@/lib/whatsappEvolution.functions";
 import { getTenantSmtpConfig } from "@/lib/tenantSmtp.functions";
 
@@ -72,6 +74,7 @@ function IntegracoesHubPage() {
   const fetchCanva = useServerFn(getCanvaConnectionStatus);
   const fetchNfe = useServerFn(getNfeConfigStatus);
   const fetchAsaas = useServerFn(obterConfigAsaas);
+  const fetchCredito = useServerFn(obterConfigCredito);
   const fetchWhatsApp = useServerFn(obterWhatsAppEvolution);
   const fetchSmtp = useServerFn(getTenantSmtpConfig);
 
@@ -102,6 +105,11 @@ function IntegracoesHubPage() {
   const asaasQuery = useQuery({
     queryKey: ["asaas-config-view"],
     queryFn: () => fetchAsaas(),
+    enabled: isAdmin,
+  });
+  const creditoQuery = useQuery({
+    queryKey: ["credito-config"],
+    queryFn: () => fetchCredito(),
     enabled: isAdmin,
   });
   const whatsappQuery = useQuery({
@@ -136,6 +144,19 @@ function IntegracoesHubPage() {
             d.existe && d.ativo
               ? { state: "conectado", detalhe: d.ambiente }
               : { state: "nao_configurado" },
+          ),
+    },
+    {
+      nome: "Consulta de crédito",
+      descricao: "Análise de crédito de locatários: Serasa via Asaas, LocaCheck ou outro provedor.",
+      icon: ShieldCheck,
+      to: "/app/configuracoes/integracoes/credito",
+      status: !isAdmin
+        ? { state: "nao_configurado", detalhe: "Visível apenas para administradores" }
+        : statusFromQuery(creditoQuery, (d) =>
+            d.existe && d.ativo && d.provedor !== "simulacao"
+              ? { state: "conectado", detalhe: d.provedorNome }
+              : { state: "nao_configurado", detalhe: "Usando simulação" },
           ),
     },
     {
