@@ -8,8 +8,14 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { moduleGuard } from "@/lib/routeGuard";
 import { formatBRL } from "@/lib/format";
 import { STATUS_LABEL, STATUS_VARIANT } from "@/lib/contratosLabels";
+import type { LucideIcon } from "lucide-react";
 import {
+  Archive,
+  Ban,
+  ChevronDown,
+  CircleCheck,
   Download,
+  FilePen,
   FileText,
   Home,
   Landmark,
@@ -28,8 +34,15 @@ import { STATUS_ENCERRADOS } from "@/components/locacao/tipos";
 import { baixarCsv, montarCsv } from "@/lib/locacaoCsv";
 import { fmtDataBR } from "@/lib/locacaoDatas";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -213,6 +226,17 @@ function totalMensal(l: ContratoRow): number {
 function plural(n: number, singular: string, plural: string): string {
   return `${n} ${n === 1 ? singular : plural}`;
 }
+
+/** Status em ícone (coluna compacta); o rótulo completo fica no title/aria-label. */
+const ICONE_STATUS: Record<
+  "default" | "secondary" | "outline" | "destructive",
+  { Icon: LucideIcon; className: string }
+> = {
+  default: { Icon: CircleCheck, className: "text-primary" },
+  secondary: { Icon: FilePen, className: "text-muted-foreground" },
+  outline: { Icon: Archive, className: "text-muted-foreground" },
+  destructive: { Icon: Ban, className: "text-destructive" },
+};
 
 function LocacaoIndex() {
   const { tenantId } = useAuth();
@@ -585,7 +609,7 @@ function LocacaoIndex() {
   const linkEditar = { to: "/app/locacao/$id/editar" } as const;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
+    <div className="w-full min-w-0 space-y-6 p-4 md:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Home className="h-6 w-6 text-primary" />
@@ -755,11 +779,11 @@ function LocacaoIndex() {
               : "Nenhuma locação encontrada com os filtros atuais."}
           </div>
         ) : (
-          <div className="rounded-lg border">
-            <table className="w-full text-xs">
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full table-fixed text-xs">
               <thead className="bg-muted/50 text-left text-[10px] uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th className="px-1.5 py-1.5">
+                  <th className="w-7 px-1.5 py-1.5">
                     <input
                       type="checkbox"
                       className="h-4 w-4"
@@ -768,158 +792,171 @@ function LocacaoIndex() {
                       onChange={toggleTodas}
                     />
                   </th>
-                  <th className="px-1.5 py-1.5">Contrato</th>
+                  <th className="w-[72px] px-1.5 py-1.5">Contrato</th>
                   <th className="px-1.5 py-1.5">Imóvel</th>
-                  <th className="px-1.5 py-1.5">Locador</th>
-                  <th className="px-1.5 py-1.5">Locatário</th>
-                  <th className="px-1.5 py-1.5 text-right">Aluguel</th>
-                  <th className="px-1.5 py-1.5 text-right">Total mensal</th>
-                  <th className="px-1.5 py-1.5">Status</th>
-                  <th className="px-1.5 py-1.5">Vigência</th>
-                  <th className="px-1.5 py-1.5">Próx. reajuste</th>
-                  <th className="px-1.5 py-1.5">Taxa adm.</th>
-                  <th className="px-1.5 py-1.5">Ações</th>
+                  <th className="w-[120px] px-1.5 py-1.5 xl:w-[150px]">Partes</th>
+                  <th className="w-[96px] px-1.5 py-1.5 text-right">Aluguel</th>
+                  <th className="w-[96px] px-1.5 py-1.5">Vigência</th>
+                  <th className="hidden w-[84px] px-1.5 py-1.5 xl:table-cell">Próx. reajuste</th>
+                  <th className="hidden w-[48px] px-1.5 py-1.5 xl:table-cell">Taxa</th>
+                  <th className="w-9 px-1 py-1.5">
+                    <span className="sr-only">Status</span>
+                  </th>
+                  <th className="w-[176px] px-1.5 py-1.5 text-right">Ações</th>
                 </tr>
               </thead>
               <tbody>
-                {filtradas.map((l) => (
-                  <tr key={l.id} className="border-t align-middle hover:bg-muted/30">
-                    <td className="px-1.5 py-1.5">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4"
-                        aria-label={`Selecionar locação ${l.numero ?? l.id.slice(0, 8)}`}
-                        checked={selecionados.has(l.id)}
-                        onChange={() => toggleSelecao(l.id)}
-                      />
-                    </td>
-                    <td className="px-1.5 py-1.5 font-medium">{l.numero ?? l.id.slice(0, 8)}</td>
-                    <td
-                      className="max-w-[130px] truncate px-1.5 py-1.5"
-                      title={l.imovel?.titulo ?? ""}
-                    >
-                      {l.imovel?.titulo ?? "—"}
-                    </td>
-                    <td className="max-w-[140px] truncate px-1.5 py-1.5" title={l.locadores ?? ""}>
-                      {l.locadores || "—"}
-                    </td>
-                    <td className="max-w-[140px] truncate px-1.5 py-1.5" title={l.locatarios ?? ""}>
-                      {l.locatarios || "—"}
-                    </td>
-                    <td className="px-1.5 py-1.5 text-right whitespace-nowrap">
-                      <div>{formatBRL(l.valor)}</div>
-                      <div className="text-muted-foreground">
-                        {l.dia_vencimento ? `venc. dia ${l.dia_vencimento}` : "venc. —"}
-                      </div>
-                    </td>
-                    <td className="px-1.5 py-1.5 text-right whitespace-nowrap">
-                      {formatBRL(totalMensal(l))}
-                    </td>
-                    <td className="px-1.5 py-1.5">
-                      <Badge variant={STATUS_VARIANT[l.status] ?? "outline"}>
-                        {STATUS_LABEL[l.status] ?? l.status}
-                      </Badge>
-                      {l.encerrado_em && (
-                        <div className="mt-0.5 text-[10px] text-muted-foreground">
-                          encerrada em {fmtData(l.encerrado_em)}
+                {filtradas.map((l) => {
+                  const nomeContrato = l.numero ?? l.id.slice(0, 8);
+                  const statusVariant = STATUS_VARIANT[l.status] ?? "outline";
+                  const { Icon: IconeStatus, className: classeIconeStatus } =
+                    ICONE_STATUS[statusVariant];
+                  const rotuloStatus = `${STATUS_LABEL[l.status] ?? l.status}${
+                    l.encerrado_em ? ` (encerrada em ${fmtData(l.encerrado_em)})` : ""
+                  }`;
+                  return (
+                    <tr key={l.id} className="border-t align-middle hover:bg-muted/30">
+                      <td className="px-1.5 py-1.5">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4"
+                          aria-label={`Selecionar locação ${nomeContrato}`}
+                          checked={selecionados.has(l.id)}
+                          onChange={() => toggleSelecao(l.id)}
+                        />
+                      </td>
+                      <td className="truncate px-1.5 py-1.5 font-medium" title={nomeContrato}>
+                        {nomeContrato}
+                      </td>
+                      <td className="truncate px-1.5 py-1.5" title={l.imovel?.titulo ?? ""}>
+                        {l.imovel?.titulo ?? "—"}
+                      </td>
+                      <td className="px-1.5 py-1.5">
+                        <div
+                          className="truncate"
+                          title={l.locadores ? `Locador: ${l.locadores}` : ""}
+                        >
+                          {l.locadores || "—"}
                         </div>
-                      )}
-                    </td>
-                    <td className="px-1.5 py-1.5 whitespace-nowrap">
-                      <div className="leading-tight">{fmtData(l.data_inicio)}</div>
-                      <div className="leading-tight text-muted-foreground">
-                        até {fmtData(l.data_fim)}
-                      </div>
-                    </td>
-                    <td className="px-1.5 py-1.5 whitespace-nowrap">
-                      {l.proxReajuste ? (
-                        <>
-                          <div className="leading-tight">{fmtData(l.proxReajuste)}</div>
-                          {l.indice_reajuste && (
-                            <div className="leading-tight text-muted-foreground">
-                              {l.indice_reajuste}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-1.5 py-1.5 whitespace-nowrap">
-                      {fmtPct(l.taxa_administracao_percentual)}
-                    </td>
-                    <td className="px-1.5 py-1.5">
-                      <div className="flex items-center justify-end gap-0.5">
-                        <Link
-                          {...linkEditar}
-                          params={{ id: l.id }}
-                          title="Editar"
-                          aria-label="Editar"
+                        <div
+                          className="truncate text-muted-foreground"
+                          title={l.locatarios ? `Locatário: ${l.locatarios}` : ""}
                         >
-                          <Button size="icon" variant="ghost" className="h-7 w-7">
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        </Link>
-                        <Link
-                          to="/app/contratos/$id"
-                          params={{ id: l.id }}
-                          title="Abrir contrato"
-                          aria-label="Abrir contrato"
+                          {l.locatarios || "—"}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-1.5 py-1.5 text-right">
+                        <div>{formatBRL(l.valor)}</div>
+                        <div className="text-muted-foreground">
+                          {l.dia_vencimento ? `venc. dia ${l.dia_vencimento}` : "venc. —"}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground">
+                          total {formatBRL(totalMensal(l))}
+                        </div>
+                      </td>
+                      <td className="px-1.5 py-1.5 whitespace-nowrap">
+                        <div className="leading-tight">{fmtData(l.data_inicio)}</div>
+                        <div className="leading-tight text-muted-foreground">
+                          até {fmtData(l.data_fim)}
+                        </div>
+                        {l.encerrado_em && (
+                          <div className="text-[10px] leading-tight text-muted-foreground">
+                            encerrada em {fmtData(l.encerrado_em)}
+                          </div>
+                        )}
+                      </td>
+                      <td className="hidden px-1.5 py-1.5 whitespace-nowrap xl:table-cell">
+                        {l.proxReajuste ? (
+                          <>
+                            <div className="leading-tight">{fmtData(l.proxReajuste)}</div>
+                            {l.indice_reajuste && (
+                              <div className="leading-tight text-muted-foreground">
+                                {l.indice_reajuste}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="hidden px-1.5 py-1.5 whitespace-nowrap xl:table-cell">
+                        {fmtPct(l.taxa_administracao_percentual)}
+                      </td>
+                      <td className="px-1 py-1.5 text-center">
+                        <span
+                          role="img"
+                          aria-label={rotuloStatus}
+                          title={rotuloStatus}
+                          className="inline-flex"
                         >
-                          <Button size="icon" variant="ghost" className="h-7 w-7">
-                            <FileText className="h-3.5 w-3.5" />
-                          </Button>
-                        </Link>
-                        <Link to="/app/locacao/repasses" title="Repasses" aria-label="Repasses">
-                          <Button size="icon" variant="ghost" className="h-7 w-7">
-                            <Landmark className="h-3.5 w-3.5" />
-                          </Button>
-                        </Link>
-                        <Link
-                          to="/app/locacao/prestacao-contas"
-                          title="Prestação de contas"
-                          aria-label="Prestação de contas"
-                        >
-                          <Button size="icon" variant="ghost" className="h-7 w-7">
-                            <Receipt className="h-3.5 w-3.5" />
-                          </Button>
-                        </Link>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7"
-                          title="Renovar"
-                          aria-label="Renovar"
-                          disabled={STATUS_ENCERRADOS.includes(l.status)}
-                          onClick={() => setRenovarAlvo(paraContratoLocacao(l))}
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7"
-                          title="Encerrar"
-                          aria-label="Encerrar"
-                          disabled={STATUS_ENCERRADOS.includes(l.status)}
-                          onClick={() => setEncerrarAlvo(paraContratoLocacao(l))}
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7 text-destructive hover:text-destructive"
-                          title="Excluir"
-                          aria-label="Excluir"
-                          onClick={() => excluirLocacao(l)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                          <IconeStatus className={`h-4 w-4 ${classeIconeStatus}`} />
+                        </span>
+                      </td>
+                      <td className="px-1.5 py-1.5 text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs">
+                              Ações <ChevronDown className="h-3.5 w-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-64">
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">
+                              Locação {l.numero ?? l.id.slice(0, 8)}
+                            </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem asChild>
+                              <Link {...linkEditar} params={{ id: l.id }}>
+                                <Pencil className="mr-2 h-4 w-4" /> Editar dados da locação
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/locacao/parcelas/$id" params={{ id: l.id }}>
+                                <Receipt className="mr-2 h-4 w-4" /> Parcelas e cobrança
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/contratos/$id" params={{ id: l.id }}>
+                                <FileText className="mr-2 h-4 w-4" /> Abrir contrato no Jurídico
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/locacao/repasses">
+                                <Landmark className="mr-2 h-4 w-4" /> Repasses ao proprietário
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/locacao/prestacao-contas">
+                                <Receipt className="mr-2 h-4 w-4" /> Prestação de contas
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              disabled={STATUS_ENCERRADOS.includes(l.status)}
+                              onSelect={() => setRenovarAlvo(paraContratoLocacao(l))}
+                            >
+                              <RefreshCw className="mr-2 h-4 w-4" /> Renovar locação (prazo e
+                              reajuste)
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={STATUS_ENCERRADOS.includes(l.status)}
+                              onSelect={() => setEncerrarAlvo(paraContratoLocacao(l))}
+                            >
+                              <XCircle className="mr-2 h-4 w-4" /> Encerrar locação (distrato ou
+                              término)
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onSelect={() => excluirLocacao(l)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> Excluir locação
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

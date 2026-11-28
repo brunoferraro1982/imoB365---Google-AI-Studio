@@ -9,10 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { isValidCPF, slugify, TIPO_LABEL } from "@/lib/format";
+import { type ContratoParaOcupacao, idsImoveisOcupados } from "@/lib/locacaoDisponibilidade";
 
 // Colunas que ainda não estão em types.ts (a migração é aplicada pelo dono em
 // separado). Estende o Insert/Update gerados; o cast restrito fica só nos pontos de gravação.
@@ -1344,6 +1347,138 @@ function CarregarLocacao({ contratoId }: { contratoId: string }) {
   );
 }
 
+function enderecoDoImovel(im: ImovelOpcao): string {
+  return [im.endereco_logradouro, im.endereco_numero, im.endereco_bairro, im.endereco_cidade]
+    .filter(Boolean)
+    .join(", ");
+}
+
+type AbaPartes = { value: string; label: string };
+
+// Abas da etapa Partes: procurador e cônjuge só aparecem quando se aplicam.
+function abasDasPartes(form: LocacaoForm): AbaPartes[] {
+  const abas: AbaPartes[] = [{ value: "locador", label: "Locador" }];
+  if (form.locador.representado) abas.push({ value: "procurador", label: "Procurador" });
+  if (requerConjuge(form.locador.estado_civil)) {
+    abas.push({ value: "conjuge-locador", label: "Cônjuge do locador" });
+  }
+  abas.push({ value: "locatario", label: "Locatário" });
+  if (requerConjuge(form.locatario.estado_civil)) {
+    abas.push({ value: "conjuge-locatario", label: "Cônjuge do locatário" });
+  }
+  return abas;
+}
+
+// Quais erros de validação (chaves como "locador.nome") pertencem a cada aba.
+function chavesDaAba(aba: string): (chave: string) => boolean {
+  switch (aba) {
+    case "locador":
+      return (c) =>
+        c.startsWith("locador.") &&
+        !c.startsWith("locador.procurador.") &&
+        !c.startsWith("locador.conjuge_");
+    case "procurador":
+      return (c) => c.startsWith("locador.procurador.");
+    case "conjuge-locador":
+      return (c) => c.startsWith("locador.conjuge_");
+    case "locatario":
+      return (c) => c.startsWith("locatario.") && !c.startsWith("locatario.conjuge_");
+    case "conjuge-locatario":
+      return (c) => c.startsWith("locatario.conjuge_");
+    default:
+      return () => false;
+  }
+}
+
+// Campos obrigatórios da aba (os mesmos exigidos pelo schema) e se cada um está preenchido.
+function checagensDaAba(aba: string, form: LocacaoForm): { nome: string; checagens: boolean[] } {
+  const ao3 = (v: string) => v.trim().length >= 3;
+  switch (aba) {
+    case "locador": {
+      const p = form.locador;
+      const pix = p.chave_pix.trim();
+      return {
+        nome: p.nome.trim(),
+        checagens: [
+          ao3(p.nome),
+          documentoSchema.safeParse(p.documento).success,
+          p.telefone.trim().length >= 8,
+          pix !== "" && erroChavePix(pix) === null,
+        ],
+      };
+    }
+    case "locatario": {
+      const p = form.locatario;
+      return {
+        nome: p.nome.trim(),
+        checagens: [
+          ao3(p.nome),
+          documentoSchema.safeParse(p.documento).success,
+          p.telefone.trim().length >= 8,
+        ],
+      };
+    }
+    case "procurador": {
+      const p = form.locador.procurador;
+      return {
+        nome: p.nome.trim(),
+        checagens: [ao3(p.nome), isValidCPF(p.documento), ao3(p.creci)],
+      };
+    }
+    case "conjuge-locador":
+      return {
+        nome: form.locador.conjuge_nome.trim(),
+        checagens: [ao3(form.locador.conjuge_nome)],
+      };
+    case "conjuge-locatario":
+      return {
+        nome: form.locatario.conjuge_nome.trim(),
+        checagens: [ao3(form.locatario.conjuge_nome)],
+      };
+    default:
+      return { nome: "", checagens: [] };
+  }
+}
+
+// Cabeçalho de cada aba de Partes: nome já preenchido e progresso dos obrigatórios.
+function CabecalhoParte({
+  titulo,
+  nome,
+  checagens,
+}: {
+  titulo: string;
+  nome: string;
+  checagens: boolean[];
+}) {
+  const feitos = checagens.filter(Boolean).length;
+  const total = checagens.length;
+  const completo = total > 0 && feitos === total;
+  const pct = total ? Math.round((feitos / total) * 100) : 0;
+  return (
+    <div className="space-y-2 rounded-md bg-muted/40 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{titulo}</p>
+          <p className="truncate font-medium">{nome || "Nome não informado"}</p>
+        </div>
+        <Badge variant={completo ? "default" : "outline"}>
+          {completo ? "Completo" : `${feitos} de ${total} obrigatórios`}
+        </Badge>
+      </div>
+      <div
+        className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label={`Preenchimento de ${titulo}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+      >
+        <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
 // ---------- Formulário (wizard) ----------
 
 type FormularioProps =
@@ -1363,30 +1498,55 @@ function FormularioLocacao(props: FormularioProps) {
   const [etapa, setEtapa] = useState(0);
   const [form, setForm] = useState<LocacaoForm>(inicial);
   const [erros, setErros] = useState<Record<string, string>>({});
-  const [imoveis, setImoveis] = useState<ImovelOpcao[]>(imovelAtual ? [imovelAtual] : []);
+  // Imóveis disponíveis para locação (seletor único da etapa Imóvel).
+  const [imoveis, setImoveis] = useState<ImovelOpcao[]>([]);
   const [carregandoImoveis, setCarregandoImoveis] = useState(true);
+  const [abaPartes, setAbaPartes] = useState("locador");
   const [saving, setSaving] = useState(false);
   const editando = modo === "editar";
+  const contratoIdAtual = props.modo === "editar" ? props.contratoId : null;
 
   useEffect(() => {
     if (!tenantId) return;
+    let ativo = true;
     setCarregandoImoveis(true);
-    supabase
-      .from("imoveis")
-      .select("id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco")
-      .eq("tenant_id", tenantId)
-      .eq("finalidade", "aluguel")
-      .eq("status", "ativo")
-      .order("titulo")
-      .then(({ data, error }) => {
-        if (error) toast.error("Erro ao carregar imóveis: " + error.message);
-        const lista = (data as ImovelOpcao[] | null) ?? [];
-        // Na edição, o imóvel já vinculado aparece mesmo que não esteja mais ativo para locação.
-        const incluir = imovelAtual && !lista.some((i) => i.id === imovelAtual.id);
-        setImoveis(incluir ? [imovelAtual, ...lista] : lista);
-        setCarregandoImoveis(false);
-      });
-  }, [tenantId, imovelAtual]);
+    (async () => {
+      const [resImoveis, resOutras] = await Promise.all([
+        supabase
+          .from("imoveis")
+          .select(
+            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco",
+          )
+          .eq("tenant_id", tenantId)
+          .eq("finalidade", "aluguel")
+          .eq("status", "ativo")
+          .order("titulo"),
+        // Locações de outros contratos do tenant: a regra de ocupação é aplicada em idsImoveisOcupados.
+        contratoIdAtual
+          ? supabase
+              .from("contratos")
+              .select("imovel_id,status,assinatura_status")
+              .eq("tenant_id", tenantId)
+              .eq("tipo", "locacao")
+              .neq("id", contratoIdAtual)
+              .not("imovel_id", "is", null)
+          : Promise.resolve({
+              data: [] as ContratoParaOcupacao[],
+              error: null,
+            }),
+      ]);
+      if (!ativo) return;
+      if (resImoveis.error) toast.error("Erro ao carregar imóveis: " + resImoveis.error.message);
+      if (resOutras.error) toast.error("Erro ao verificar locações: " + resOutras.error.message);
+      const ocupados = idsImoveisOcupados((resOutras.data as ContratoParaOcupacao[] | null) ?? []);
+      const lista = (resImoveis.data as ImovelOpcao[] | null) ?? [];
+      setImoveis(lista.filter((i) => !ocupados.has(i.id)));
+      setCarregandoImoveis(false);
+    })();
+    return () => {
+      ativo = false;
+    };
+  }, [tenantId, contratoIdAtual]);
 
   function set<K extends keyof LocacaoForm>(key: K, value: LocacaoForm[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -1445,11 +1605,43 @@ function FormularioLocacao(props: FormularioProps) {
       if (!mapa[chave]) mapa[chave] = issue.message;
     }
     setErros(mapa);
+    if (indice === 1) {
+      // Leva o usuário à primeira aba de Partes que tem erro.
+      const alvo = abasDasPartes(form).find((a) => Object.keys(mapa).some(chavesDaAba(a.value)));
+      if (alvo) setAbaPartes(alvo.value);
+    }
     toast.error(r.error.issues[0]?.message ?? "Verifique os campos");
     return false;
   }
 
   function proximo() {
+    if (etapa === 1) {
+      // Partes: avança uma aba por vez (locador → procurador → locatário ...).
+      const abas = abasDasPartes(form);
+      const idx = abas.findIndex((a) => a.value === abaPartesAtiva);
+      const emAba = chavesDaAba(abaPartesAtiva);
+      const r = schemasPorEtapa[1].safeParse(paraEntrada(form));
+      const mapa: Record<string, string> = {};
+      if (!r.success) {
+        for (const issue of r.error.issues) {
+          const chave = issue.path.join(".");
+          if (!mapa[chave]) mapa[chave] = issue.message;
+        }
+      }
+      const erroNaAba = Object.keys(mapa).find((k) => emAba(k));
+      if (erroNaAba) {
+        setErros(mapa);
+        toast.error(mapa[erroNaAba]);
+        return;
+      }
+      if (idx >= 0 && idx < abas.length - 1) {
+        setErros({});
+        setAbaPartes(abas[idx + 1].value);
+        return;
+      }
+      // Última aba: valida a etapa inteira antes de seguir para Valores.
+      if (!validarEtapa(etapa)) return;
+    }
     if (!validarEtapa(etapa)) return;
     setErros({});
     setEtapa((e) => Math.min(e + 1, STEPS.length - 1));
@@ -1457,10 +1649,43 @@ function FormularioLocacao(props: FormularioProps) {
 
   function voltar() {
     setErros({});
+    if (etapa === 1) {
+      const abas = abasDasPartes(form);
+      const idx = abas.findIndex((a) => a.value === abaPartesAtiva);
+      if (idx > 0) {
+        setAbaPartes(abas[idx - 1].value);
+        return;
+      }
+    }
     setEtapa((e) => Math.max(e - 1, 0));
   }
 
-  const imovelSelecionado = imoveis.find((i) => i.id === form.imovel_id);
+  // Opções do seletor: disponíveis + o imóvel já vinculado (mesmo que hoje esteja indisponível).
+  const opcoesImovel =
+    imovelAtual && !imoveis.some((i) => i.id === imovelAtual.id)
+      ? [imovelAtual, ...imoveis]
+      : imoveis;
+  const imovelSelecionado = opcoesImovel.find((i) => i.id === form.imovel_id);
+  const abasPartes = abasDasPartes(form);
+  const abaPartesAtiva = abasPartes.some((a) => a.value === abaPartes) ? abaPartes : "locador";
+  const rotuloAba = (aba: AbaPartes) => {
+    const { checagens } = checagensDaAba(aba.value, form);
+    const completo = checagens.length > 0 && checagens.every(Boolean);
+    const comErro = Object.keys(erros).some(chavesDaAba(aba.value));
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        {aba.label}
+        {completo && <Check className="h-3.5 w-3.5 text-primary" aria-label="Completo" />}
+        {comErro && (
+          <span
+            className="h-2 w-2 rounded-full bg-destructive"
+            role="img"
+            aria-label="Campos com erro"
+          />
+        )}
+      </span>
+    );
+  };
 
   async function confirmar(e: FormEvent) {
     e.preventDefault();
@@ -1721,66 +1946,58 @@ function FormularioLocacao(props: FormularioProps) {
         {etapa === 0 && (
           <section className="space-y-4">
             <h2 className="text-base font-semibold">1. Imóvel</h2>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={form.imovel_modo === "existente" ? "default" : "outline"}
-                aria-pressed={form.imovel_modo === "existente"}
-                onClick={() => set("imovel_modo", "existente")}
-              >
-                Imóvel já cadastrado
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={form.imovel_modo === "novo" ? "default" : "outline"}
-                aria-pressed={form.imovel_modo === "novo"}
-                onClick={() => set("imovel_modo", "novo")}
-              >
-                Cadastrar novo imóvel
-              </Button>
-            </div>
+            {form.imovel_modo === "novo" && (
+              <div>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0"
+                  onClick={() => set("imovel_modo", "existente")}
+                >
+                  ← Escolher imóvel já cadastrado
+                </Button>
+              </div>
+            )}
 
             {form.imovel_modo === "existente" ? (
-              <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  Imóveis do seu tenant com finalidade aluguel e status ativo.
-                </p>
-                {carregandoImoveis ? (
-                  <p className="text-sm text-muted-foreground">Carregando imóveis…</p>
-                ) : imoveis.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Nenhum imóvel disponível para locação. Cadastre um novo imóvel acima ou ajuste
-                    em Imóveis.
+              <div className="space-y-1">
+                <Label>Imóvel</Label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <select
+                    className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm md:max-w-md"
+                    value={form.imovel_id}
+                    disabled={carregandoImoveis}
+                    aria-invalid={!!erros["imovel_id"]}
+                    onChange={(e) => set("imovel_id", e.target.value)}
+                  >
+                    <option value="">
+                      {carregandoImoveis ? "Carregando imóveis…" : "Selecione um imóvel"}
+                    </option>
+                    {opcoesImovel.map((im) => (
+                      <option key={im.id} value={im.id}>
+                        {im.titulo}
+                        {imoveis.some((i) => i.id === im.id)
+                          ? ""
+                          : " (indisponível para nova locação)"}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => set("imovel_modo", "novo")}
+                  >
+                    Cadastrar novo imóvel
+                  </Button>
+                </div>
+                {!carregandoImoveis && imoveis.length === 0 && !imovelAtual && (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum imóvel disponível para locação. Cadastre um novo imóvel ou ajuste em
+                    Imóveis.
                   </p>
-                ) : (
-                  <div className="grid gap-2 md:grid-cols-2">
-                    {imoveis.map((im) => {
-                      const ativo = im.id === form.imovel_id;
-                      const endereco = [
-                        im.endereco_logradouro,
-                        im.endereco_numero,
-                        im.endereco_bairro,
-                        im.endereco_cidade,
-                      ]
-                        .filter(Boolean)
-                        .join(", ");
-                      return (
-                        <button
-                          key={im.id}
-                          type="button"
-                          onClick={() => set("imovel_id", im.id)}
-                          className={`rounded-lg border p-3 text-left text-sm transition ${
-                            ativo ? "border-primary ring-2 ring-primary/30" : "hover:bg-muted/50"
-                          }`}
-                        >
-                          <div className="font-medium">{im.titulo}</div>
-                          <div className="text-xs text-muted-foreground">{endereco || "—"}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
                 )}
                 {erros["imovel_id"] && (
                   <p className="text-xs text-destructive">{erros["imovel_id"]}</p>
@@ -1897,18 +2114,24 @@ function FormularioLocacao(props: FormularioProps) {
         )}
 
         {etapa === 1 && (
-          <section className="space-y-8">
-            <div className="grid gap-6 md:grid-cols-2">
-              <div className="space-y-3">
-                <h2 className="text-base font-semibold">2. Locador (proprietário)</h2>
-                <ParteCampos
-                  prefixo="locador"
-                  valor={form.locador}
-                  erros={erros}
-                  onChange={setLocador}
-                  chavePixObrigatoria
+          <section className="space-y-4">
+            <h2 className="text-base font-semibold">2. Partes</h2>
+            <Tabs value={abaPartesAtiva} onValueChange={setAbaPartes}>
+              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+                {abasPartes.map((aba) => (
+                  <TabsTrigger key={aba.value} value={aba.value} className="whitespace-normal">
+                    {rotuloAba(aba)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+
+              <TabsContent value="locador" className="space-y-4">
+                <CabecalhoParte
+                  titulo="Locador (proprietário)"
+                  nome={form.locador.nome}
+                  checagens={checagensDaAba("locador", form).checagens}
                 />
-                <div className="flex items-center justify-between rounded-md border p-3">
+                <div className="flex items-center justify-between gap-3 rounded-md border p-3">
                   <div>
                     <Label htmlFor="representado">Representado por procurador?</Label>
                     <p className="text-xs text-muted-foreground">
@@ -1923,9 +2146,23 @@ function FormularioLocacao(props: FormularioProps) {
                     }
                   />
                 </div>
-                {form.locador.representado && (
+                <ParteCampos
+                  prefixo="locador"
+                  valor={form.locador}
+                  erros={erros}
+                  onChange={setLocador}
+                  chavePixObrigatoria
+                />
+              </TabsContent>
+
+              {form.locador.representado && (
+                <TabsContent value="procurador" className="space-y-4">
+                  <CabecalhoParte
+                    titulo="Procurador do locador"
+                    nome={form.locador.procurador.nome}
+                    checagens={checagensDaAba("procurador", form).checagens}
+                  />
                   <div className="space-y-3 rounded-md border border-dashed p-3">
-                    <h3 className="text-sm font-semibold">Procurador</h3>
                     <Campo label="Nome completo" erro={erros["locador.procurador.nome"]}>
                       <Input
                         value={form.locador.procurador.nome}
@@ -1939,7 +2176,7 @@ function FormularioLocacao(props: FormularioProps) {
                         onChange={(e) => setProcurador("documento", e.target.value)}
                       />
                     </Campo>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid gap-3 sm:grid-cols-2">
                       <Campo label="RG (número)" erro={erros["locador.procurador.rg"]}>
                         <Input
                           value={form.locador.procurador.rg}
@@ -1961,19 +2198,57 @@ function FormularioLocacao(props: FormularioProps) {
                       />
                     </Campo>
                   </div>
-                )}
-              </div>
+                </TabsContent>
+              )}
 
-              <div className="space-y-3">
-                <h2 className="text-base font-semibold">Locatário (inquilino)</h2>
+              {requerConjuge(form.locador.estado_civil) && (
+                <TabsContent value="conjuge-locador" className="space-y-4">
+                  <CabecalhoParte
+                    titulo="Cônjuge do locador"
+                    nome={form.locador.conjuge_nome}
+                    checagens={checagensDaAba("conjuge-locador", form).checagens}
+                  />
+                  <ParteCampos
+                    prefixo="locador"
+                    secao="conjuge"
+                    valor={form.locador}
+                    erros={erros}
+                    onChange={setLocador}
+                  />
+                </TabsContent>
+              )}
+
+              <TabsContent value="locatario" className="space-y-4">
+                <CabecalhoParte
+                  titulo="Locatário (inquilino)"
+                  nome={form.locatario.nome}
+                  checagens={checagensDaAba("locatario", form).checagens}
+                />
                 <ParteCampos
                   prefixo="locatario"
                   valor={form.locatario}
                   erros={erros}
                   onChange={setLocatario}
                 />
-              </div>
-            </div>
+              </TabsContent>
+
+              {requerConjuge(form.locatario.estado_civil) && (
+                <TabsContent value="conjuge-locatario" className="space-y-4">
+                  <CabecalhoParte
+                    titulo="Cônjuge do locatário"
+                    nome={form.locatario.conjuge_nome}
+                    checagens={checagensDaAba("conjuge-locatario", form).checagens}
+                  />
+                  <ParteCampos
+                    prefixo="locatario"
+                    secao="conjuge"
+                    valor={form.locatario}
+                    erros={erros}
+                    onChange={setLocatario}
+                  />
+                </TabsContent>
+              )}
+            </Tabs>
           </section>
         )}
 
@@ -2466,12 +2741,15 @@ function ParteCampos({
   prefixo,
   onChange,
   chavePixObrigatoria = false,
+  secao = "principal",
 }: {
   valor: ParteBaseForm;
   erros: Record<string, string>;
   prefixo: string;
   onChange: (k: keyof ParteBaseForm, v: string) => void;
   chavePixObrigatoria?: boolean;
+  // Cada aba de Partes mostra ou os dados da parte ou os dados do cônjuge.
+  secao?: "principal" | "conjuge";
 }) {
   const erro = (campo: string) => erros[`${prefixo}.${campo}`];
   const [buscandoCep, setBuscandoCep] = useState(false);
@@ -2494,139 +2772,149 @@ function ParteCampos({
 
   return (
     <div className="space-y-3">
-      <Campo label="Nome completo" erro={erro("nome")}>
-        <Input value={valor.nome} onChange={(e) => onChange("nome", e.target.value)} />
-      </Campo>
-      <div className="grid grid-cols-2 gap-2">
-        <Campo label="Nacionalidade" erro={erro("nacionalidade")}>
-          <Input
-            value={valor.nacionalidade}
-            onChange={(e) => onChange("nacionalidade", e.target.value)}
-          />
-        </Campo>
-        <Campo label="Estado civil" erro={erro("estado_civil")}>
-          <select
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            value={valor.estado_civil}
-            onChange={(e) => onChange("estado_civil", e.target.value)}
+      {secao === "principal" && (
+        <>
+          <Campo label="Nome completo" erro={erro("nome")}>
+            <Input value={valor.nome} onChange={(e) => onChange("nome", e.target.value)} />
+          </Campo>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Campo label="Nacionalidade" erro={erro("nacionalidade")}>
+              <Input
+                value={valor.nacionalidade}
+                onChange={(e) => onChange("nacionalidade", e.target.value)}
+              />
+            </Campo>
+            <Campo label="Estado civil" erro={erro("estado_civil")}>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={valor.estado_civil}
+                onChange={(e) => onChange("estado_civil", e.target.value)}
+              >
+                {ESTADO_CIVIL_OPCOES.map((op) => (
+                  <option key={op || "vazio"} value={op}>
+                    {op || "Não informado"}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </div>
+          <Campo label="Profissão" erro={erro("profissao")}>
+            <Input
+              value={valor.profissao}
+              onChange={(e) => onChange("profissao", e.target.value)}
+            />
+          </Campo>
+          <Campo label="CPF / CNPJ" erro={erro("documento")}>
+            <Input
+              value={valor.documento}
+              onChange={(e) => onChange("documento", e.target.value)}
+            />
+          </Campo>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Campo label="RG (número)" erro={erro("rg")}>
+              <Input value={valor.rg} onChange={(e) => onChange("rg", e.target.value)} />
+            </Campo>
+            <Campo label="Órgão expedidor" erro={erro("rg_orgao")}>
+              <Input
+                placeholder="Ex.: SSP/SP"
+                value={valor.rg_orgao}
+                onChange={(e) => onChange("rg_orgao", e.target.value)}
+              />
+            </Campo>
+          </div>
+          <Campo label="Data de nascimento" erro={erro("data_nascimento")}>
+            <Input
+              type="date"
+              value={valor.data_nascimento}
+              onChange={(e) => onChange("data_nascimento", e.target.value)}
+            />
+          </Campo>
+
+          <div className="space-y-3 rounded-md border border-dashed p-3">
+            <h4 className="text-sm font-semibold">Endereço</h4>
+            <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+              <Campo label="CEP" erro={erro("cep")}>
+                <Input
+                  inputMode="numeric"
+                  placeholder="00000-000"
+                  value={valor.cep}
+                  onChange={(e) => onChange("cep", e.target.value)}
+                />
+              </Campo>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={buscarCep}
+                disabled={!cepCompleto || buscandoCep}
+              >
+                {buscandoCep ? "Buscando…" : "Buscar CEP"}
+              </Button>
+            </div>
+            <Campo label="Logradouro" erro={erro("logradouro")}>
+              <Input
+                value={valor.logradouro}
+                onChange={(e) => onChange("logradouro", e.target.value)}
+              />
+            </Campo>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Campo label="Número" erro={erro("numero")}>
+                <Input value={valor.numero} onChange={(e) => onChange("numero", e.target.value)} />
+              </Campo>
+              <Campo label="Complemento" erro={erro("complemento")}>
+                <Input
+                  value={valor.complemento}
+                  onChange={(e) => onChange("complemento", e.target.value)}
+                />
+              </Campo>
+            </div>
+            <Campo label="Bairro" erro={erro("bairro")}>
+              <Input value={valor.bairro} onChange={(e) => onChange("bairro", e.target.value)} />
+            </Campo>
+            <div className="grid grid-cols-[1fr_96px] gap-2">
+              <Campo label="Cidade" erro={erro("cidade")}>
+                <Input value={valor.cidade} onChange={(e) => onChange("cidade", e.target.value)} />
+              </Campo>
+              <Campo label="UF" erro={erro("uf")}>
+                <Input
+                  maxLength={2}
+                  placeholder="SP"
+                  value={valor.uf}
+                  onChange={(e) => onChange("uf", e.target.value.toUpperCase())}
+                />
+              </Campo>
+            </div>
+          </div>
+
+          <Campo
+            label={chavePixObrigatoria ? "Chave PIX para repasse *" : "Chave PIX (opcional)"}
+            erro={erro("chave_pix")}
           >
-            {ESTADO_CIVIL_OPCOES.map((op) => (
-              <option key={op || "vazio"} value={op}>
-                {op || "Não informado"}
-              </option>
-            ))}
-          </select>
-        </Campo>
-      </div>
-      <Campo label="Profissão" erro={erro("profissao")}>
-        <Input value={valor.profissao} onChange={(e) => onChange("profissao", e.target.value)} />
-      </Campo>
-      <Campo label="CPF / CNPJ" erro={erro("documento")}>
-        <Input value={valor.documento} onChange={(e) => onChange("documento", e.target.value)} />
-      </Campo>
-      <div className="grid grid-cols-2 gap-2">
-        <Campo label="RG (número)" erro={erro("rg")}>
-          <Input value={valor.rg} onChange={(e) => onChange("rg", e.target.value)} />
-        </Campo>
-        <Campo label="Órgão expedidor" erro={erro("rg_orgao")}>
-          <Input
-            placeholder="Ex.: SSP/SP"
-            value={valor.rg_orgao}
-            onChange={(e) => onChange("rg_orgao", e.target.value)}
-          />
-        </Campo>
-      </div>
-      <Campo label="Data de nascimento" erro={erro("data_nascimento")}>
-        <Input
-          type="date"
-          value={valor.data_nascimento}
-          onChange={(e) => onChange("data_nascimento", e.target.value)}
-        />
-      </Campo>
-
-      <div className="space-y-3 rounded-md border border-dashed p-3">
-        <h4 className="text-sm font-semibold">Endereço</h4>
-        <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-          <Campo label="CEP" erro={erro("cep")}>
             <Input
-              inputMode="numeric"
-              placeholder="00000-000"
-              value={valor.cep}
-              onChange={(e) => onChange("cep", e.target.value)}
+              placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
+              value={valor.chave_pix}
+              onChange={(e) => onChange("chave_pix", e.target.value)}
+            />
+            {chavePixObrigatoria && (
+              <p className="text-xs text-muted-foreground">
+                Conta do proprietário que recebe o repasse dos aluguéis.
+              </p>
+            )}
+          </Campo>
+          <Campo label="E-mail" erro={erro("email")}>
+            <Input
+              type="email"
+              value={valor.email}
+              onChange={(e) => onChange("email", e.target.value)}
             />
           </Campo>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={buscarCep}
-            disabled={!cepCompleto || buscandoCep}
-          >
-            {buscandoCep ? "Buscando…" : "Buscar CEP"}
-          </Button>
-        </div>
-        <Campo label="Logradouro" erro={erro("logradouro")}>
-          <Input
-            value={valor.logradouro}
-            onChange={(e) => onChange("logradouro", e.target.value)}
-          />
-        </Campo>
-        <div className="grid grid-cols-[1fr_1fr] gap-2">
-          <Campo label="Número" erro={erro("numero")}>
-            <Input value={valor.numero} onChange={(e) => onChange("numero", e.target.value)} />
+          <Campo label="Telefone" erro={erro("telefone")}>
+            <Input value={valor.telefone} onChange={(e) => onChange("telefone", e.target.value)} />
           </Campo>
-          <Campo label="Complemento" erro={erro("complemento")}>
-            <Input
-              value={valor.complemento}
-              onChange={(e) => onChange("complemento", e.target.value)}
-            />
-          </Campo>
-        </div>
-        <Campo label="Bairro" erro={erro("bairro")}>
-          <Input value={valor.bairro} onChange={(e) => onChange("bairro", e.target.value)} />
-        </Campo>
-        <div className="grid grid-cols-[1fr_96px] gap-2">
-          <Campo label="Cidade" erro={erro("cidade")}>
-            <Input value={valor.cidade} onChange={(e) => onChange("cidade", e.target.value)} />
-          </Campo>
-          <Campo label="UF" erro={erro("uf")}>
-            <Input
-              maxLength={2}
-              placeholder="SP"
-              value={valor.uf}
-              onChange={(e) => onChange("uf", e.target.value.toUpperCase())}
-            />
-          </Campo>
-        </div>
-      </div>
+        </>
+      )}
 
-      <Campo
-        label={chavePixObrigatoria ? "Chave PIX para repasse *" : "Chave PIX (opcional)"}
-        erro={erro("chave_pix")}
-      >
-        <Input
-          placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
-          value={valor.chave_pix}
-          onChange={(e) => onChange("chave_pix", e.target.value)}
-        />
-        {chavePixObrigatoria && (
-          <p className="text-xs text-muted-foreground">
-            Conta do proprietário que recebe o repasse dos aluguéis.
-          </p>
-        )}
-      </Campo>
-      <Campo label="E-mail" erro={erro("email")}>
-        <Input
-          type="email"
-          value={valor.email}
-          onChange={(e) => onChange("email", e.target.value)}
-        />
-      </Campo>
-      <Campo label="Telefone" erro={erro("telefone")}>
-        <Input value={valor.telefone} onChange={(e) => onChange("telefone", e.target.value)} />
-      </Campo>
-
-      {comConjuge && (
+      {secao === "conjuge" && comConjuge && (
         <div className="space-y-3 rounded-md border border-primary/40 p-3">
           <h4 className="text-sm font-semibold">Cônjuge</h4>
           <Campo label="Nome completo" erro={erro("conjuge_nome")}>
@@ -2635,7 +2923,7 @@ function ParteCampos({
               onChange={(e) => onChange("conjuge_nome", e.target.value)}
             />
           </Campo>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <Campo label="CPF" erro={erro("conjuge_documento")}>
               <Input
                 inputMode="numeric"
@@ -2650,7 +2938,7 @@ function ParteCampos({
               />
             </Campo>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <Campo label="Data de nascimento" erro={erro("conjuge_data_nascimento")}>
               <Input
                 type="date"
@@ -2665,7 +2953,7 @@ function ParteCampos({
               />
             </Campo>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             <Campo label="E-mail" erro={erro("conjuge_email")}>
               <Input
                 type="email"
