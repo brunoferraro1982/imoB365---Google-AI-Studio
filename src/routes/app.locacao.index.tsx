@@ -235,7 +235,7 @@ function LocacaoIndex() {
   async function load() {
     if (!tenantId) return;
     setLoading(true);
-    const [contratosRes, partesRes, osRes, encerramentoRes] = await Promise.all([
+    const [contratosRes, encerramentoRes, partesRes, osRes] = await Promise.all([
       (supabase as any)
         .from("contratos")
         .select(
@@ -795,7 +795,7 @@ function LocacaoIndex() {
                     </td>
                     <td className="px-1.5 py-1.5 font-medium">{l.numero ?? l.id.slice(0, 8)}</td>
                     <td
-                      className="max-w-[170px] truncate px-1.5 py-1.5"
+                      className="max-w-[130px] truncate px-1.5 py-1.5"
                       title={l.imovel?.titulo ?? ""}
                     >
                       {l.imovel?.titulo ?? "—"}
