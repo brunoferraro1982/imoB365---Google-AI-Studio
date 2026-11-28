@@ -31,7 +31,52 @@ type Contrato = {
   data_inicio: string | null;
   assinatura_status: string | null;
   updated_at: string;
+  imovel: {
+    titulo: string | null;
+    endereco_logradouro: string | null;
+    endereco_numero: string | null;
+    endereco_bairro: string | null;
+    endereco_cidade: string | null;
+  } | null;
+  partes: { nome: string | null; papel: string }[] | null;
 };
+
+const normalizar = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+/** Texto pesquisável do contrato: número, tipo, status, imóvel, endereço e nomes das partes. */
+function textoBusca(c: Contrato): string {
+  return normalizar(
+    [
+      c.numero,
+      TIPO_LABEL[c.tipo] ?? c.tipo,
+      STATUS_LABEL[c.status] ?? c.status,
+      c.imovel?.titulo,
+      c.imovel?.endereco_logradouro,
+      c.imovel?.endereco_numero,
+      c.imovel?.endereco_bairro,
+      c.imovel?.endereco_cidade,
+      ...(c.partes ?? []).map((p) => p.nome),
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
+}
+
+/** Nomes do locador e do locatário, para identificar o contrato nas sugestões. */
+function resumoPartes(c: Contrato): string {
+  const nomes = (papel: string) =>
+    (c.partes ?? [])
+      .filter((p) => p.papel === papel && p.nome)
+      .map((p) => p.nome)
+      .join(", ");
+  const loc = nomes("locador");
+  const lat = nomes("locatario");
+  return [loc && `Locador: ${loc}`, lat && `Locatário: ${lat}`].filter(Boolean).join(" · ");
+}
 
 function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
@@ -51,6 +96,7 @@ function ContratosList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [buscaFocada, setBuscaFocada] = useState(false);
   const [filterTipo, setFilterTipo] = useState("");
 
   async function load() {
@@ -61,7 +107,9 @@ function ContratosList() {
     }
     const { data, error } = await (supabase as any)
       .from("contratos")
-      .select("id,numero,tipo,status,valor,data_inicio,assinatura_status,updated_at,etapa_atual")
+      .select(
+        "id,numero,tipo,status,valor,data_inicio,assinatura_status,updated_at,etapa_atual,imovel:imoveis(titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade),partes:contrato_partes(nome,papel)",
+      )
       .eq("tenant_id", tenantId)
       .order("updated_at", { ascending: false });
     if (error) toast.error(error.message);
@@ -99,12 +147,10 @@ function ContratosList() {
   const assinados = items.filter((c) => c.assinatura_status === "assinado_total").length;
 
   // Filtering
+  const termos = normalizar(search).split(/\s+/).filter(Boolean);
   const filtered = items.filter((c) => {
-    const q = search.toLowerCase().trim();
-    const matchSearch =
-      !q ||
-      (c.numero ?? "").toLowerCase().includes(q) ||
-      (TIPO_LABEL[c.tipo] ?? c.tipo).toLowerCase().includes(q);
+    const texto = textoBusca(c);
+    const matchSearch = termos.every((t) => texto.includes(t));
     const matchStatus = !filterStatus || c.status === filterStatus;
     const matchTipo = !filterTipo || c.tipo === filterTipo;
     return matchSearch && matchStatus && matchTipo;
@@ -153,12 +199,53 @@ function ContratosList() {
 
       {/* Filtros */}
       <div className="mb-4 flex flex-wrap gap-3">
-        <Input
-          placeholder="Buscar por número ou tipo…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
-        />
+        <div className="relative w-full max-w-md">
+          <Input
+            placeholder="Buscar por número, nome do locador ou locatário, imóvel ou endereço…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onFocus={() => setBuscaFocada(true)}
+            onBlur={() => setBuscaFocada(false)}
+            aria-label="Buscar contratos"
+          />
+          {buscaFocada && termos.length > 0 && (
+            <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-80 overflow-auto rounded-md border bg-popover shadow-lg">
+              {filtered.length === 0 ? (
+                <p className="px-3 py-2 text-sm text-muted-foreground">
+                  Nenhum contrato encontrado para &quot;{search}&quot;.
+                </p>
+              ) : (
+                <>
+                  <p className="px-3 pt-2 text-xs text-muted-foreground">
+                    {filtered.length} resultado(s) — clique para abrir
+                  </p>
+                  {filtered.slice(0, 8).map((c) => (
+                    <Link
+                      key={c.id}
+                      to="/app/contratos/$id"
+                      params={{ id: c.id }}
+                      onMouseDown={(e) => e.preventDefault()}
+                      className="block border-t px-3 py-2 text-sm hover:bg-muted/60"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium">
+                          {c.numero ?? "Sem número"} · {TIPO_LABEL[c.tipo] ?? c.tipo}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {STATUS_LABEL[c.status] ?? c.status}
+                        </span>
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {c.imovel?.titulo ?? "Sem imóvel"}
+                        {resumoPartes(c) && ` · ${resumoPartes(c)}`}
+                      </div>
+                    </Link>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+        </div>
         <select
           className="h-10 rounded-md border border-input bg-background px-3 text-sm"
           value={filterStatus}
