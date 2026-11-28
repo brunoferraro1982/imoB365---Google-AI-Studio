@@ -179,6 +179,41 @@ export async function testarConexaoEvolution(input: {
   return { estado: "conectado", mensagem: "Instância conectada", numeroConectado };
 }
 
+export type EnvioTextoResult = { ok: true } | { ok: false; motivo: string };
+
+/**
+ * Envia uma mensagem de texto pela instância (Evolution API v2:
+ * POST {url}/message/sendText/{instance}, body { number, text }).
+ * Nunca lança e nunca devolve o corpo da resposta (pode ecoar dados/chave).
+ * Timeout de EVOLUTION_TIMEOUT_MS por envio; sem seguir redirecionamentos.
+ */
+export async function enviarTextoEvolution(input: {
+  baseUrl: string;
+  instanceName: string;
+  apiKey: string;
+  numero: string;
+  texto: string;
+}): Promise<EnvioTextoResult> {
+  const instancia = encodeURIComponent(input.instanceName);
+  try {
+    const res = await fetch(`${input.baseUrl}/message/sendText/${instancia}`, {
+      method: "POST",
+      headers: {
+        apikey: input.apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ number: input.numero, text: input.texto }),
+      redirect: "error",
+      signal: AbortSignal.timeout(EVOLUTION_TIMEOUT_MS),
+    });
+    if (!res.ok) return { ok: false, motivo: `Evolution API respondeu com status ${res.status}` };
+    return { ok: true };
+  } catch {
+    return { ok: false, motivo: "Falha de rede ou tempo esgotado ao enviar pela Evolution API" };
+  }
+}
+
 export type ClienteEvolutionTenant = {
   instanceUrl: string;
   instanceName: string;
@@ -186,12 +221,13 @@ export type ClienteEvolutionTenant = {
   numero: string | null;
   mensagemBoasVindas: string | null;
   testarConexao: () => Promise<EvolutionTestResult>;
+  enviarTexto: (numero: string, texto: string) => Promise<EnvioTextoResult>;
 };
 
 /**
- * Carrega o cliente Evolution do tenant (uso server-side, ex.: régua de
- * cobrança futura). Retorna null se o canal não existir, estiver inativo
- * ou sem URL/instância/chave. Não envia mensagens por si só.
+ * Carrega o cliente Evolution do tenant (uso server-side). Retorna null se o
+ * canal não existir, estiver inativo ou sem URL/instância/chave. Só envia
+ * mensagens quando `enviarTexto` for chamado explicitamente.
  */
 export async function getClienteEvolutionDoTenant(
   tenantId: string,
@@ -217,5 +253,7 @@ export async function getClienteEvolutionDoTenant(
     numero: cfg.numero ?? null,
     mensagemBoasVindas: cfg.mensagem_boas_vindas ?? null,
     testarConexao: () => testarConexaoEvolution({ baseUrl: instanceUrl, instanceName, apiKey }),
+    enviarTexto: (numero, texto) =>
+      enviarTextoEvolution({ baseUrl: instanceUrl, instanceName, apiKey, numero, texto }),
   };
 }
