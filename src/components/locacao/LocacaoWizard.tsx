@@ -11,11 +11,11 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { STATUS_ENCERRADOS } from "@/components/locacao/tipos";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { isValidCPF, slugify, TIPO_LABEL } from "@/lib/format";
+import { type ContratoParaOcupacao, idsImoveisOcupados } from "@/lib/locacaoDisponibilidade";
 
 // Colunas que ainda não estão em types.ts (a migração é aplicada pelo dono em
 // separado). Estende o Insert/Update gerados; o cast restrito fica só nos pontos de gravação.
@@ -1498,10 +1498,9 @@ function FormularioLocacao(props: FormularioProps) {
   const [etapa, setEtapa] = useState(0);
   const [form, setForm] = useState<LocacaoForm>(inicial);
   const [erros, setErros] = useState<Record<string, string>>({});
-  // Lista de imóveis disponíveis: só é usada no cadastro novo ou ao "Trocar imóvel" na edição.
+  // Imóveis disponíveis para locação (seletor único da etapa Imóvel).
   const [imoveis, setImoveis] = useState<ImovelOpcao[]>([]);
   const [carregandoImoveis, setCarregandoImoveis] = useState(true);
-  const [trocandoImovel, setTrocandoImovel] = useState(false);
   const [abaPartes, setAbaPartes] = useState("locador");
   const [saving, setSaving] = useState(false);
   const editando = modo === "editar";
@@ -1509,12 +1508,10 @@ function FormularioLocacao(props: FormularioProps) {
 
   useEffect(() => {
     if (!tenantId) return;
-    // Edição sem troca de imóvel: não lista nada, só mostra o imóvel já vinculado.
-    if (editando && !trocandoImovel) return;
     let ativo = true;
     setCarregandoImoveis(true);
     (async () => {
-      const [resImoveis, resOcupados] = await Promise.all([
+      const [resImoveis, resOutras] = await Promise.all([
         supabase
           .from("imoveis")
           .select(
@@ -1524,38 +1521,32 @@ function FormularioLocacao(props: FormularioProps) {
           .eq("finalidade", "aluguel")
           .eq("status", "ativo")
           .order("titulo"),
-        // Imóveis que já têm outra locação não encerrada (exceto a deste contrato).
+        // Locações de outros contratos do tenant: a regra de ocupação é aplicada em idsImoveisOcupados.
         contratoIdAtual
           ? supabase
               .from("contratos")
-              .select("imovel_id,status")
+              .select("imovel_id,status,assinatura_status")
               .eq("tenant_id", tenantId)
               .eq("tipo", "locacao")
               .neq("id", contratoIdAtual)
               .not("imovel_id", "is", null)
           : Promise.resolve({
-              data: [] as { imovel_id: string | null; status: string }[],
+              data: [] as ContratoParaOcupacao[],
               error: null,
             }),
       ]);
       if (!ativo) return;
       if (resImoveis.error) toast.error("Erro ao carregar imóveis: " + resImoveis.error.message);
-      if (resOcupados.error)
-        toast.error("Erro ao verificar locações: " + resOcupados.error.message);
-      const ocupados = new Set(
-        (resOcupados.data ?? [])
-          .filter((c) => c.imovel_id && !STATUS_ENCERRADOS.includes(c.status))
-          .map((c) => c.imovel_id as string),
-      );
+      if (resOutras.error) toast.error("Erro ao verificar locações: " + resOutras.error.message);
+      const ocupados = idsImoveisOcupados((resOutras.data as ContratoParaOcupacao[] | null) ?? []);
       const lista = (resImoveis.data as ImovelOpcao[] | null) ?? [];
-      // O imóvel já vinculado aparece no cartão próprio; a lista traz só as alternativas.
-      setImoveis(lista.filter((i) => !ocupados.has(i.id) && i.id !== imovelAtual?.id));
+      setImoveis(lista.filter((i) => !ocupados.has(i.id)));
       setCarregandoImoveis(false);
     })();
     return () => {
       ativo = false;
     };
-  }, [tenantId, imovelAtual, editando, trocandoImovel, contratoIdAtual]);
+  }, [tenantId, contratoIdAtual]);
 
   function set<K extends keyof LocacaoForm>(key: K, value: LocacaoForm[K]) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -1634,9 +1625,12 @@ function FormularioLocacao(props: FormularioProps) {
     setEtapa((e) => Math.max(e - 1, 0));
   }
 
-  const imovelSelecionado = [imovelAtual, ...imoveis].find(
-    (i): i is ImovelOpcao => !!i && i.id === form.imovel_id,
-  );
+  // Opções do seletor: disponíveis + o imóvel já vinculado (mesmo que hoje esteja indisponível).
+  const opcoesImovel =
+    imovelAtual && !imoveis.some((i) => i.id === imovelAtual.id)
+      ? [imovelAtual, ...imoveis]
+      : imoveis;
+  const imovelSelecionado = opcoesImovel.find((i) => i.id === form.imovel_id);
   const abasPartes = abasDasPartes(form);
   const abaPartesAtiva = abasPartes.some((a) => a.value === abaPartes) ? abaPartes : "locador";
   const rotuloAba = (aba: AbaPartes) => {
@@ -1917,122 +1911,58 @@ function FormularioLocacao(props: FormularioProps) {
         {etapa === 0 && (
           <section className="space-y-4">
             <h2 className="text-base font-semibold">1. Imóvel</h2>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={form.imovel_modo === "existente" ? "default" : "outline"}
-                aria-pressed={form.imovel_modo === "existente"}
-                onClick={() => set("imovel_modo", "existente")}
-              >
-                Imóvel já cadastrado
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={form.imovel_modo === "novo" ? "default" : "outline"}
-                aria-pressed={form.imovel_modo === "novo"}
-                onClick={() => set("imovel_modo", "novo")}
-              >
-                Cadastrar novo imóvel
-              </Button>
-            </div>
+            {form.imovel_modo === "novo" && (
+              <div>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0"
+                  onClick={() => set("imovel_modo", "existente")}
+                >
+                  ← Escolher imóvel já cadastrado
+                </Button>
+              </div>
+            )}
 
             {form.imovel_modo === "existente" ? (
-              <div className="space-y-3">
-                {editando && !trocandoImovel ? (
-                  imovelSelecionado ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary p-3 ring-2 ring-primary/30">
-                      <div className="min-w-0">
-                        <div className="font-medium">{imovelSelecionado.titulo}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {enderecoDoImovel(imovelSelecionado) || "—"}
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setTrocandoImovel(true)}
-                      >
-                        Trocar imóvel
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3">
-                      <p className="text-sm text-muted-foreground">
-                        Nenhum imóvel vinculado a esta locação.
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setTrocandoImovel(true)}
-                      >
-                        Escolher imóvel
-                      </Button>
-                    </div>
-                  )
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        {editando
-                          ? "Imóveis disponíveis para locação. Imóveis com outra locação não encerrada não aparecem."
-                          : "Imóveis do seu tenant com finalidade aluguel e status ativo."}
-                      </p>
-                      {editando && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setTrocandoImovel(false)}
-                        >
-                          Cancelar
-                        </Button>
-                      )}
-                    </div>
-                    {carregandoImoveis ? (
-                      <p className="text-sm text-muted-foreground">Carregando imóveis…</p>
-                    ) : imoveis.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">
-                        Nenhum imóvel disponível para locação. Cadastre um novo imóvel acima ou
-                        ajuste em Imóveis.
-                      </p>
-                    ) : (
-                      <div className="grid gap-2 md:grid-cols-2">
-                        {imoveis.map((im) => {
-                          const ativo = im.id === form.imovel_id;
-                          const endereco = [
-                            im.endereco_logradouro,
-                            im.endereco_numero,
-                            im.endereco_bairro,
-                            im.endereco_cidade,
-                          ]
-                            .filter(Boolean)
-                            .join(", ");
-                          return (
-                            <button
-                              key={im.id}
-                              type="button"
-                              onClick={() => {
-                                set("imovel_id", im.id);
-                                if (editando) setTrocandoImovel(false);
-                              }}
-                              className={`rounded-lg border p-3 text-left text-sm transition ${
-                                ativo
-                                  ? "border-primary ring-2 ring-primary/30"
-                                  : "hover:bg-muted/50"
-                              }`}
-                            >
-                              <div className="font-medium">{im.titulo}</div>
-                              <div className="text-xs text-muted-foreground">{endereco || "—"}</div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </>
+              <div className="space-y-1">
+                <Label>Imóvel</Label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <select
+                    className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm md:max-w-md"
+                    value={form.imovel_id}
+                    disabled={carregandoImoveis}
+                    aria-invalid={!!erros["imovel_id"]}
+                    onChange={(e) => set("imovel_id", e.target.value)}
+                  >
+                    <option value="">
+                      {carregandoImoveis ? "Carregando imóveis…" : "Selecione um imóvel"}
+                    </option>
+                    {opcoesImovel.map((im) => (
+                      <option key={im.id} value={im.id}>
+                        {im.titulo}
+                        {imoveis.some((i) => i.id === im.id)
+                          ? ""
+                          : " (indisponível para nova locação)"}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    onClick={() => set("imovel_modo", "novo")}
+                  >
+                    Cadastrar novo imóvel
+                  </Button>
+                </div>
+                {!carregandoImoveis && imoveis.length === 0 && !imovelAtual && (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum imóvel disponível para locação. Cadastre um novo imóvel ou ajuste em
+                    Imóveis.
+                  </p>
                 )}
                 {erros["imovel_id"] && (
                   <p className="text-xs text-destructive">{erros["imovel_id"]}</p>
