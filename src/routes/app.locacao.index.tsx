@@ -1,5 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,10 +9,18 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { moduleGuard } from "@/lib/routeGuard";
 import { formatBRL } from "@/lib/format";
 import { STATUS_LABEL, STATUS_VARIANT } from "@/lib/contratosLabels";
+import {
+  FILTROS_ALERTA,
+  obterAlertasLocacao,
+  type AlertasLocacao,
+  type FiltroAlerta,
+} from "@/lib/alertasLocacao.functions";
 import type { LucideIcon } from "lucide-react";
 import {
+  AlertTriangle,
   Archive,
   Ban,
+  CalendarClock,
   ChevronDown,
   CircleCheck,
   Download,
@@ -23,6 +32,7 @@ import {
   Receipt,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
   Wallet,
   XCircle,
@@ -32,7 +42,7 @@ import { RenovarLocacaoDialog } from "@/components/locacao/RenovarLocacaoDialog"
 import type { ContratoLocacao } from "@/components/locacao/tipos";
 import { STATUS_ENCERRADOS } from "@/components/locacao/tipos";
 import { baixarCsv, montarCsv } from "@/lib/locacaoCsv";
-import { fmtDataBR } from "@/lib/locacaoDatas";
+import { fmtDataBR, proximoAniversario } from "@/lib/locacaoDatas";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -65,8 +75,84 @@ import {
 export const Route = createFileRoute("/app/locacao/")({
   // Mesma permissão das sub-rotas de locação (repasses e prestação de contas).
   beforeLoad: moduleGuard("financeiro"),
+  // ?filtro= aplica um filtro da listagem (vindo dos cards de alerta). Valor desconhecido é ignorado.
+  validateSearch: (raw: Record<string, unknown>): { filtro?: FiltroAlerta } => {
+    const valor = raw.filtro;
+    return (FILTROS_ALERTA as readonly string[]).includes(valor as string)
+      ? { filtro: valor as FiltroAlerta }
+      : {};
+  },
   component: LocacaoIndex,
 });
+
+const ROTULO_FILTRO: Record<FiltroAlerta, string> = {
+  atrasadas: "Com recebimento atrasado",
+  aReceberMes: "Com recebimento a vencer neste mês",
+  reajusteAtrasado: "Com reajuste atrasado",
+  reajuste60: "Com reajuste em 60 dias",
+  renovacaoVencida: "Com renovação vencida",
+  venc60: "Vencendo em 60 dias",
+};
+
+const ROTULO_GARANTIA: Record<string, string> = {
+  caucao: "Caução",
+  fiador: "Fiador",
+  seguro_fianca: "Seguro fiança",
+  titulo_capitalizacao: "Título de capitalização",
+  seguro_incendio: "Seguro incêndio",
+};
+
+const LIMITE_RELATIVO = 60;
+
+/** Card de alerta: contagem principal, detalhe e link opcional para a listagem filtrada. */
+function CardAlerta({
+  titulo,
+  valor,
+  detalhe,
+  icone: Icone,
+  destaque,
+  link,
+}: {
+  titulo: string;
+  valor: string;
+  detalhe: ReactNode;
+  icone: LucideIcon;
+  destaque?: boolean;
+  link?: {
+    to: "/app/locacao" | "/app/locacao/repasses" | "/app/locacao/prestacao-contas";
+    filtro?: FiltroAlerta;
+    rotulo: string;
+  };
+}) {
+  return (
+    <div
+      className={`flex flex-col rounded-xl border bg-card p-5 ${
+        destaque ? "border-destructive/50" : ""
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          {titulo}
+        </p>
+        <Icone
+          className={`h-4 w-4 ${destaque ? "text-destructive" : "text-muted-foreground"}`}
+          aria-hidden
+        />
+      </div>
+      <p className={`mt-2 text-2xl font-bold ${destaque ? "text-destructive" : ""}`}>{valor}</p>
+      <div className="mt-1 text-xs text-muted-foreground">{detalhe}</div>
+      {link && (
+        <Link
+          to={link.to}
+          search={link.filtro ? { filtro: link.filtro } : undefined}
+          className="mt-3 inline-block text-xs font-medium text-primary hover:underline"
+        >
+          {link.rotulo}
+        </Link>
+      )}
+    </div>
+  );
+}
 
 type ContratoRow = {
   id: string;
@@ -198,27 +284,6 @@ function fmtPct(n: number | null | undefined): string {
   return `${Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 }
 
-function diasNoMes(ano: number, mesIndex: number): number {
-  return new Date(ano, mesIndex + 1, 0).getDate();
-}
-
-/**
- * Próxima data de aniversário do contrato (mesmo dia/mês de data_inicio) a partir de hoje.
- * Dia 29-31 em meses curtos cai no último dia do mês. Retorna YYYY-MM-DD ou null.
- */
-function proximoAniversario(dataInicio: string | null, hoje: string): string | null {
-  if (!dataInicio) return null;
-  const [, m, d] = dataInicio.split("-").map(Number);
-  const [anoHoje] = hoje.split("-").map(Number);
-  if (!m || !d || !anoHoje) return null;
-  for (const ano of [anoHoje, anoHoje + 1]) {
-    const dia = Math.min(d, diasNoMes(ano, m - 1));
-    const iso = `${ano}-${String(m).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
-    if (iso >= hoje) return iso;
-  }
-  return null;
-}
-
 function totalMensal(l: ContratoRow): number {
   return (l.valor ?? 0) + (l.valor_iptu ?? 0) + (l.valor_condominio ?? 0) + (l.valor_seguro ?? 0);
 }
@@ -246,8 +311,13 @@ function LocacaoIndex() {
   const [loading, setLoading] = useState(true);
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState("");
-  const [venc60, setVenc60] = useState(false);
-  const [reajuste60, setReajuste60] = useState(false);
+  // Filtro de alerta vem da URL (?filtro=); os checkboxes "Vencendo em 60 dias" e
+  // "Com próximo reajuste em 60 dias" usam o mesmo parâmetro.
+  const { filtro } = Route.useSearch();
+  const navigate = useNavigate();
+  const buscarAlertas = useServerFn(obterAlertasLocacao);
+  const [alertas, setAlertas] = useState<AlertasLocacao | null>(null);
+  const [erroAlertas, setErroAlertas] = useState<string | null>(null);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [loteAberto, setLoteAberto] = useState(false);
   const [loteForm, setLoteForm] = useState<LoteForm>(LOTE_VAZIO);
@@ -256,9 +326,19 @@ function LocacaoIndex() {
   const [encerrarAlvo, setEncerrarAlvo] = useState<ContratoLocacao | null>(null);
   const [renovarAlvo, setRenovarAlvo] = useState<ContratoLocacao | null>(null);
 
+  async function carregarAlertas() {
+    try {
+      setAlertas(await buscarAlertas());
+      setErroAlertas(null);
+    } catch (e) {
+      setErroAlertas(e instanceof Error ? e.message : "Não foi possível carregar os alertas.");
+    }
+  }
+
   async function load() {
     if (!tenantId) return;
     setLoading(true);
+    void carregarAlertas();
     const [contratosRes, encerramentoRes, partesRes, osRes] = await Promise.all([
       (supabase as any)
         .from("contratos")
@@ -337,7 +417,6 @@ function LocacaoIndex() {
   }, [tenantId]);
 
   const hoje = isoLocal(new Date());
-  const limite60 = isoLocal(new Date(Date.now() + 60 * 24 * 60 * 60 * 1000));
 
   const linhasCalc = useMemo(
     () =>
@@ -348,22 +427,26 @@ function LocacaoIndex() {
     [linhas, hoje],
   );
 
+  // Conjunto de contratos do filtro de alerta, calculado no servidor (mesma regra dos cards).
+  const idsDoFiltro = useMemo(
+    () => (filtro && alertas ? new Set(alertas.contratosPorFiltro[filtro]) : null),
+    [filtro, alertas],
+  );
+
   const filtradas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
     return linhasCalc.filter((l) => {
       if (filtroStatus && l.status !== filtroStatus) return false;
-      if (venc60 && !(l.data_fim && l.data_fim >= hoje && l.data_fim <= limite60)) return false;
-      if (reajuste60 && !(l.proxReajuste && l.proxReajuste >= hoje && l.proxReajuste <= limite60))
-        return false;
+      if (filtro && !idsDoFiltro?.has(l.id)) return false;
       if (termo) {
         const texto = `${l.numero ?? ""} ${l.imovel?.titulo ?? ""} ${l.locatarios}`.toLowerCase();
         if (!texto.includes(termo)) return false;
       }
       return true;
     });
-  }, [linhasCalc, busca, filtroStatus, venc60, reajuste60, hoje, limite60]);
+  }, [linhasCalc, busca, filtroStatus, filtro, idsDoFiltro]);
 
-  const hasFiltros = busca !== "" || filtroStatus !== "" || venc60 || reajuste60;
+  const hasFiltros = busca !== "" || filtroStatus !== "" || filtro !== undefined;
   const todasMarcadas = filtradas.length > 0 && filtradas.every((l) => selecionados.has(l.id));
   const qtdSelecionados = selecionados.size;
 
@@ -630,39 +713,108 @@ function LocacaoIndex() {
         </div>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-xl border bg-card p-5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Contratos de locação
-          </p>
-          <p className="mt-2 text-2xl font-bold">{linhas.length}</p>
+      <section aria-label="Alertas da locação" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold">Alertas da locação</h2>
+          {alertas && (
+            <span className="text-xs text-muted-foreground">
+              Situação em {fmtData(alertas.hoje)}
+            </span>
+          )}
         </div>
-        <div className="rounded-xl border bg-card p-5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Ordens de serviço abertas
-          </p>
-          <p className="mt-2 text-2xl font-bold">{osAbertas}</p>
-          <Link
-            to="/app/locacao/prestacao-contas"
-            className="mt-1 inline-block text-xs text-primary hover:underline"
-          >
-            Ver prestação de contas
-          </Link>
+        {erroAlertas && <p className="text-sm text-destructive">{erroAlertas}</p>}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <CardAlerta
+            titulo="Recebimentos atrasados"
+            icone={AlertTriangle}
+            valor={alertas ? `${alertas.recebimentos.atrasadas.quantidade}` : "—"}
+            destaque={(alertas?.recebimentos.atrasadas.quantidade ?? 0) > 0}
+            detalhe={
+              alertas
+                ? `${plural(alertas.recebimentos.atrasadas.quantidade, "parcela", "parcelas")} · ${formatBRL(alertas.recebimentos.atrasadas.valor)} em atraso · ${plural(alertas.recebimentos.atrasadas.contratos, "contrato", "contratos")}`
+                : "Carregando…"
+            }
+            link={{ to: "/app/locacao", filtro: "atrasadas", rotulo: "Ver contratos atrasados" }}
+          />
+          <CardAlerta
+            titulo="A receber neste mês"
+            icone={Wallet}
+            valor={alertas ? `${alertas.recebimentos.aReceberMes.quantidade}` : "—"}
+            detalhe={
+              alertas
+                ? `${plural(alertas.recebimentos.aReceberMes.quantidade, "parcela", "parcelas")} · ${formatBRL(alertas.recebimentos.aReceberMes.valor)} ainda não vencidas`
+                : "Carregando…"
+            }
+            link={{ to: "/app/locacao", filtro: "aReceberMes", rotulo: "Ver contratos do mês" }}
+          />
+          <CardAlerta
+            titulo="Repasses pendentes"
+            icone={Landmark}
+            valor={alertas ? `${alertas.repasses.pendentes}` : "—"}
+            destaque={(alertas?.repasses.atrasados ?? 0) > 0}
+            detalhe={
+              alertas
+                ? `${plural(alertas.repasses.atrasados, "atrasado", "atrasados")} de meses anteriores`
+                : "Carregando…"
+            }
+            link={{ to: "/app/locacao/repasses", rotulo: "Ver repasses" }}
+          />
+          <CardAlerta
+            titulo="Reajustes"
+            icone={RefreshCw}
+            valor={alertas ? `${alertas.reajustes.atrasados}` : "—"}
+            destaque={(alertas?.reajustes.atrasados ?? 0) > 0}
+            detalhe={
+              alertas
+                ? `atrasados · ${alertas.reajustes.em60} com reajuste em até ${LIMITE_RELATIVO} dias`
+                : "Carregando…"
+            }
+            link={{
+              to: "/app/locacao",
+              filtro: "reajusteAtrasado",
+              rotulo: "Ver reajustes atrasados",
+            }}
+          />
+          <CardAlerta
+            titulo="Renovações"
+            icone={CalendarClock}
+            valor={alertas ? `${alertas.renovacoes.vencidas}` : "—"}
+            destaque={(alertas?.renovacoes.vencidas ?? 0) > 0}
+            detalhe={
+              alertas
+                ? `vencidas · ${alertas.renovacoes.em60} vencem em até ${LIMITE_RELATIVO} dias`
+                : "Carregando…"
+            }
+            link={{
+              to: "/app/locacao",
+              filtro: "renovacaoVencida",
+              rotulo: "Ver renovações vencidas",
+            }}
+          />
+          <CardAlerta
+            titulo="Garantias ativas"
+            icone={ShieldCheck}
+            valor={alertas ? `${alertas.garantias.ativas}` : "—"}
+            detalhe={
+              alertas
+                ? [
+                    Object.entries(alertas.garantias.porTipo)
+                      .map(([tipo, qtd]) => `${ROTULO_GARANTIA[tipo] ?? tipo}: ${qtd}`)
+                      .join(" · ") || "Nenhuma garantia cadastrada",
+                    `${alertas.garantias.vencidas} vencida(s)`,
+                  ].join(" · ")
+                : "Carregando…"
+            }
+          />
+          <CardAlerta
+            titulo="Ordens de serviço abertas"
+            icone={Receipt}
+            valor={`${osAbertas}`}
+            detalhe="Manutenções ainda não concluídas"
+            link={{ to: "/app/locacao/prestacao-contas", rotulo: "Ver prestação de contas" }}
+          />
         </div>
-        <div className="rounded-xl border bg-card p-5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Repasses ao proprietário
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Geração mensal, taxa de administração e status ficam em Repasses.
-          </p>
-          <Link to="/app/locacao/repasses">
-            <Button size="sm" variant="outline" className="mt-3">
-              <Landmark className="mr-1 h-4 w-4" /> Ver repasses
-            </Button>
-          </Link>
-        </div>
-      </div>
+      </section>
 
       <section className="space-y-4 rounded-xl border bg-card p-4 md:p-6">
         <div className="flex flex-wrap items-center gap-3">
@@ -690,8 +842,13 @@ function LocacaoIndex() {
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
-              checked={venc60}
-              onChange={(e) => setVenc60(e.target.checked)}
+              checked={filtro === "venc60"}
+              onChange={(e) =>
+                navigate({
+                  to: "/app/locacao",
+                  search: e.target.checked ? { filtro: "venc60" } : {},
+                })
+              }
               className="h-4 w-4"
             />
             Vencendo em 60 dias
@@ -699,12 +856,22 @@ function LocacaoIndex() {
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
-              checked={reajuste60}
-              onChange={(e) => setReajuste60(e.target.checked)}
+              checked={filtro === "reajuste60"}
+              onChange={(e) =>
+                navigate({
+                  to: "/app/locacao",
+                  search: e.target.checked ? { filtro: "reajuste60" } : {},
+                })
+              }
               className="h-4 w-4"
             />
             Com próximo reajuste em 60 dias
           </label>
+          {filtro && (
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              {ROTULO_FILTRO[filtro]}
+            </span>
+          )}
           {hasFiltros && (
             <Button
               variant="ghost"
@@ -713,8 +880,7 @@ function LocacaoIndex() {
               onClick={() => {
                 setBusca("");
                 setFiltroStatus("");
-                setVenc60(false);
-                setReajuste60(false);
+                navigate({ to: "/app/locacao", search: {} });
               }}
             >
               Limpar filtros
