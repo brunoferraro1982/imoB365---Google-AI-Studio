@@ -85,7 +85,7 @@ function AnaliseRiscoPage() {
     const resultado = gerarAnaliseRisco(cleanCpf);
     setAnalise(resultado);
     setConsultando(false);
-    toast.success("Consulta à API Serasa Experian concluída!");
+    toast.success("Simulação concluída (score derivado do CPF, sem consulta a bureau).");
 
     if (leadId) {
       const lead = leads.find((l) => l.id === leadId);
@@ -94,7 +94,7 @@ function AnaliseRiscoPage() {
         tenant_id: tenantId,
         user_id: user?.id ?? null,
         tipo: "nota",
-        conteudo: `🤖 [Consulta Automática Serasa] CPF: ${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}. Score Obtido: ${resultado.score} - Recomendação: ${resultado.status}. Detalhes: ${resultado.pendencias}`,
+        conteudo: `🤖 [Simulação de risco] CPF: ${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}. Score Obtido: ${resultado.score} - Recomendação: ${resultado.status}. Detalhes: ${resultado.pendencias}`,
       });
       if (error) toast.error("Consulta concluída, mas não foi possível registrar no lead.");
       else if (lead) toast.success(`Registrado na timeline de ${lead.nome}.`);
@@ -168,7 +168,7 @@ function AnaliseRiscoPage() {
           <div className="flex items-center justify-between print:hidden">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Fingerprint className="h-3.5 w-3.5 text-primary/60" />
-              Conexão Segura Serasa Experian v3.2
+              Simulação
             </div>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => window.print()}>
               <Printer className="h-3.5 w-3.5" />

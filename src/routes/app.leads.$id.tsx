@@ -130,14 +130,14 @@ function LeadDetail() {
     setSerasaPendencias(alerts);
     setSerasaConsultado(true);
     setVerificandoCredito(false);
-    toast.success("Consulta à API Serasa Experian concluída!");
+    toast.success("Simulação concluída (score derivado do CPF, sem consulta a bureau).");
 
     // Grava histórico automaticamente
     await update(
       {},
       {
         tipo: "nota",
-        conteudo: `🤖 [Consulta Automática Serasa] CPF: ${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}. Score Obtido: ${score} - Recomendação: ${status}. Detalhes: ${alerts}`,
+        conteudo: `🤖 [Simulação de risco] CPF: ${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}. Score Obtido: ${score} - Recomendação: ${status}. Detalhes: ${alerts}`,
       },
     );
   }
@@ -632,7 +632,7 @@ function LeadDetail() {
 
                   <div className="text-[9px] text-muted-foreground/75 leading-tight flex items-center gap-1">
                     <Fingerprint className="h-3 w-3 text-primary/45" />
-                    <span>Conexão Segura Serasa Experian v3.2</span>
+                    <span>Simulação</span>
                   </div>
                 </div>
               )}
