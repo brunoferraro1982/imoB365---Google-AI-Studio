@@ -38,6 +38,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { maskCPF, isValidCPF } from "@/lib/format";
 import { gerarAnaliseRisco, type AnaliseRisco } from "@/lib/creditScore";
+import { consultarCreditoLocatario, type ConsultaCreditoView } from "@/lib/credito.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/app/leads/analise-risco")({
@@ -57,6 +61,9 @@ function AnaliseRiscoPage() {
   const [leads, setLeads] = useState<{ id: string; nome: string }[]>([]);
   const [consultando, setConsultando] = useState(false);
   const [analise, setAnalise] = useState<AnaliseRisco | null>(null);
+  const [consentimento, setConsentimento] = useState(false);
+  const [consultaReal, setConsultaReal] = useState<ConsultaCreditoView | null>(null);
+  const consultarFn = useServerFn(consultarCreditoLocatario);
 
   useEffect(() => {
     if (!tenantId) return;
@@ -80,12 +87,39 @@ function AnaliseRiscoPage() {
       toast.error("CPF inválido.");
       return;
     }
+    if (!consentimento) {
+      toast.error("Registre o consentimento do proponente antes de consultar.");
+      return;
+    }
     setConsultando(true);
-    await new Promise((resolve) => setTimeout(resolve, 1400));
-    const resultado = gerarAnaliseRisco(cleanCpf);
-    setAnalise(resultado);
+    let retorno: ConsultaCreditoView;
+    try {
+      retorno = await consultarFn({
+        data: { cpf: cleanCpf, consentimento: true, parteId: null },
+      });
+    } catch (err: any) {
+      setConsultando(false);
+      toast.error(err?.message ?? "Não foi possível consultar o crédito.");
+      return;
+    }
     setConsultando(false);
-    toast.success("Simulação concluída (score derivado do CPF, sem consulta a bureau).");
+
+    const cpfMascarado = `${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}`;
+    let conteudo: string;
+    if (retorno.simulado) {
+      const resultado = gerarAnaliseRisco(cleanCpf);
+      setAnalise(resultado);
+      setConsultaReal(null);
+      toast.success("Simulação concluída (score derivado do CPF, sem consulta a bureau).");
+      conteudo = `🤖 [Simulação de risco] CPF: ${cpfMascarado}. Score Obtido: ${resultado.score} - Recomendação: ${resultado.status}. Detalhes: ${resultado.pendencias}`;
+    } else {
+      setAnalise(null);
+      setConsultaReal(retorno);
+      toast.success(`Consulta concluída via ${retorno.provedorNome}.`);
+      const scoreTxt =
+        retorno.resultado.score !== null ? `Score: ${retorno.resultado.score}. ` : "";
+      conteudo = `🤖 [Consulta de crédito - ${retorno.provedorNome}] CPF: ${cpfMascarado}. ${scoreTxt}${retorno.resultado.resumo}`;
+    }
 
     if (leadId) {
       const lead = leads.find((l) => l.id === leadId);
@@ -94,7 +128,7 @@ function AnaliseRiscoPage() {
         tenant_id: tenantId,
         user_id: user?.id ?? null,
         tipo: "nota",
-        conteudo: `🤖 [Simulação de risco] CPF: ${cleanCpf.slice(0, 3)}.***.***-${cleanCpf.slice(9)}. Score Obtido: ${resultado.score} - Recomendação: ${resultado.status}. Detalhes: ${resultado.pendencias}`,
+        conteudo,
       });
       if (error) toast.error("Consulta concluída, mas não foi possível registrar no lead.");
       else if (lead) toast.success(`Registrado na timeline de ${lead.nome}.`);
@@ -152,7 +186,11 @@ function AnaliseRiscoPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={consultar} disabled={consultando || !cpf} className="gap-2">
+          <Button
+            onClick={consultar}
+            disabled={consultando || !cpf || !consentimento}
+            className="gap-2"
+          >
             {consultando ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -161,7 +199,39 @@ function AnaliseRiscoPage() {
             {consultando ? "Consultando…" : "Consultar"}
           </Button>
         </div>
+        <div className="mt-4 flex items-start gap-2">
+          <Checkbox
+            id="analise-consentimento"
+            checked={consentimento}
+            onCheckedChange={(v) => setConsentimento(v === true)}
+            disabled={consultando}
+          />
+          <Label htmlFor="analise-consentimento" className="text-xs font-normal leading-snug">
+            O proponente autorizou esta consulta de crédito com a finalidade de análise da locação
+            (LGPD).
+          </Label>
+        </div>
       </div>
+
+      {consultaReal && !consultaReal.simulado && (
+        <div className="mt-6 space-y-3 rounded-xl border border-border bg-card p-6 shadow-sm print:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge>{consultaReal.provedorNome}</Badge>
+            {consultaReal.resultado.score !== null && (
+              <span className="text-sm font-medium">Score: {consultaReal.resultado.score}</span>
+            )}
+          </div>
+          <p className="text-sm">{consultaReal.resultado.resumo}</p>
+          {consultaReal.resultado.pendencias.map((p) => (
+            <p key={p} className="text-sm text-muted-foreground">
+              {p}
+            </p>
+          ))}
+          <p className="text-xs text-muted-foreground">
+            Consulta registrada no histórico de auditoria, com CPF mascarado.
+          </p>
+        </div>
+      )}
 
       {analise && cor && (
         <div className="mt-6 animate-fade-in space-y-6">

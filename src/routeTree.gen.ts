@@ -204,6 +204,7 @@ import { Route as AppContratosChecklistNovoRouteImport } from './routes/app.cont
 import { Route as AppContratosIdImprimirRouteImport } from './routes/app.contratos.$id_.imprimir'
 import { Route as AppConfiguracoesIntegracoesWhatsappRouteImport } from './routes/app.configuracoes.integracoes.whatsapp'
 import { Route as AppConfiguracoesIntegracoesEmailRouteImport } from './routes/app.configuracoes.integracoes.email'
+import { Route as AppConfiguracoesIntegracoesCreditoRouteImport } from './routes/app.configuracoes.integracoes.credito'
 import { Route as AppConfiguracoesIntegracoesAsaasRouteImport } from './routes/app.configuracoes.integracoes.asaas'
 import { Route as AppConfiguracoesIntegracoesBancariasMercadopagoRouteImport } from './routes/app.configuracoes.integracoes-bancarias.mercadopago'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api.public.webhooks.meta'
@@ -1244,6 +1245,12 @@ const AppConfiguracoesIntegracoesEmailRoute =
     path: '/integracoes/email',
     getParentRoute: () => AppConfiguracoesRoute,
   } as any)
+const AppConfiguracoesIntegracoesCreditoRoute =
+  AppConfiguracoesIntegracoesCreditoRouteImport.update({
+    id: '/integracoes/credito',
+    path: '/integracoes/credito',
+    getParentRoute: () => AppConfiguracoesRoute,
+  } as any)
 const AppConfiguracoesIntegracoesAsaasRoute =
   AppConfiguracoesIntegracoesAsaasRouteImport.update({
     id: '/integracoes/asaas',
@@ -1675,6 +1682,7 @@ export interface FileRoutesByFullPath {
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/app/configuracoes/integracoes-bancarias/mercadopago': typeof AppConfiguracoesIntegracoesBancariasMercadopagoRoute
   '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
+  '/app/configuracoes/integracoes/credito': typeof AppConfiguracoesIntegracoesCreditoRoute
   '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
   '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id/imprimir': typeof AppContratosIdImprimirRoute
@@ -1904,6 +1912,7 @@ export interface FileRoutesByTo {
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/app/configuracoes/integracoes-bancarias/mercadopago': typeof AppConfiguracoesIntegracoesBancariasMercadopagoRoute
   '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
+  '/app/configuracoes/integracoes/credito': typeof AppConfiguracoesIntegracoesCreditoRoute
   '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
   '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id/imprimir': typeof AppContratosIdImprimirRoute
@@ -2140,6 +2149,7 @@ export interface FileRoutesById {
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/app/configuracoes/integracoes-bancarias/mercadopago': typeof AppConfiguracoesIntegracoesBancariasMercadopagoRoute
   '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
+  '/app/configuracoes/integracoes/credito': typeof AppConfiguracoesIntegracoesCreditoRoute
   '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
   '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id_/imprimir': typeof AppContratosIdImprimirRoute
@@ -2377,6 +2387,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/meta'
     | '/app/configuracoes/integracoes-bancarias/mercadopago'
     | '/app/configuracoes/integracoes/asaas'
+    | '/app/configuracoes/integracoes/credito'
     | '/app/configuracoes/integracoes/email'
     | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id/imprimir'
@@ -2606,6 +2617,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/meta'
     | '/app/configuracoes/integracoes-bancarias/mercadopago'
     | '/app/configuracoes/integracoes/asaas'
+    | '/app/configuracoes/integracoes/credito'
     | '/app/configuracoes/integracoes/email'
     | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id/imprimir'
@@ -2841,6 +2853,7 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/meta'
     | '/app/configuracoes/integracoes-bancarias/mercadopago'
     | '/app/configuracoes/integracoes/asaas'
+    | '/app/configuracoes/integracoes/credito'
     | '/app/configuracoes/integracoes/email'
     | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id_/imprimir'
@@ -4339,6 +4352,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfiguracoesIntegracoesEmailRouteImport
       parentRoute: typeof AppConfiguracoesRoute
     }
+    '/app/configuracoes/integracoes/credito': {
+      id: '/app/configuracoes/integracoes/credito'
+      path: '/integracoes/credito'
+      fullPath: '/app/configuracoes/integracoes/credito'
+      preLoaderRoute: typeof AppConfiguracoesIntegracoesCreditoRouteImport
+      parentRoute: typeof AppConfiguracoesRoute
+    }
     '/app/configuracoes/integracoes/asaas': {
       id: '/app/configuracoes/integracoes/asaas'
       path: '/integracoes/asaas'
@@ -4683,6 +4703,7 @@ interface AppConfiguracoesRouteChildren {
   AppConfiguracoesIndexRoute: typeof AppConfiguracoesIndexRoute
   AppConfiguracoesIntegracoesBancariasMercadopagoRoute: typeof AppConfiguracoesIntegracoesBancariasMercadopagoRoute
   AppConfiguracoesIntegracoesAsaasRoute: typeof AppConfiguracoesIntegracoesAsaasRoute
+  AppConfiguracoesIntegracoesCreditoRoute: typeof AppConfiguracoesIntegracoesCreditoRoute
   AppConfiguracoesIntegracoesEmailRoute: typeof AppConfiguracoesIntegracoesEmailRoute
   AppConfiguracoesIntegracoesWhatsappRoute: typeof AppConfiguracoesIntegracoesWhatsappRoute
   AppConfiguracoesIntegracoesBancariasIndexRoute: typeof AppConfiguracoesIntegracoesBancariasIndexRoute
@@ -4716,6 +4737,8 @@ const AppConfiguracoesRouteChildren: AppConfiguracoesRouteChildren = {
   AppConfiguracoesIntegracoesBancariasMercadopagoRoute:
     AppConfiguracoesIntegracoesBancariasMercadopagoRoute,
   AppConfiguracoesIntegracoesAsaasRoute: AppConfiguracoesIntegracoesAsaasRoute,
+  AppConfiguracoesIntegracoesCreditoRoute:
+    AppConfiguracoesIntegracoesCreditoRoute,
   AppConfiguracoesIntegracoesEmailRoute: AppConfiguracoesIntegracoesEmailRoute,
   AppConfiguracoesIntegracoesWhatsappRoute:
     AppConfiguracoesIntegracoesWhatsappRoute,
