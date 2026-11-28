@@ -126,6 +126,7 @@ import { Route as AppPortaisMetaRouteImport } from './routes/app.portais.meta'
 import { Route as AppPortaisCanvaRouteImport } from './routes/app.portais.canva'
 import { Route as AppMarketingGoogleAdsRouteImport } from './routes/app.marketing.google-ads'
 import { Route as AppLocacaoPrestacaoContasRouteImport } from './routes/app.locacao.prestacao-contas'
+import { Route as AppLocacaoNovoRouteImport } from './routes/app.locacao.novo'
 import { Route as AppLeadsPontuacaoRouteImport } from './routes/app.leads.pontuacao'
 import { Route as AppLeadsFunisRouteImport } from './routes/app.leads.funis'
 import { Route as AppLeadsConfiguracaoRouteImport } from './routes/app.leads.configuracao'
@@ -188,6 +189,7 @@ import { Route as AdminCorretoresIdRouteImport } from './routes/admin.corretores
 import { Route as AdminAtendimentoPainelRouteImport } from './routes/admin.atendimento.painel'
 import { Route as AppLocacaoRepassesIndexRouteImport } from './routes/app.locacao.repasses.index'
 import { Route as AppContratosChecklistIndexRouteImport } from './routes/app.contratos.checklist.index'
+import { Route as AppConfiguracoesIntegracoesIndexRouteImport } from './routes/app.configuracoes.integracoes.index'
 import { Route as AppConfiguracoesIntegracoesBancariasIndexRouteImport } from './routes/app.configuracoes.integracoes-bancarias.index'
 import { Route as SiteSlugPPageSlugRouteImport } from './routes/site.$slug_.p.$pageSlug'
 import { Route as SiteSlugBlogPostSlugRouteImport } from './routes/site.$slug_.blog_.$postSlug'
@@ -195,9 +197,14 @@ import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/e
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as AppLocacaoRepassesIdRouteImport } from './routes/app.locacao.repasses.$id'
+import { Route as AppLocacaoParcelasIdRouteImport } from './routes/app.locacao.parcelas.$id'
+import { Route as AppLocacaoIdEditarRouteImport } from './routes/app.locacao.$id.editar'
 import { Route as AppContratosModelosBibliotecaRouteImport } from './routes/app.contratos.modelos_.biblioteca'
 import { Route as AppContratosChecklistNovoRouteImport } from './routes/app.contratos.checklist.novo'
 import { Route as AppContratosIdImprimirRouteImport } from './routes/app.contratos.$id_.imprimir'
+import { Route as AppConfiguracoesIntegracoesWhatsappRouteImport } from './routes/app.configuracoes.integracoes.whatsapp'
+import { Route as AppConfiguracoesIntegracoesEmailRouteImport } from './routes/app.configuracoes.integracoes.email'
+import { Route as AppConfiguracoesIntegracoesAsaasRouteImport } from './routes/app.configuracoes.integracoes.asaas'
 import { Route as AppConfiguracoesIntegracoesBancariasMercadopagoRouteImport } from './routes/app.configuracoes.integracoes-bancarias.mercadopago'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api.public.webhooks.meta'
 import { Route as ApiPublicWebhooksMercadopagoMarketplaceRouteImport } from './routes/api.public.webhooks.mercadopago-marketplace'
@@ -214,6 +221,7 @@ import { Route as ApiPublicCronSyncFornecedoresRouteImport } from './routes/api.
 import { Route as ApiPublicCronStatusCleanupRouteImport } from './routes/api.public.cron.status-cleanup'
 import { Route as ApiPublicCronStatusCheckRouteImport } from './routes/api.public.cron.status-check'
 import { Route as ApiPublicCronSnapshotRouteImport } from './routes/api/public/cron.snapshot'
+import { Route as ApiPublicCronReguaCobrancaRouteImport } from './routes/api.public.cron.regua-cobranca'
 import { Route as ApiPublicCronInadimplenciaRouteImport } from './routes/api.public.cron.inadimplencia'
 import { Route as ApiPublicCronGerarRepassesRouteImport } from './routes/api.public.cron.gerar-repasses'
 import { Route as ApiPublicCronGerarCobrancasMercadopagoRouteImport } from './routes/api.public.cron.gerar-cobrancas-mercadopago'
@@ -822,6 +830,11 @@ const AppLocacaoPrestacaoContasRoute =
     path: '/locacao/prestacao-contas',
     getParentRoute: () => AppRoute,
   } as any)
+const AppLocacaoNovoRoute = AppLocacaoNovoRouteImport.update({
+  id: '/locacao/novo',
+  path: '/locacao/novo',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppLeadsPontuacaoRoute = AppLeadsPontuacaoRouteImport.update({
   id: '/leads/pontuacao',
   path: '/leads/pontuacao',
@@ -1149,6 +1162,12 @@ const AppContratosChecklistIndexRoute =
     path: '/',
     getParentRoute: () => AppContratosChecklistRoute,
   } as any)
+const AppConfiguracoesIntegracoesIndexRoute =
+  AppConfiguracoesIntegracoesIndexRouteImport.update({
+    id: '/integracoes/',
+    path: '/integracoes/',
+    getParentRoute: () => AppConfiguracoesRoute,
+  } as any)
 const AppConfiguracoesIntegracoesBancariasIndexRoute =
   AppConfiguracoesIntegracoesBancariasIndexRouteImport.update({
     id: '/integracoes-bancarias/',
@@ -1186,6 +1205,16 @@ const AppLocacaoRepassesIdRoute = AppLocacaoRepassesIdRouteImport.update({
   path: '/locacao/repasses/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLocacaoParcelasIdRoute = AppLocacaoParcelasIdRouteImport.update({
+  id: '/locacao/parcelas/$id',
+  path: '/locacao/parcelas/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLocacaoIdEditarRoute = AppLocacaoIdEditarRouteImport.update({
+  id: '/locacao/$id/editar',
+  path: '/locacao/$id/editar',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppContratosModelosBibliotecaRoute =
   AppContratosModelosBibliotecaRouteImport.update({
     id: '/contratos/modelos_/biblioteca',
@@ -1203,6 +1232,24 @@ const AppContratosIdImprimirRoute = AppContratosIdImprimirRouteImport.update({
   path: '/contratos/$id/imprimir',
   getParentRoute: () => AppRoute,
 } as any)
+const AppConfiguracoesIntegracoesWhatsappRoute =
+  AppConfiguracoesIntegracoesWhatsappRouteImport.update({
+    id: '/integracoes/whatsapp',
+    path: '/integracoes/whatsapp',
+    getParentRoute: () => AppConfiguracoesRoute,
+  } as any)
+const AppConfiguracoesIntegracoesEmailRoute =
+  AppConfiguracoesIntegracoesEmailRouteImport.update({
+    id: '/integracoes/email',
+    path: '/integracoes/email',
+    getParentRoute: () => AppConfiguracoesRoute,
+  } as any)
+const AppConfiguracoesIntegracoesAsaasRoute =
+  AppConfiguracoesIntegracoesAsaasRouteImport.update({
+    id: '/integracoes/asaas',
+    path: '/integracoes/asaas',
+    getParentRoute: () => AppConfiguracoesRoute,
+  } as any)
 const AppConfiguracoesIntegracoesBancariasMercadopagoRoute =
   AppConfiguracoesIntegracoesBancariasMercadopagoRouteImport.update({
     id: '/integracoes-bancarias/mercadopago',
@@ -1295,6 +1342,12 @@ const ApiPublicCronSnapshotRoute = ApiPublicCronSnapshotRouteImport.update({
   path: '/api/public/cron/snapshot',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCronReguaCobrancaRoute =
+  ApiPublicCronReguaCobrancaRouteImport.update({
+    id: '/api/public/cron/regua-cobranca',
+    path: '/api/public/cron/regua-cobranca',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronInadimplenciaRoute =
   ApiPublicCronInadimplenciaRouteImport.update({
     id: '/api/public/cron/inadimplencia',
@@ -1565,6 +1618,7 @@ export interface FileRoutesByFullPath {
   '/app/leads/configuracao': typeof AppLeadsConfiguracaoRoute
   '/app/leads/funis': typeof AppLeadsFunisRoute
   '/app/leads/pontuacao': typeof AppLeadsPontuacaoRoute
+  '/app/locacao/novo': typeof AppLocacaoNovoRoute
   '/app/locacao/prestacao-contas': typeof AppLocacaoPrestacaoContasRoute
   '/app/marketing/google-ads': typeof AppMarketingGoogleAdsRoute
   '/app/portais/canva': typeof AppPortaisCanvaRoute
@@ -1603,6 +1657,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
   '/api/public/cron/status-cleanup': typeof ApiPublicCronStatusCleanupRoute
@@ -1619,9 +1674,14 @@ export interface FileRoutesByFullPath {
   '/api/public/webhooks/mercadopago-marketplace': typeof ApiPublicWebhooksMercadopagoMarketplaceRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/app/configuracoes/integracoes-bancarias/mercadopago': typeof AppConfiguracoesIntegracoesBancariasMercadopagoRoute
+  '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
+  '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
+  '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id/imprimir': typeof AppContratosIdImprimirRoute
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
   '/app/contratos/modelos/biblioteca': typeof AppContratosModelosBibliotecaRoute
+  '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
+  '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1629,6 +1689,7 @@ export interface FileRoutesByFullPath {
   '/site/$slug/blog/$postSlug': typeof SiteSlugBlogPostSlugRoute
   '/site/$slug/p/$pageSlug': typeof SiteSlugPPageSlugRoute
   '/app/configuracoes/integracoes-bancarias/': typeof AppConfiguracoesIntegracoesBancariasIndexRoute
+  '/app/configuracoes/integracoes/': typeof AppConfiguracoesIntegracoesIndexRoute
   '/app/contratos/checklist/': typeof AppContratosChecklistIndexRoute
   '/app/locacao/repasses/': typeof AppLocacaoRepassesIndexRoute
   '/api/public/canva/oauth/callback': typeof ApiPublicCanvaOauthCallbackRoute
@@ -1786,6 +1847,7 @@ export interface FileRoutesByTo {
   '/app/leads/configuracao': typeof AppLeadsConfiguracaoRoute
   '/app/leads/funis': typeof AppLeadsFunisRoute
   '/app/leads/pontuacao': typeof AppLeadsPontuacaoRoute
+  '/app/locacao/novo': typeof AppLocacaoNovoRoute
   '/app/locacao/prestacao-contas': typeof AppLocacaoPrestacaoContasRoute
   '/app/marketing/google-ads': typeof AppMarketingGoogleAdsRoute
   '/app/portais/canva': typeof AppPortaisCanvaRoute
@@ -1824,6 +1886,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
   '/api/public/cron/status-cleanup': typeof ApiPublicCronStatusCleanupRoute
@@ -1840,9 +1903,14 @@ export interface FileRoutesByTo {
   '/api/public/webhooks/mercadopago-marketplace': typeof ApiPublicWebhooksMercadopagoMarketplaceRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/app/configuracoes/integracoes-bancarias/mercadopago': typeof AppConfiguracoesIntegracoesBancariasMercadopagoRoute
+  '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
+  '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
+  '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id/imprimir': typeof AppContratosIdImprimirRoute
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
   '/app/contratos/modelos/biblioteca': typeof AppContratosModelosBibliotecaRoute
+  '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
+  '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -1850,6 +1918,7 @@ export interface FileRoutesByTo {
   '/site/$slug/blog/$postSlug': typeof SiteSlugBlogPostSlugRoute
   '/site/$slug/p/$pageSlug': typeof SiteSlugPPageSlugRoute
   '/app/configuracoes/integracoes-bancarias': typeof AppConfiguracoesIntegracoesBancariasIndexRoute
+  '/app/configuracoes/integracoes': typeof AppConfiguracoesIntegracoesIndexRoute
   '/app/contratos/checklist': typeof AppContratosChecklistIndexRoute
   '/app/locacao/repasses': typeof AppLocacaoRepassesIndexRoute
   '/api/public/canva/oauth/callback': typeof ApiPublicCanvaOauthCallbackRoute
@@ -2014,6 +2083,7 @@ export interface FileRoutesById {
   '/app/leads/configuracao': typeof AppLeadsConfiguracaoRoute
   '/app/leads/funis': typeof AppLeadsFunisRoute
   '/app/leads/pontuacao': typeof AppLeadsPontuacaoRoute
+  '/app/locacao/novo': typeof AppLocacaoNovoRoute
   '/app/locacao/prestacao-contas': typeof AppLocacaoPrestacaoContasRoute
   '/app/marketing/google-ads': typeof AppMarketingGoogleAdsRoute
   '/app/portais/canva': typeof AppPortaisCanvaRoute
@@ -2052,6 +2122,7 @@ export interface FileRoutesById {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
   '/api/public/cron/status-cleanup': typeof ApiPublicCronStatusCleanupRoute
@@ -2068,9 +2139,14 @@ export interface FileRoutesById {
   '/api/public/webhooks/mercadopago-marketplace': typeof ApiPublicWebhooksMercadopagoMarketplaceRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/app/configuracoes/integracoes-bancarias/mercadopago': typeof AppConfiguracoesIntegracoesBancariasMercadopagoRoute
+  '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
+  '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
+  '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id_/imprimir': typeof AppContratosIdImprimirRoute
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
   '/app/contratos/modelos_/biblioteca': typeof AppContratosModelosBibliotecaRoute
+  '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
+  '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -2078,6 +2154,7 @@ export interface FileRoutesById {
   '/site/$slug_/blog_/$postSlug': typeof SiteSlugBlogPostSlugRoute
   '/site/$slug_/p/$pageSlug': typeof SiteSlugPPageSlugRoute
   '/app/configuracoes/integracoes-bancarias/': typeof AppConfiguracoesIntegracoesBancariasIndexRoute
+  '/app/configuracoes/integracoes/': typeof AppConfiguracoesIntegracoesIndexRoute
   '/app/contratos/checklist/': typeof AppContratosChecklistIndexRoute
   '/app/locacao/repasses/': typeof AppLocacaoRepassesIndexRoute
   '/api/public/canva/oauth/callback': typeof ApiPublicCanvaOauthCallbackRoute
@@ -2243,6 +2320,7 @@ export interface FileRouteTypes {
     | '/app/leads/configuracao'
     | '/app/leads/funis'
     | '/app/leads/pontuacao'
+    | '/app/locacao/novo'
     | '/app/locacao/prestacao-contas'
     | '/app/marketing/google-ads'
     | '/app/portais/canva'
@@ -2281,6 +2359,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
     | '/api/public/cron/status-cleanup'
@@ -2297,9 +2376,14 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/mercadopago-marketplace'
     | '/api/public/webhooks/meta'
     | '/app/configuracoes/integracoes-bancarias/mercadopago'
+    | '/app/configuracoes/integracoes/asaas'
+    | '/app/configuracoes/integracoes/email'
+    | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id/imprimir'
     | '/app/contratos/checklist/novo'
     | '/app/contratos/modelos/biblioteca'
+    | '/app/locacao/$id/editar'
+    | '/app/locacao/parcelas/$id'
     | '/app/locacao/repasses/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -2307,6 +2391,7 @@ export interface FileRouteTypes {
     | '/site/$slug/blog/$postSlug'
     | '/site/$slug/p/$pageSlug'
     | '/app/configuracoes/integracoes-bancarias/'
+    | '/app/configuracoes/integracoes/'
     | '/app/contratos/checklist/'
     | '/app/locacao/repasses/'
     | '/api/public/canva/oauth/callback'
@@ -2464,6 +2549,7 @@ export interface FileRouteTypes {
     | '/app/leads/configuracao'
     | '/app/leads/funis'
     | '/app/leads/pontuacao'
+    | '/app/locacao/novo'
     | '/app/locacao/prestacao-contas'
     | '/app/marketing/google-ads'
     | '/app/portais/canva'
@@ -2502,6 +2588,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
     | '/api/public/cron/status-cleanup'
@@ -2518,9 +2605,14 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/mercadopago-marketplace'
     | '/api/public/webhooks/meta'
     | '/app/configuracoes/integracoes-bancarias/mercadopago'
+    | '/app/configuracoes/integracoes/asaas'
+    | '/app/configuracoes/integracoes/email'
+    | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id/imprimir'
     | '/app/contratos/checklist/novo'
     | '/app/contratos/modelos/biblioteca'
+    | '/app/locacao/$id/editar'
+    | '/app/locacao/parcelas/$id'
     | '/app/locacao/repasses/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -2528,6 +2620,7 @@ export interface FileRouteTypes {
     | '/site/$slug/blog/$postSlug'
     | '/site/$slug/p/$pageSlug'
     | '/app/configuracoes/integracoes-bancarias'
+    | '/app/configuracoes/integracoes'
     | '/app/contratos/checklist'
     | '/app/locacao/repasses'
     | '/api/public/canva/oauth/callback'
@@ -2691,6 +2784,7 @@ export interface FileRouteTypes {
     | '/app/leads/configuracao'
     | '/app/leads/funis'
     | '/app/leads/pontuacao'
+    | '/app/locacao/novo'
     | '/app/locacao/prestacao-contas'
     | '/app/marketing/google-ads'
     | '/app/portais/canva'
@@ -2729,6 +2823,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
     | '/api/public/cron/status-cleanup'
@@ -2745,9 +2840,14 @@ export interface FileRouteTypes {
     | '/api/public/webhooks/mercadopago-marketplace'
     | '/api/public/webhooks/meta'
     | '/app/configuracoes/integracoes-bancarias/mercadopago'
+    | '/app/configuracoes/integracoes/asaas'
+    | '/app/configuracoes/integracoes/email'
+    | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id_/imprimir'
     | '/app/contratos/checklist/novo'
     | '/app/contratos/modelos_/biblioteca'
+    | '/app/locacao/$id/editar'
+    | '/app/locacao/parcelas/$id'
     | '/app/locacao/repasses/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -2755,6 +2855,7 @@ export interface FileRouteTypes {
     | '/site/$slug_/blog_/$postSlug'
     | '/site/$slug_/p/$pageSlug'
     | '/app/configuracoes/integracoes-bancarias/'
+    | '/app/configuracoes/integracoes/'
     | '/app/contratos/checklist/'
     | '/app/locacao/repasses/'
     | '/api/public/canva/oauth/callback'
@@ -2840,6 +2941,7 @@ export interface RootRouteChildren {
   ApiPublicCronGerarCobrancasMercadopagoRoute: typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   ApiPublicCronGerarRepassesRoute: typeof ApiPublicCronGerarRepassesRoute
   ApiPublicCronInadimplenciaRoute: typeof ApiPublicCronInadimplenciaRoute
+  ApiPublicCronReguaCobrancaRoute: typeof ApiPublicCronReguaCobrancaRoute
   ApiPublicCronSnapshotRoute: typeof ApiPublicCronSnapshotRoute
   ApiPublicCronStatusCheckRoute: typeof ApiPublicCronStatusCheckRoute
   ApiPublicCronStatusCleanupRoute: typeof ApiPublicCronStatusCleanupRoute
@@ -3691,6 +3793,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLocacaoPrestacaoContasRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/locacao/novo': {
+      id: '/app/locacao/novo'
+      path: '/locacao/novo'
+      fullPath: '/app/locacao/novo'
+      preLoaderRoute: typeof AppLocacaoNovoRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/leads/pontuacao': {
       id: '/app/leads/pontuacao'
       path: '/leads/pontuacao'
@@ -4125,6 +4234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppContratosChecklistIndexRouteImport
       parentRoute: typeof AppContratosChecklistRoute
     }
+    '/app/configuracoes/integracoes/': {
+      id: '/app/configuracoes/integracoes/'
+      path: '/integracoes'
+      fullPath: '/app/configuracoes/integracoes/'
+      preLoaderRoute: typeof AppConfiguracoesIntegracoesIndexRouteImport
+      parentRoute: typeof AppConfiguracoesRoute
+    }
     '/app/configuracoes/integracoes-bancarias/': {
       id: '/app/configuracoes/integracoes-bancarias/'
       path: '/integracoes-bancarias'
@@ -4174,6 +4290,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLocacaoRepassesIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/locacao/parcelas/$id': {
+      id: '/app/locacao/parcelas/$id'
+      path: '/locacao/parcelas/$id'
+      fullPath: '/app/locacao/parcelas/$id'
+      preLoaderRoute: typeof AppLocacaoParcelasIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/locacao/$id/editar': {
+      id: '/app/locacao/$id/editar'
+      path: '/locacao/$id/editar'
+      fullPath: '/app/locacao/$id/editar'
+      preLoaderRoute: typeof AppLocacaoIdEditarRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/contratos/modelos_/biblioteca': {
       id: '/app/contratos/modelos_/biblioteca'
       path: '/contratos/modelos/biblioteca'
@@ -4194,6 +4324,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/contratos/$id/imprimir'
       preLoaderRoute: typeof AppContratosIdImprimirRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/app/configuracoes/integracoes/whatsapp': {
+      id: '/app/configuracoes/integracoes/whatsapp'
+      path: '/integracoes/whatsapp'
+      fullPath: '/app/configuracoes/integracoes/whatsapp'
+      preLoaderRoute: typeof AppConfiguracoesIntegracoesWhatsappRouteImport
+      parentRoute: typeof AppConfiguracoesRoute
+    }
+    '/app/configuracoes/integracoes/email': {
+      id: '/app/configuracoes/integracoes/email'
+      path: '/integracoes/email'
+      fullPath: '/app/configuracoes/integracoes/email'
+      preLoaderRoute: typeof AppConfiguracoesIntegracoesEmailRouteImport
+      parentRoute: typeof AppConfiguracoesRoute
+    }
+    '/app/configuracoes/integracoes/asaas': {
+      id: '/app/configuracoes/integracoes/asaas'
+      path: '/integracoes/asaas'
+      fullPath: '/app/configuracoes/integracoes/asaas'
+      preLoaderRoute: typeof AppConfiguracoesIntegracoesAsaasRouteImport
+      parentRoute: typeof AppConfiguracoesRoute
     }
     '/app/configuracoes/integracoes-bancarias/mercadopago': {
       id: '/app/configuracoes/integracoes-bancarias/mercadopago'
@@ -4305,6 +4456,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/cron/snapshot'
       fullPath: '/api/public/cron/snapshot'
       preLoaderRoute: typeof ApiPublicCronSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/cron/regua-cobranca': {
+      id: '/api/public/cron/regua-cobranca'
+      path: '/api/public/cron/regua-cobranca'
+      fullPath: '/api/public/cron/regua-cobranca'
+      preLoaderRoute: typeof ApiPublicCronReguaCobrancaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/cron/inadimplencia': {
@@ -4524,7 +4682,11 @@ interface AppConfiguracoesRouteChildren {
   AppConfiguracoesWebhooksRoute: typeof AppConfiguracoesWebhooksRoute
   AppConfiguracoesIndexRoute: typeof AppConfiguracoesIndexRoute
   AppConfiguracoesIntegracoesBancariasMercadopagoRoute: typeof AppConfiguracoesIntegracoesBancariasMercadopagoRoute
+  AppConfiguracoesIntegracoesAsaasRoute: typeof AppConfiguracoesIntegracoesAsaasRoute
+  AppConfiguracoesIntegracoesEmailRoute: typeof AppConfiguracoesIntegracoesEmailRoute
+  AppConfiguracoesIntegracoesWhatsappRoute: typeof AppConfiguracoesIntegracoesWhatsappRoute
   AppConfiguracoesIntegracoesBancariasIndexRoute: typeof AppConfiguracoesIntegracoesBancariasIndexRoute
+  AppConfiguracoesIntegracoesIndexRoute: typeof AppConfiguracoesIntegracoesIndexRoute
 }
 
 const AppConfiguracoesRouteChildren: AppConfiguracoesRouteChildren = {
@@ -4553,8 +4715,13 @@ const AppConfiguracoesRouteChildren: AppConfiguracoesRouteChildren = {
   AppConfiguracoesIndexRoute: AppConfiguracoesIndexRoute,
   AppConfiguracoesIntegracoesBancariasMercadopagoRoute:
     AppConfiguracoesIntegracoesBancariasMercadopagoRoute,
+  AppConfiguracoesIntegracoesAsaasRoute: AppConfiguracoesIntegracoesAsaasRoute,
+  AppConfiguracoesIntegracoesEmailRoute: AppConfiguracoesIntegracoesEmailRoute,
+  AppConfiguracoesIntegracoesWhatsappRoute:
+    AppConfiguracoesIntegracoesWhatsappRoute,
   AppConfiguracoesIntegracoesBancariasIndexRoute:
     AppConfiguracoesIntegracoesBancariasIndexRoute,
+  AppConfiguracoesIntegracoesIndexRoute: AppConfiguracoesIntegracoesIndexRoute,
 }
 
 const AppConfiguracoesRouteWithChildren =
@@ -4641,6 +4808,7 @@ interface AppRouteChildren {
   AppLeadsConfiguracaoRoute: typeof AppLeadsConfiguracaoRoute
   AppLeadsFunisRoute: typeof AppLeadsFunisRoute
   AppLeadsPontuacaoRoute: typeof AppLeadsPontuacaoRoute
+  AppLocacaoNovoRoute: typeof AppLocacaoNovoRoute
   AppLocacaoPrestacaoContasRoute: typeof AppLocacaoPrestacaoContasRoute
   AppMarketingGoogleAdsRoute: typeof AppMarketingGoogleAdsRoute
   AppPortaisCanvaRoute: typeof AppPortaisCanvaRoute
@@ -4658,6 +4826,8 @@ interface AppRouteChildren {
   AppLocacaoIndexRoute: typeof AppLocacaoIndexRoute
   AppContratosIdImprimirRoute: typeof AppContratosIdImprimirRoute
   AppContratosModelosBibliotecaRoute: typeof AppContratosModelosBibliotecaRoute
+  AppLocacaoIdEditarRoute: typeof AppLocacaoIdEditarRoute
+  AppLocacaoParcelasIdRoute: typeof AppLocacaoParcelasIdRoute
   AppLocacaoRepassesIdRoute: typeof AppLocacaoRepassesIdRoute
   AppLocacaoRepassesIndexRoute: typeof AppLocacaoRepassesIndexRoute
 }
@@ -4709,6 +4879,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLeadsConfiguracaoRoute: AppLeadsConfiguracaoRoute,
   AppLeadsFunisRoute: AppLeadsFunisRoute,
   AppLeadsPontuacaoRoute: AppLeadsPontuacaoRoute,
+  AppLocacaoNovoRoute: AppLocacaoNovoRoute,
   AppLocacaoPrestacaoContasRoute: AppLocacaoPrestacaoContasRoute,
   AppMarketingGoogleAdsRoute: AppMarketingGoogleAdsRoute,
   AppPortaisCanvaRoute: AppPortaisCanvaRoute,
@@ -4726,6 +4897,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppLocacaoIndexRoute: AppLocacaoIndexRoute,
   AppContratosIdImprimirRoute: AppContratosIdImprimirRoute,
   AppContratosModelosBibliotecaRoute: AppContratosModelosBibliotecaRoute,
+  AppLocacaoIdEditarRoute: AppLocacaoIdEditarRoute,
+  AppLocacaoParcelasIdRoute: AppLocacaoParcelasIdRoute,
   AppLocacaoRepassesIdRoute: AppLocacaoRepassesIdRoute,
   AppLocacaoRepassesIndexRoute: AppLocacaoRepassesIndexRoute,
 }
@@ -4842,6 +5015,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronGerarCobrancasMercadopagoRoute,
   ApiPublicCronGerarRepassesRoute: ApiPublicCronGerarRepassesRoute,
   ApiPublicCronInadimplenciaRoute: ApiPublicCronInadimplenciaRoute,
+  ApiPublicCronReguaCobrancaRoute: ApiPublicCronReguaCobrancaRoute,
   ApiPublicCronSnapshotRoute: ApiPublicCronSnapshotRoute,
   ApiPublicCronStatusCheckRoute: ApiPublicCronStatusCheckRoute,
   ApiPublicCronStatusCleanupRoute: ApiPublicCronStatusCleanupRoute,

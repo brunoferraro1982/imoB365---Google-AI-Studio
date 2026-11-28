@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Plus, Check } from "lucide-react";
 import { formatBRL } from "@/lib/format";
 import { CobrarMercadoPagoButton } from "@/components/financeiro/CobrarMercadoPagoButton";
+import { EnviarCobrancaWhatsAppButton } from "@/components/financeiro/EnviarCobrancaWhatsAppButton";
 
 const TIPOS_PARCELA = [
   { value: "sinal", label: "Sinal" },
@@ -167,6 +168,7 @@ export function ParcelasSection({ contratoId }: { contratoId: string }) {
                 {p.status === "pendente" || p.status === "atrasado" ? (
                   <>
                     <CobrarMercadoPagoButton origemTipo="parcela" origemId={p.id} />
+                    <EnviarCobrancaWhatsAppButton parcelaId={p.id} />
                     <Button variant="ghost" size="sm" onClick={() => marcarPago(p.id)}>
                       <Check className="mr-1 h-4 w-4" /> Marcar pago
                     </Button>

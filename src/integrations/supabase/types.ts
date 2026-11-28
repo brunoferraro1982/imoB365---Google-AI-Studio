@@ -1760,6 +1760,9 @@ export type Database = {
       };
       contrato_parcelas: {
         Row: {
+          asaas_payment_id: string | null;
+          boleto_url: string | null;
+          cobranca_status: string | null;
           contrato_id: string;
           created_at: string;
           created_by: string | null;
@@ -1767,15 +1770,22 @@ export type Database = {
           data_vencimento: string;
           id: string;
           lancamento_id: string | null;
+          linha_digitavel: string | null;
           numero: number;
           observacoes: string | null;
+          pix_copia_cola: string | null;
+          pix_qrcode_url: string | null;
           status: Database["public"]["Enums"]["financeiro_status"];
           tenant_id: string;
           tipo: Database["public"]["Enums"]["contrato_parcela_tipo"];
+          ultimo_aviso_em: string | null;
           updated_at: string;
           valor: number;
         };
         Insert: {
+          asaas_payment_id?: string | null;
+          boleto_url?: string | null;
+          cobranca_status?: string | null;
           contrato_id: string;
           created_at?: string;
           created_by?: string | null;
@@ -1783,15 +1793,22 @@ export type Database = {
           data_vencimento: string;
           id?: string;
           lancamento_id?: string | null;
+          linha_digitavel?: string | null;
           numero: number;
           observacoes?: string | null;
+          pix_copia_cola?: string | null;
+          pix_qrcode_url?: string | null;
           status?: Database["public"]["Enums"]["financeiro_status"];
           tenant_id: string;
           tipo?: Database["public"]["Enums"]["contrato_parcela_tipo"];
+          ultimo_aviso_em?: string | null;
           updated_at?: string;
           valor?: number;
         };
         Update: {
+          asaas_payment_id?: string | null;
+          boleto_url?: string | null;
+          cobranca_status?: string | null;
           contrato_id?: string;
           created_at?: string;
           created_by?: string | null;
@@ -1799,11 +1816,15 @@ export type Database = {
           data_vencimento?: string;
           id?: string;
           lancamento_id?: string | null;
+          linha_digitavel?: string | null;
           numero?: number;
           observacoes?: string | null;
+          pix_copia_cola?: string | null;
+          pix_qrcode_url?: string | null;
           status?: Database["public"]["Enums"]["financeiro_status"];
           tenant_id?: string;
           tipo?: Database["public"]["Enums"]["contrato_parcela_tipo"];
+          ultimo_aviso_em?: string | null;
           updated_at?: string;
           valor?: number;
         };
@@ -1835,16 +1856,25 @@ export type Database = {
         Row: {
           assinatura_referencia_externa: string | null;
           assinatura_status: string;
+          bairro: string | null;
+          cep: string | null;
+          chave_pix: string | null;
+          cidade: string | null;
+          complemento: string | null;
           conjuge: Json | null;
           contrato_id: string;
           created_at: string;
+          creci: string | null;
+          data_nascimento: string | null;
           documento: string | null;
           email: string | null;
           endereco: string | null;
           estado_civil: string | null;
           id: string;
+          logradouro: string | null;
           nacionalidade: string | null;
           nome: string;
+          numero: string | null;
           papel: Database["public"]["Enums"]["parte_papel"];
           percentual_participacao: number | null;
           profissao: string | null;
@@ -1852,20 +1882,30 @@ export type Database = {
           rg: string | null;
           telefone: string | null;
           tenant_id: string;
+          uf: string | null;
         };
         Insert: {
           assinatura_referencia_externa?: string | null;
           assinatura_status?: string;
+          bairro?: string | null;
+          cep?: string | null;
+          chave_pix?: string | null;
+          cidade?: string | null;
+          complemento?: string | null;
           conjuge?: Json | null;
           contrato_id: string;
           created_at?: string;
+          creci?: string | null;
+          data_nascimento?: string | null;
           documento?: string | null;
           email?: string | null;
           endereco?: string | null;
           estado_civil?: string | null;
           id?: string;
+          logradouro?: string | null;
           nacionalidade?: string | null;
           nome: string;
+          numero?: string | null;
           papel: Database["public"]["Enums"]["parte_papel"];
           percentual_participacao?: number | null;
           profissao?: string | null;
@@ -1873,20 +1913,30 @@ export type Database = {
           rg?: string | null;
           telefone?: string | null;
           tenant_id: string;
+          uf?: string | null;
         };
         Update: {
           assinatura_referencia_externa?: string | null;
           assinatura_status?: string;
+          bairro?: string | null;
+          cep?: string | null;
+          chave_pix?: string | null;
+          cidade?: string | null;
+          complemento?: string | null;
           conjuge?: Json | null;
           contrato_id?: string;
           created_at?: string;
+          creci?: string | null;
+          data_nascimento?: string | null;
           documento?: string | null;
           email?: string | null;
           endereco?: string | null;
           estado_civil?: string | null;
           id?: string;
+          logradouro?: string | null;
           nacionalidade?: string | null;
           nome?: string;
+          numero?: string | null;
           papel?: Database["public"]["Enums"]["parte_papel"];
           percentual_participacao?: number | null;
           profissao?: string | null;
@@ -1894,6 +1944,7 @@ export type Database = {
           rg?: string | null;
           telefone?: string | null;
           tenant_id?: string;
+          uf?: string | null;
         };
         Relationships: [
           {
@@ -1947,7 +1998,10 @@ export type Database = {
           assinatura_status: string;
           carencia_dias: number | null;
           centro_custo_id: string | null;
+          chaves_entregues_em: string | null;
+          chaves_observacoes: string | null;
           comissao_percentual: number | null;
+          comissao_primeiro_aluguel_retida: boolean;
           comissao_valor: number | null;
           corretor_id: string | null;
           created_at: string;
@@ -1956,9 +2010,13 @@ export type Database = {
           data_inicio: string | null;
           data_primeira_parcela: string | null;
           dia_vencimento: number | null;
+          encerrado_em: string | null;
+          encerramento_motivo: string | null;
+          encerramento_tipo: string | null;
           etapa_atual: string;
           id: string;
           imovel_id: string | null;
+          indice_reajuste: string;
           lead_id: string | null;
           numero: string | null;
           numero_parcelas: number | null;
@@ -1968,8 +2026,12 @@ export type Database = {
           prazo_rescisao_dias: number | null;
           quantidade_renovacoes: number;
           renovacao_automatica: boolean;
+          renovacoes: Json;
           status: Database["public"]["Enums"]["contrato_status"];
+          taxa_administracao_percentual: number | null;
+          taxas_adicionais: Json;
           tenant_id: string;
+          termo_aditivo: string | null;
           tipo: Database["public"]["Enums"]["contrato_tipo"];
           updated_at: string;
           valor: number;
@@ -1984,7 +2046,10 @@ export type Database = {
           assinatura_status?: string;
           carencia_dias?: number | null;
           centro_custo_id?: string | null;
+          chaves_entregues_em?: string | null;
+          chaves_observacoes?: string | null;
           comissao_percentual?: number | null;
+          comissao_primeiro_aluguel_retida?: boolean;
           comissao_valor?: number | null;
           corretor_id?: string | null;
           created_at?: string;
@@ -1993,9 +2058,13 @@ export type Database = {
           data_inicio?: string | null;
           data_primeira_parcela?: string | null;
           dia_vencimento?: number | null;
+          encerrado_em?: string | null;
+          encerramento_motivo?: string | null;
+          encerramento_tipo?: string | null;
           etapa_atual?: string;
           id?: string;
           imovel_id?: string | null;
+          indice_reajuste?: string;
           lead_id?: string | null;
           numero?: string | null;
           numero_parcelas?: number | null;
@@ -2005,8 +2074,12 @@ export type Database = {
           prazo_rescisao_dias?: number | null;
           quantidade_renovacoes?: number;
           renovacao_automatica?: boolean;
+          renovacoes?: Json;
           status?: Database["public"]["Enums"]["contrato_status"];
+          taxa_administracao_percentual?: number | null;
+          taxas_adicionais?: Json;
           tenant_id: string;
+          termo_aditivo?: string | null;
           tipo?: Database["public"]["Enums"]["contrato_tipo"];
           updated_at?: string;
           valor?: number;
@@ -2021,7 +2094,10 @@ export type Database = {
           assinatura_status?: string;
           carencia_dias?: number | null;
           centro_custo_id?: string | null;
+          chaves_entregues_em?: string | null;
+          chaves_observacoes?: string | null;
           comissao_percentual?: number | null;
+          comissao_primeiro_aluguel_retida?: boolean;
           comissao_valor?: number | null;
           corretor_id?: string | null;
           created_at?: string;
@@ -2030,9 +2106,13 @@ export type Database = {
           data_inicio?: string | null;
           data_primeira_parcela?: string | null;
           dia_vencimento?: number | null;
+          encerrado_em?: string | null;
+          encerramento_motivo?: string | null;
+          encerramento_tipo?: string | null;
           etapa_atual?: string;
           id?: string;
           imovel_id?: string | null;
+          indice_reajuste?: string;
           lead_id?: string | null;
           numero?: string | null;
           numero_parcelas?: number | null;
@@ -2042,8 +2122,12 @@ export type Database = {
           prazo_rescisao_dias?: number | null;
           quantidade_renovacoes?: number;
           renovacao_automatica?: boolean;
+          renovacoes?: Json;
           status?: Database["public"]["Enums"]["contrato_status"];
+          taxa_administracao_percentual?: number | null;
+          taxas_adicionais?: Json;
           tenant_id?: string;
+          termo_aditivo?: string | null;
           tipo?: Database["public"]["Enums"]["contrato_tipo"];
           updated_at?: string;
           valor?: number;
@@ -3962,6 +4046,7 @@ export type Database = {
       };
       lead_funil_etapas: {
         Row: {
+          categoria: string;
           cor: string | null;
           created_at: string;
           funil_id: string;
@@ -3975,6 +4060,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          categoria: string;
           cor?: string | null;
           created_at?: string;
           funil_id: string;
@@ -3988,6 +4074,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          categoria?: string;
           cor?: string | null;
           created_at?: string;
           funil_id?: string;
@@ -4255,6 +4342,51 @@ export type Database = {
           },
           {
             foreignKeyName: "lead_preferencias_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      lead_score_eventos: {
+        Row: {
+          created_at: string;
+          evento: string;
+          id: string;
+          lead_id: string;
+          pontos: number;
+          ref: string;
+          tenant_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          evento: string;
+          id?: string;
+          lead_id: string;
+          pontos: number;
+          ref?: string;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          evento?: string;
+          id?: string;
+          lead_id?: string;
+          pontos?: number;
+          ref?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "lead_score_eventos_lead_id_fkey";
+            columns: ["lead_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "lead_score_eventos_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -7485,9 +7617,22 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      _aplicar_cadencia_lead: {
+        Args: { _cadencia: string; _lead: string };
+        Returns: number;
+      };
+      _recalcular_scores: { Args: { _tenant: string }; Returns: number };
+      aplicar_cadencia_lead: {
+        Args: { _cadencia: string; _lead: string };
+        Returns: number;
+      };
       assign_lead_round_robin: { Args: { _tenant_id: string }; Returns: string };
       auth_tenant_id: { Args: never; Returns: string };
       compute_lead_matches: { Args: { _lead_id: string }; Returns: number };
+      concluir_tarefa_cadencia: {
+        Args: { _job: string; _resultado?: string };
+        Returns: undefined;
+      };
       cron_expire_trials: {
         Args: never;
         Returns: {
@@ -7513,6 +7658,7 @@ export type Database = {
         Args: { _evento: string; _payload: Json; _tenant_id: string };
         Returns: undefined;
       };
+      garantir_funil_padrao: { Args: { _tenant: string }; Returns: string };
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"];
@@ -7659,6 +7805,11 @@ export type Database = {
           msg_id: number;
           read_ct: number;
         }[];
+      };
+      recalcular_scores_tenant: { Args: { _tenant: string }; Returns: number };
+      registrar_evento_lead: {
+        Args: { _evento: string; _lead: string; _ref?: string };
+        Returns: undefined;
       };
       relatorio_metricas_imoveis: {
         Args: never;
