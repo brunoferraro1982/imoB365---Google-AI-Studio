@@ -196,6 +196,7 @@ import { Route as SiteSlugBlogPostSlugRouteImport } from './routes/site.$slug_.b
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
+import { Route as AppLocacaoVistoriasIdRouteImport } from './routes/app.locacao.vistorias.$id'
 import { Route as AppLocacaoRepassesIdRouteImport } from './routes/app.locacao.repasses.$id'
 import { Route as AppLocacaoParcelasIdRouteImport } from './routes/app.locacao.parcelas.$id'
 import { Route as AppLocacaoIdEditarRouteImport } from './routes/app.locacao.$id.editar'
@@ -1200,6 +1201,11 @@ const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   path: '/lovable/email/auth/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppLocacaoVistoriasIdRoute = AppLocacaoVistoriasIdRouteImport.update({
+  id: '/locacao/vistorias/$id',
+  path: '/locacao/vistorias/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppLocacaoRepassesIdRoute = AppLocacaoRepassesIdRouteImport.update({
   id: '/locacao/repasses/$id',
   path: '/locacao/repasses/$id',
@@ -1683,6 +1689,7 @@ export interface FileRoutesByFullPath {
   '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
   '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
+  '/app/locacao/vistorias/$id': typeof AppLocacaoVistoriasIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -1912,6 +1919,7 @@ export interface FileRoutesByTo {
   '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
   '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
+  '/app/locacao/vistorias/$id': typeof AppLocacaoVistoriasIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -2148,6 +2156,7 @@ export interface FileRoutesById {
   '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
   '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
+  '/app/locacao/vistorias/$id': typeof AppLocacaoVistoriasIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -2385,6 +2394,7 @@ export interface FileRouteTypes {
     | '/app/locacao/$id/editar'
     | '/app/locacao/parcelas/$id'
     | '/app/locacao/repasses/$id'
+    | '/app/locacao/vistorias/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -2614,6 +2624,7 @@ export interface FileRouteTypes {
     | '/app/locacao/$id/editar'
     | '/app/locacao/parcelas/$id'
     | '/app/locacao/repasses/$id'
+    | '/app/locacao/vistorias/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -2849,6 +2860,7 @@ export interface FileRouteTypes {
     | '/app/locacao/$id/editar'
     | '/app/locacao/parcelas/$id'
     | '/app/locacao/repasses/$id'
+    | '/app/locacao/vistorias/$id'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -4283,6 +4295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/locacao/vistorias/$id': {
+      id: '/app/locacao/vistorias/$id'
+      path: '/locacao/vistorias/$id'
+      fullPath: '/app/locacao/vistorias/$id'
+      preLoaderRoute: typeof AppLocacaoVistoriasIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/locacao/repasses/$id': {
       id: '/app/locacao/repasses/$id'
       path: '/locacao/repasses/$id'
@@ -4829,6 +4848,7 @@ interface AppRouteChildren {
   AppLocacaoIdEditarRoute: typeof AppLocacaoIdEditarRoute
   AppLocacaoParcelasIdRoute: typeof AppLocacaoParcelasIdRoute
   AppLocacaoRepassesIdRoute: typeof AppLocacaoRepassesIdRoute
+  AppLocacaoVistoriasIdRoute: typeof AppLocacaoVistoriasIdRoute
   AppLocacaoRepassesIndexRoute: typeof AppLocacaoRepassesIndexRoute
 }
 
@@ -4900,6 +4920,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLocacaoIdEditarRoute: AppLocacaoIdEditarRoute,
   AppLocacaoParcelasIdRoute: AppLocacaoParcelasIdRoute,
   AppLocacaoRepassesIdRoute: AppLocacaoRepassesIdRoute,
+  AppLocacaoVistoriasIdRoute: AppLocacaoVistoriasIdRoute,
   AppLocacaoRepassesIndexRoute: AppLocacaoRepassesIndexRoute,
 }
 
