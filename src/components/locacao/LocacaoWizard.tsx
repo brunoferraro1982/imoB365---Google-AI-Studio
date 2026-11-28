@@ -1615,6 +1615,33 @@ function FormularioLocacao(props: FormularioProps) {
   }
 
   function proximo() {
+    if (etapa === 1) {
+      // Partes: avança uma aba por vez (locador → procurador → locatário ...).
+      const abas = abasDasPartes(form);
+      const idx = abas.findIndex((a) => a.value === abaPartesAtiva);
+      const emAba = chavesDaAba(abaPartesAtiva);
+      const r = schemasPorEtapa[1].safeParse(paraEntrada(form));
+      const mapa: Record<string, string> = {};
+      if (!r.success) {
+        for (const issue of r.error.issues) {
+          const chave = issue.path.join(".");
+          if (!mapa[chave]) mapa[chave] = issue.message;
+        }
+      }
+      const erroNaAba = Object.keys(mapa).find((k) => emAba(k));
+      if (erroNaAba) {
+        setErros(mapa);
+        toast.error(mapa[erroNaAba]);
+        return;
+      }
+      if (idx >= 0 && idx < abas.length - 1) {
+        setErros({});
+        setAbaPartes(abas[idx + 1].value);
+        return;
+      }
+      // Última aba: valida a etapa inteira antes de seguir para Valores.
+      if (!validarEtapa(etapa)) return;
+    }
     if (!validarEtapa(etapa)) return;
     setErros({});
     setEtapa((e) => Math.min(e + 1, STEPS.length - 1));
@@ -1622,6 +1649,14 @@ function FormularioLocacao(props: FormularioProps) {
 
   function voltar() {
     setErros({});
+    if (etapa === 1) {
+      const abas = abasDasPartes(form);
+      const idx = abas.findIndex((a) => a.value === abaPartesAtiva);
+      if (idx > 0) {
+        setAbaPartes(abas[idx - 1].value);
+        return;
+      }
+    }
     setEtapa((e) => Math.max(e - 1, 0));
   }
 
