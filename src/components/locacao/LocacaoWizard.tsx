@@ -19,6 +19,7 @@ import { isValidCPF, slugify, TIPO_LABEL } from "@/lib/format";
 type ContratoInsertGerado = Database["public"]["Tables"]["contratos"]["Insert"];
 type ContratoUpdateGerado = Database["public"]["Tables"]["contratos"]["Update"];
 type ContratoParteInsert = Database["public"]["Tables"]["contrato_partes"]["Insert"];
+type ContratoParteUpdate = Database["public"]["Tables"]["contrato_partes"]["Update"];
 type ContratoLinha = Database["public"]["Tables"]["contratos"]["Row"];
 type ParteLinha = Database["public"]["Tables"]["contrato_partes"]["Row"];
 type ImovelInsertGerado = Database["public"]["Tables"]["imoveis"]["Insert"];
@@ -29,19 +30,34 @@ export type ContratoInsertLocacao = ContratoInsertGerado & {
   taxa_administracao_percentual?: number | null;
   indice_reajuste?: string;
   taxas_adicionais?: TaxaAdicional[];
+  comissao_primeiro_aluguel_retida?: boolean;
 };
 export type ContratoUpdateLocacao = ContratoUpdateGerado & {
   taxa_administracao_percentual?: number | null;
   indice_reajuste?: string;
   taxas_adicionais?: TaxaAdicional[];
+  comissao_primeiro_aluguel_retida?: boolean;
 };
 
 // data_nascimento e creci: colunas da migração do PR #432.
+// Endereço estruturado e chave_pix: colunas da migração de locação (ainda não em types.ts).
 export type ParteInsertCompleta = ContratoParteInsert & {
   data_nascimento?: string | null;
   creci?: string | null;
+  chave_pix?: string | null;
+  cep?: string | null;
+  logradouro?: string | null;
+  numero?: string | null;
+  complemento?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  uf?: string | null;
 };
 type ParteDados = Omit<ParteInsertCompleta, "tenant_id" | "contrato_id" | "papel">;
+
+// Linha de locacao_garantias usada pelo wizard (uma garantia "principal" por locação).
+type GarantiaLinha = Database["public"]["Tables"]["locacao_garantias"]["Row"];
+type GarantiaVinculada = { id: string; tipo: string };
 
 const INDICES_REAJUSTE = ["IPCA", "IGP-M", "INPC"] as const;
 type IndiceReajuste = (typeof INDICES_REAJUSTE)[number];
@@ -183,6 +199,68 @@ const dataNascimentoSchema = z
     "A data de nascimento deve ser anterior a hoje",
   );
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Chave PIX: e-mail, CPF, CNPJ, telefone, chave aleatória (UUID) ou texto curto (até 77 caracteres).
+// Só rejeita formatos claramente inválidos; devolve a mensagem de erro ou null.
+function erroChavePix(v: string): string | null {
+  if (v === "") return null;
+  if (v.length > 77) return "A chave PIX tem no máximo 77 caracteres";
+  if (v.includes("@")) return EMAIL_RE.test(v) ? null : "E-mail da chave PIX inválido";
+  if (UUID_RE.test(v)) return null;
+  if (/^\+?[\d\s().\-/]+$/.test(v)) {
+    const d = v.replace(/\D/g, "");
+    if (d.length === 11) {
+      // CPF válido ou celular (3º dígito 9 após o DDD).
+      return isValidCPF(d) || /^\d{2}9\d{8}$/.test(d) ? null : "CPF da chave PIX inválido";
+    }
+    if (d.length === 14) return isValidCNPJ(d) ? null : "CNPJ da chave PIX inválido";
+    if (d.length === 10 || ((d.length === 12 || d.length === 13) && d.startsWith("55"))) {
+      return null;
+    }
+    return "Telefone da chave PIX inválido";
+  }
+  return null; // texto curto (chave aleatória ou outro formato)
+}
+
+const chavePixSchema = z
+  .string()
+  .trim()
+  .superRefine((v, ctx) => {
+    const erro = erroChavePix(v);
+    if (erro) ctx.addIssue({ code: z.ZodIssueCode.custom, message: erro });
+  });
+
+const cepSchema = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^\d{5}-?\d{3}$/.test(v), "CEP com 8 dígitos");
+
+const ufSchema = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^[A-Za-z]{2}$/.test(v), "UF com 2 letras");
+
+const documentoOpcionalSchema = z
+  .string()
+  .trim()
+  .refine((v) => {
+    const d = v.replace(/\D/g, "");
+    return v === "" || (d.length === 11 && isValidCPF(d));
+  }, "CPF do cônjuge inválido");
+
+const emailOpcionalSchema = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || EMAIL_RE.test(v), "E-mail inválido")
+  .refine((v) => v.length <= 200, "E-mail muito longo");
+
+// Estado civil que exige os dados do cônjuge (seção própria no formulário).
+function requerConjuge(estadoCivil: string): boolean {
+  return estadoCivil === "casado(a)" || estadoCivil === "união estável";
+}
+
 const parteBaseSchema = z.object({
   nome: z.string().trim().min(3, "Informe o nome completo").max(200),
   nacionalidade: z.string().trim().max(60),
@@ -197,10 +275,40 @@ const parteBaseSchema = z.object({
   rg: z.string().trim().max(30),
   rg_orgao: z.string().trim().max(30),
   data_nascimento: dataNascimentoSchema,
-  endereco: z.string().trim().max(300),
   email: z.string().trim().email("E-mail inválido").max(200),
   telefone: z.string().trim().min(8, "Informe o telefone").max(30),
+  chave_pix: chavePixSchema,
+  cep: cepSchema,
+  logradouro: z.string().trim().max(200),
+  numero: z.string().trim().max(20),
+  complemento: z.string().trim().max(100),
+  bairro: z.string().trim().max(100),
+  cidade: z.string().trim().max(100),
+  uf: ufSchema,
+  conjuge_nome: z.string().trim().max(200),
+  conjuge_documento: documentoOpcionalSchema,
+  conjuge_rg: z.string().trim().max(30),
+  conjuge_data_nascimento: dataNascimentoSchema,
+  conjuge_profissao: z.string().trim().max(120),
+  conjuge_email: emailOpcionalSchema,
+  conjuge_telefone: z.string().trim().max(30),
 });
+
+// Regras que dependem do estado civil: cônjuge obrigatório com nome completo.
+function validarConjuge(
+  v: { estado_civil: string; conjuge_nome: string },
+  ctx: z.RefinementCtx,
+  prefixo: string[] = [],
+) {
+  if (!requerConjuge(v.estado_civil)) return;
+  if (v.conjuge_nome.length < 3) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [...prefixo, "conjuge_nome"],
+      message: "Informe o nome completo do cônjuge",
+    });
+  }
+}
 
 const procuradorSchema = z.object({
   nome: z.string().trim().max(200),
@@ -213,6 +321,15 @@ const procuradorSchema = z.object({
 const locadorSchema = parteBaseSchema
   .extend({ representado: z.boolean(), procurador: procuradorSchema })
   .superRefine((v, ctx) => {
+    // Chave PIX do locador é obrigatória: é para onde vai o repasse dos aluguéis.
+    if (v.chave_pix === "") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["chave_pix"],
+        message: "Informe a chave PIX do locador para o repasse",
+      });
+    }
+    validarConjuge(v, ctx);
     if (!v.representado) return;
     if (v.procurador.nome.length < 3) {
       ctx.addIssue({
@@ -237,13 +354,63 @@ const locadorSchema = parteBaseSchema
     }
   });
 
-const locatarioSchema = parteBaseSchema.extend({
-  conjuge_nome: z
-    .string()
-    .trim()
-    .max(200)
-    .refine((v) => v === "" || v.length >= 3, "Informe o nome completo do cônjuge"),
-});
+const locatarioSchema = parteBaseSchema.superRefine((v, ctx) => validarConjuge(v, ctx));
+
+// Cadastro de garantia locatícia (uma garantia principal por locação).
+const TIPOS_GARANTIA = [
+  { value: "caucao", label: "Caução" },
+  { value: "fiador", label: "Fiador" },
+  { value: "seguro_fianca", label: "Seguro fiança" },
+  { value: "titulo_capitalizacao", label: "Título de capitalização" },
+  { value: "seguro_incendio", label: "Seguro incêndio" },
+  { value: "nenhuma", label: "Nenhuma" },
+] as const;
+
+const garantiaSchema = z
+  .object({
+    tipo: z.enum([
+      "caucao",
+      "fiador",
+      "seguro_fianca",
+      "titulo_capitalizacao",
+      "seguro_incendio",
+      "nenhuma",
+    ]),
+    seguradora: z.string().trim().max(120),
+    apolice: z.string().trim().max(60),
+    vigencia_inicio: z.string(),
+    vigencia_fim: z.string(),
+  })
+  .superRefine((g, ctx) => {
+    if (g.tipo !== "seguro_incendio") return;
+    if (g.seguradora.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["seguradora"],
+        message: "Informe a seguradora",
+      });
+    }
+    if (g.apolice.length < 3) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["apolice"],
+        message: "Informe o número da apólice",
+      });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(g.vigencia_fim)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["vigencia_fim"],
+        message: "Informe o fim da vigência",
+      });
+    } else if (g.vigencia_inicio && g.vigencia_fim < g.vigencia_inicio) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["vigencia_fim"],
+        message: "O fim da vigência deve ser depois do início",
+      });
+    }
+  });
 
 const numeroOpcionalSchema = z
   .string()
@@ -304,38 +471,55 @@ const taxaAdicionalSchema = z.object({
     .max(LIMITE_VALOR, "Valor acima do limite"),
 });
 
-const stepValoresSchema = z.object({
-  aluguel: z
-    .number({
-      required_error: "Informe o valor do aluguel",
-      invalid_type_error: "Informe o valor do aluguel",
-    })
-    .positive("O aluguel deve ser maior que zero")
-    .max(LIMITE_VALOR, "Valor acima do limite"),
-  valor_iptu: valorMoedaOpcionalSchema,
-  valor_condominio: valorMoedaOpcionalSchema,
-  valor_seguro: valorMoedaOpcionalSchema,
-  taxas: z.array(taxaAdicionalSchema).max(MAX_TAXAS, `Máximo de ${MAX_TAXAS} taxas`),
-  dia_vencimento: z
-    .number({ invalid_type_error: "Informe o dia de vencimento" })
-    .int()
-    .min(1, "Dia de vencimento entre 1 e 28")
-    .max(28, "Dia de vencimento entre 1 e 28"),
-  data_inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data de início"),
-  prazo_meses: z
-    .number({ invalid_type_error: "Informe o prazo em meses" })
-    .int()
-    .min(1, "Prazo mínimo de 1 mês")
-    .max(360, "Prazo máximo de 360 meses"),
-  renovacao_automatica: z.boolean(),
-  taxa_administracao_percentual: z
-    .number({ invalid_type_error: "Taxa inválida" })
-    .min(0, "A taxa não pode ser negativa")
-    .max(100, "A taxa não pode passar de 100%")
-    .optional(),
-  indice_reajuste: z.enum(INDICES_REAJUSTE),
-  observacoes: z.string().trim().max(2000, "Máximo de 2000 caracteres").optional(),
-});
+const stepValoresSchema = z
+  .object({
+    aluguel: z
+      .number({
+        required_error: "Informe o valor do aluguel",
+        invalid_type_error: "Informe o valor do aluguel",
+      })
+      .positive("O aluguel deve ser maior que zero")
+      .max(LIMITE_VALOR, "Valor acima do limite"),
+    valor_iptu: valorMoedaOpcionalSchema,
+    valor_condominio: valorMoedaOpcionalSchema,
+    valor_seguro: valorMoedaOpcionalSchema,
+    taxas: z.array(taxaAdicionalSchema).max(MAX_TAXAS, `Máximo de ${MAX_TAXAS} taxas`),
+    dia_vencimento: z
+      .number({ invalid_type_error: "Informe o dia de vencimento" })
+      .int()
+      .min(1, "Dia de vencimento entre 1 e 28")
+      .max(28, "Dia de vencimento entre 1 e 28"),
+    data_inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data de início"),
+    prazo_meses: z
+      .number({ invalid_type_error: "Informe o prazo em meses" })
+      .int()
+      .min(1, "Prazo mínimo de 1 mês")
+      .max(360, "Prazo máximo de 360 meses"),
+    renovacao_automatica: z.boolean(),
+    taxa_administracao_percentual: z
+      .number({ invalid_type_error: "Taxa inválida" })
+      .min(0, "A taxa não pode ser negativa")
+      .max(100, "A taxa não pode passar de 100%")
+      .optional(),
+    indice_reajuste: z.enum(INDICES_REAJUSTE),
+    observacoes: z.string().trim().max(2000, "Máximo de 2000 caracteres").optional(),
+    comissao_retida: z.boolean(),
+    comissao_percentual: z
+      .number({ invalid_type_error: "Informe a comissão em %" })
+      .min(0, "A comissão não pode ser negativa")
+      .max(100, "A comissão não pode passar de 100%")
+      .optional(),
+    garantia: garantiaSchema,
+  })
+  .superRefine((v, ctx) => {
+    if (v.comissao_retida && v.comissao_percentual === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["comissao_percentual"],
+        message: "Informe a comissão em % da primeira locação",
+      });
+    }
+  });
 
 const schemasPorEtapa = [stepImovelSchema, stepPartesSchema, stepValoresSchema] as const;
 
@@ -350,9 +534,25 @@ type ParteBaseForm = {
   rg: string;
   rg_orgao: string;
   data_nascimento: string;
-  endereco: string;
   email: string;
   telefone: string;
+  chave_pix: string;
+  // Endereço estruturado (o texto composto vai para a coluna endereco).
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+  // Cônjuge: seção visível só para casado(a) ou união estável.
+  conjuge_nome: string;
+  conjuge_documento: string;
+  conjuge_rg: string;
+  conjuge_data_nascimento: string;
+  conjuge_profissao: string;
+  conjuge_email: string;
+  conjuge_telefone: string;
 };
 
 type ProcuradorForm = {
@@ -365,7 +565,15 @@ type ProcuradorForm = {
 
 type LocadorForm = ParteBaseForm & { representado: boolean; procurador: ProcuradorForm };
 
-type LocatarioForm = ParteBaseForm & { conjuge_nome: string };
+type LocatarioForm = ParteBaseForm;
+
+type GarantiaForm = {
+  tipo: string;
+  seguradora: string;
+  apolice: string;
+  vigencia_inicio: string;
+  vigencia_fim: string;
+};
 
 type NovoImovelForm = {
   tipo: string;
@@ -406,10 +614,18 @@ type LocacaoForm = {
   taxa_administracao_percentual: string;
   indice_reajuste: IndiceReajuste;
   observacoes: string;
+  comissao_retida: boolean;
+  comissao_percentual: string;
+  garantia: GarantiaForm;
 };
 
-// Ids das partes já gravadas (modo edição). Ausente = ainda não existe no banco.
-type IdsPartes = { locador?: string; procurador?: string; locatario?: string };
+// Ids já gravados (modo edição). Ausente = ainda não existe no banco.
+type IdsPartes = {
+  locador?: string;
+  procurador?: string;
+  locatario?: string;
+  garantia?: GarantiaVinculada;
+};
 
 const parteBaseVazia = (): ParteBaseForm => ({
   nome: "",
@@ -420,9 +636,31 @@ const parteBaseVazia = (): ParteBaseForm => ({
   rg: "",
   rg_orgao: "",
   data_nascimento: "",
-  endereco: "",
   email: "",
   telefone: "",
+  chave_pix: "",
+  cep: "",
+  logradouro: "",
+  numero: "",
+  complemento: "",
+  bairro: "",
+  cidade: "",
+  uf: "",
+  conjuge_nome: "",
+  conjuge_documento: "",
+  conjuge_rg: "",
+  conjuge_data_nascimento: "",
+  conjuge_profissao: "",
+  conjuge_email: "",
+  conjuge_telefone: "",
+});
+
+const garantiaVazia = (): GarantiaForm => ({
+  tipo: "nenhuma",
+  seguradora: "",
+  apolice: "",
+  vigencia_inicio: "",
+  vigencia_fim: "",
 });
 
 const procuradorVazio = (): ProcuradorForm => ({
@@ -463,7 +701,7 @@ function estadoInicial(): LocacaoForm {
     imovel_id: "",
     novo_imovel: novoImovelVazio(),
     locador: { ...parteBaseVazia(), representado: false, procurador: procuradorVazio() },
-    locatario: { ...parteBaseVazia(), conjuge_nome: "" },
+    locatario: parteBaseVazia(),
     aluguel: "",
     valor_iptu: "",
     valor_condominio: "",
@@ -476,6 +714,32 @@ function estadoInicial(): LocacaoForm {
     taxa_administracao_percentual: "",
     indice_reajuste: "IPCA",
     observacoes: "",
+    comissao_retida: false,
+    comissao_percentual: "",
+    garantia: garantiaVazia(),
+  };
+}
+
+// Percentual digitado ("10" ou "7,5") vira número; vazio vira undefined.
+function parsePercentual(texto: string): number | undefined {
+  const t = texto.trim();
+  if (t === "") return undefined;
+  const n = Number(t.replace(",", "."));
+  return Number.isFinite(n) ? n : NaN;
+}
+
+// Cônjuge só é validado/gravado quando o estado civil exige; senão zera os dados
+// (o nome é mantido para não apagar dado antigo gravado sem o estado civil preenchido).
+function entradaParte<T extends ParteBaseForm>(p: T): T {
+  if (requerConjuge(p.estado_civil)) return p;
+  return {
+    ...p,
+    conjuge_documento: "",
+    conjuge_rg: "",
+    conjuge_data_nascimento: "",
+    conjuge_profissao: "",
+    conjuge_email: "",
+    conjuge_telefone: "",
   };
 }
 
@@ -491,8 +755,8 @@ function paraEntrada(f: LocacaoForm) {
     modo: f.imovel_modo,
     imovel_id: f.imovel_id,
     novo_imovel: f.novo_imovel,
-    locador: f.locador,
-    locatario: f.locatario,
+    locador: entradaParte(f.locador),
+    locatario: entradaParte(f.locatario),
     aluguel: parseMoedaInput(f.aluguel),
     valor_iptu: parseMoedaInput(f.valor_iptu),
     valor_condominio: parseMoedaInput(f.valor_condominio),
@@ -508,7 +772,55 @@ function paraEntrada(f: LocacaoForm) {
     taxa_administracao_percentual: taxa === "" ? undefined : Number(taxa.replace(",", ".")),
     indice_reajuste: f.indice_reajuste,
     observacoes: f.observacoes,
+    comissao_retida: f.comissao_retida,
+    comissao_percentual: f.comissao_retida ? parsePercentual(f.comissao_percentual) : undefined,
+    garantia: f.garantia,
   };
+}
+
+// Comissão do primeiro aluguel: só existe quando a imobiliária reteve a comissão direto do aluguel.
+function comissaoDe(aluguel: number, retida: boolean, percentual: number | undefined) {
+  if (!retida || percentual === undefined) {
+    return {
+      comissao_primeiro_aluguel_retida: false,
+      comissao_percentual: null,
+      comissao_valor: null,
+    };
+  }
+  const valor = Math.round(((aluguel * percentual) / 100) * 100) / 100;
+  return {
+    comissao_primeiro_aluguel_retida: true,
+    comissao_percentual: percentual,
+    comissao_valor: valor,
+  };
+}
+
+// Endereço composto em texto (coluna endereco, mantida para compatibilidade).
+function enderecoComposto(p: ParteBaseForm): string | null {
+  const cidadeUf = [p.cidade.trim(), p.uf.trim().toUpperCase()].filter(Boolean).join("/");
+  const partes = [
+    [p.logradouro.trim(), p.numero.trim()].filter(Boolean).join(", "),
+    p.complemento.trim(),
+    p.bairro.trim(),
+    cidadeUf,
+    p.cep.trim() ? `CEP ${p.cep.trim()}` : "",
+  ].filter(Boolean);
+  return partes.join(" - ") || null;
+}
+
+// Vencimentos das parcelas: o dia de vencimento a partir de data_inicio
+// (primeira ocorrência do dia em/após o início). Dia máximo 28, então sempre existe no mês.
+function vencimentosParcelas(inicio: string, dia: number, total: number): string[] {
+  const [y, m, d] = inicio.split("-").map(Number);
+  const primeiroMes = d <= dia ? 0 : 1;
+  const datas: string[] = [];
+  for (let i = 0; i < total; i++) {
+    const dt = new Date(y, m - 1 + primeiroMes + i, dia);
+    datas.push(
+      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`,
+    );
+  }
+  return datas;
 }
 
 // Totais mensais exibidos no Resumo (aluguel + IPTU + condomínio + seguro + outras taxas).
@@ -574,6 +886,21 @@ function caracteristicasDe(n: NovoImovelForm): string[] {
   return [...marcadas, ...outras];
 }
 
+// Cônjuge gravado como JSON em contrato_partes.conjuge. Formato antigo {nome} continua válido.
+// Grava quando o estado civil exige, ou quando já existe nome gravado (não apaga dado antigo).
+function conjugeDe(p: ParteBaseForm): Record<string, string | null> | null {
+  if (!requerConjuge(p.estado_civil) && !p.conjuge_nome.trim()) return null;
+  return {
+    nome: p.conjuge_nome.trim(),
+    documento: p.conjuge_documento.trim(),
+    rg: p.conjuge_rg.trim(),
+    data_nascimento: p.conjuge_data_nascimento || null,
+    profissao: p.conjuge_profissao.trim(),
+    email: p.conjuge_email.trim(),
+    telefone: p.conjuge_telefone.trim(),
+  };
+}
+
 function dadosParte(p: ParteBaseForm): ParteDados {
   return {
     nome: p.nome,
@@ -583,9 +910,18 @@ function dadosParte(p: ParteBaseForm): ParteDados {
     documento: p.documento,
     rg: rgComposto(p.rg, p.rg_orgao),
     data_nascimento: p.data_nascimento || null,
-    endereco: p.endereco || null,
+    endereco: enderecoComposto(p),
     email: p.email,
     telefone: p.telefone,
+    chave_pix: p.chave_pix.trim() || null,
+    cep: p.cep ? p.cep.replace(/\D/g, "") : null,
+    logradouro: p.logradouro.trim() || null,
+    numero: p.numero.trim() || null,
+    complemento: p.complemento.trim() || null,
+    bairro: p.bairro.trim() || null,
+    cidade: p.cidade.trim() || null,
+    uf: p.uf ? p.uf.trim().toUpperCase() : null,
+    conjuge: conjugeDe(p),
   };
 }
 
@@ -600,9 +936,22 @@ function dadosProcurador(p: ProcuradorForm): ParteDados {
 }
 
 function dadosLocatario(l: LocatarioForm): ParteDados {
+  return dadosParte(l);
+}
+
+// Garantia locatícia: gravada em locacao_garantias (tipo 'seguro_incendio' para seguro incêndio).
+// Seguro incêndio guarda seguradora, apólice e início da vigência em dados; o fim vai em vencimento.
+function dadosGarantia(g: GarantiaForm) {
+  if (g.tipo !== "seguro_incendio") {
+    return { dados: {}, vencimento: null as string | null };
+  }
   return {
-    ...dadosParte(l),
-    conjuge: l.conjuge_nome ? { nome: l.conjuge_nome } : null,
+    dados: {
+      seguradora: g.seguradora.trim(),
+      apolice: g.apolice.trim(),
+      vigencia_inicio: g.vigencia_inicio || null,
+    },
+    vencimento: g.vigencia_fim || null,
   };
 }
 
@@ -616,10 +965,18 @@ type ImovelOpcao = {
   preco: number;
 };
 
-// Reconstrói o formulário a partir do contrato e das partes gravadas (modo edição).
+// Colunas de chave PIX e endereço estruturado: ainda fora de types.ts (migração de locação).
+type ParteLinhaLocacao = ParteLinha &
+  Pick<
+    ParteInsertCompleta,
+    "chave_pix" | "cep" | "logradouro" | "numero" | "complemento" | "bairro" | "cidade" | "uf"
+  >;
+
+// Reconstrói o formulário a partir do contrato, das partes e da garantia gravadas (modo edição).
 function formularioDeContrato(
   c: ContratoLinha,
-  partes: ParteLinha[],
+  partes: ParteLinhaLocacao[],
+  garantia: GarantiaLinha | null,
 ): { form: LocacaoForm; ids: IdsPartes } {
   const ids: IdsPartes = {};
   const vazia = estadoInicial();
@@ -631,9 +988,13 @@ function formularioDeContrato(
   if (procuradorRow) ids.procurador = procuradorRow.id;
   if (locatarioRow) ids.locatario = locatarioRow.id;
 
-  const parteDe = (p: ParteLinha | undefined): ParteBaseForm => {
+  // Endereço antigo (só texto) cai no logradouro para o usuário completar os demais campos.
+  const parteDe = (p: ParteLinhaLocacao | undefined): ParteBaseForm => {
     if (!p) return parteBaseVazia();
     const rg = rgSeparado(p.rg);
+    const temEstruturado = Boolean(p.logradouro || p.cep || p.cidade);
+    const conjuge = p.conjuge as Record<string, unknown> | null | undefined;
+    const texto = (v: unknown) => (typeof v === "string" ? v : "");
     return {
       nome: p.nome,
       nacionalidade: p.nacionalidade ?? "",
@@ -643,14 +1004,45 @@ function formularioDeContrato(
       rg: rg.rg,
       rg_orgao: rg.rg_orgao,
       data_nascimento: p.data_nascimento ?? "",
-      endereco: p.endereco ?? "",
       email: p.email ?? "",
       telefone: p.telefone ?? "",
+      chave_pix: p.chave_pix ?? "",
+      cep: p.cep ?? "",
+      logradouro: temEstruturado ? (p.logradouro ?? "") : (p.endereco ?? ""),
+      numero: p.numero ?? "",
+      complemento: p.complemento ?? "",
+      bairro: p.bairro ?? "",
+      cidade: p.cidade ?? "",
+      uf: p.uf ?? "",
+      conjuge_nome: texto(conjuge?.nome),
+      conjuge_documento: texto(conjuge?.documento),
+      conjuge_rg: texto(conjuge?.rg),
+      conjuge_data_nascimento: texto(conjuge?.data_nascimento),
+      conjuge_profissao: texto(conjuge?.profissao),
+      conjuge_email: texto(conjuge?.email),
+      conjuge_telefone: texto(conjuge?.telefone),
     };
   };
 
   const procRg = rgSeparado(procuradorRow?.rg ?? null);
-  const conjuge = locatarioRow?.conjuge as { nome?: unknown } | null | undefined;
+  const garantiaDados = (garantia?.dados ?? {}) as Record<string, unknown>;
+  const garantiaTipoConhecido =
+    garantia !== null &&
+    TIPOS_GARANTIA.some((t) => t.value === garantia.tipo && t.value !== "nenhuma");
+  if (garantia && garantiaTipoConhecido) {
+    ids.garantia = { id: garantia.id, tipo: garantia.tipo };
+  }
+  const garantiaForm: GarantiaForm =
+    garantia && garantiaTipoConhecido
+      ? {
+          tipo: garantia.tipo,
+          seguradora: typeof garantiaDados.seguradora === "string" ? garantiaDados.seguradora : "",
+          apolice: typeof garantiaDados.apolice === "string" ? garantiaDados.apolice : "",
+          vigencia_inicio:
+            typeof garantiaDados.vigencia_inicio === "string" ? garantiaDados.vigencia_inicio : "",
+          vigencia_fim: garantia.vencimento ?? "",
+        }
+      : garantiaVazia();
   const taxasBrutas = (c as ContratoLinha & { taxas_adicionais?: unknown }).taxas_adicionais;
   const taxas: TaxaForm[] = Array.isArray(taxasBrutas)
     ? taxasBrutas
@@ -682,10 +1074,7 @@ function formularioDeContrato(
           }
         : procuradorVazio(),
     },
-    locatario: {
-      ...parteDe(locatarioRow),
-      conjuge_nome: typeof conjuge?.nome === "string" ? conjuge.nome : "",
-    },
+    locatario: parteDe(locatarioRow),
     aluguel: formatMoedaInput(c.valor),
     valor_iptu: formatMoedaInput(c.valor_iptu),
     valor_condominio: formatMoedaInput(c.valor_condominio),
@@ -703,6 +1092,13 @@ function formularioDeContrato(
       ? (c.indice_reajuste as IndiceReajuste)
       : "IPCA",
     observacoes: c.observacoes ?? "",
+    comissao_retida: Boolean(
+      (c as ContratoLinha & { comissao_primeiro_aluguel_retida?: boolean | null })
+        .comissao_primeiro_aluguel_retida,
+    ),
+    comissao_percentual:
+      c.comissao_percentual != null ? String(c.comissao_percentual).replace(".", ",") : "",
+    garantia: garantiaForm,
   };
   return { form, ids };
 }
@@ -745,7 +1141,8 @@ async function sincronizarPartes(
     if (op.id) {
       const { error } = await supabase
         .from("contrato_partes")
-        .update(op.dados)
+        // Cast restrito: colunas de chave PIX, endereço estruturado e cônjuge ainda ausentes em types.ts.
+        .update(op.dados as ContratoParteUpdate)
         .eq("id", op.id)
         .eq("tenant_id", tenantId);
       if (error) return error.message;
@@ -759,6 +1156,74 @@ async function sincronizarPartes(
     }
   }
   return null;
+}
+
+// Grava a garantia principal da locação. Mesmo tipo na edição: atualiza a linha existente.
+// Tipo diferente (ou "nenhuma"): desativa a linha anterior e cria a nova. Nunca apaga.
+async function sincronizarGarantia(
+  contratoId: string,
+  tenantId: string,
+  g: GarantiaForm,
+  atual: GarantiaVinculada | undefined,
+): Promise<string | null> {
+  const dados = dadosGarantia(g);
+  if (atual && atual.tipo === g.tipo && g.tipo !== "nenhuma") {
+    if (g.tipo !== "seguro_incendio") return null;
+    const { error } = await supabase
+      .from("locacao_garantias")
+      .update({ dados: dados.dados, vencimento: dados.vencimento })
+      .eq("id", atual.id)
+      .eq("tenant_id", tenantId);
+    return error?.message ?? null;
+  }
+  if (atual) {
+    const { error } = await supabase
+      .from("locacao_garantias")
+      .update({ ativo: false })
+      .eq("id", atual.id)
+      .eq("tenant_id", tenantId);
+    if (error) return error.message;
+  }
+  if (g.tipo === "nenhuma") return null;
+  const { error } = await supabase.from("locacao_garantias").insert({
+    tenant_id: tenantId,
+    contrato_id: contratoId,
+    tipo: g.tipo,
+    ativo: true,
+    valor: null,
+    dados: dados.dados,
+    vencimento: dados.vencimento,
+  });
+  return error?.message ?? null;
+}
+
+// Gera as parcelas de aluguel a partir do número informado (1 na criação; o próximo na edição).
+// Só cria os números que ainda não existem; nunca apaga nem recria parcelas já gravadas.
+async function criarParcelasLocacao(
+  contratoId: string,
+  tenantId: string,
+  dados: { valor: number; data_inicio: string; dia_vencimento: number; prazo_meses: number },
+  numeroInicial: number,
+): Promise<string | null> {
+  if (numeroInicial > dados.prazo_meses) return null;
+  const vencimentos = vencimentosParcelas(
+    dados.data_inicio,
+    dados.dia_vencimento,
+    dados.prazo_meses,
+  ).slice(numeroInicial - 1);
+  const linhas: Database["public"]["Tables"]["contrato_parcelas"]["Insert"][] = vencimentos.map(
+    (data_vencimento, i) => ({
+      tenant_id: tenantId,
+      contrato_id: contratoId,
+      numero: numeroInicial + i,
+      tipo: "parcela",
+      status: "pendente",
+      valor: dados.valor,
+      data_vencimento,
+    }),
+  );
+  const { error } = await supabase.from("contrato_parcelas").insert(linhas);
+  return error?.message ?? null;
 }
 
 // ---------- Componente público ----------
@@ -826,7 +1291,24 @@ function CarregarLocacao({ contratoId }: { contratoId: string }) {
         imovelAtual = (imovel as ImovelOpcao | null) ?? null;
       }
       if (!ativo) return;
-      const { form, ids } = formularioDeContrato(contrato, (partes ?? []) as ParteLinha[]);
+      // Garantia principal: primeira ativa de um tipo cadastrável pelo wizard.
+      const { data: garantias } = await supabase
+        .from("locacao_garantias")
+        .select("*")
+        .eq("contrato_id", contratoId)
+        .eq("tenant_id", tenantId)
+        .eq("ativo", true)
+        .order("created_at", { ascending: false });
+      if (!ativo) return;
+      const garantia =
+        (garantias ?? []).find((g: GarantiaLinha) =>
+          TIPOS_GARANTIA.some((t) => t.value === g.tipo && t.value !== "nenhuma"),
+        ) ?? null;
+      const { form, ids } = formularioDeContrato(
+        contrato,
+        (partes ?? []) as ParteLinhaLocacao[],
+        garantia,
+      );
       setEstado({ status: "ok", form, ids, imovelAtual, contratoId });
     })();
     return () => {
@@ -927,6 +1409,10 @@ function FormularioLocacao(props: FormularioProps) {
 
   function setLocatario(key: keyof LocatarioForm, value: string) {
     setForm((f) => ({ ...f, locatario: { ...f.locatario, [key]: value } }));
+  }
+
+  function setGarantia(key: keyof GarantiaForm, value: string) {
+    setForm((f) => ({ ...f, garantia: { ...f.garantia, [key]: value } }));
   }
 
   function alterarTaxa(id: string, campo: "descricao" | "valor", valor: string) {
@@ -1056,6 +1542,13 @@ function FormularioLocacao(props: FormularioProps) {
       observacoes: v.observacoes ? v.observacoes : null,
       taxa_administracao_percentual: v.taxa_administracao_percentual ?? null,
       indice_reajuste: v.indice_reajuste,
+      ...comissaoDe(v.aluguel, v.comissao_retida, v.comissao_percentual),
+    };
+    const parcelasBase = {
+      valor: v.aluguel,
+      data_inicio: v.data_inicio,
+      dia_vencimento: v.dia_vencimento,
+      prazo_meses: v.prazo_meses,
     };
 
     if (modo === "novo") {
@@ -1101,6 +1594,19 @@ function FormularioLocacao(props: FormularioProps) {
         return toast.error("Não foi possível salvar as partes: " + errPartes.message);
       }
 
+      // Garantia e parcelas: se falhar, desfaz a locação inteira (contrato e partes caem em cascata).
+      const erroComplementos =
+        (await sincronizarGarantia(contrato.id, tenantId, v.garantia, undefined)) ??
+        (await criarParcelasLocacao(contrato.id, tenantId, parcelasBase, 1));
+      if (erroComplementos) {
+        await supabase.from("contratos").delete().eq("id", contrato.id);
+        await desfazerImovel();
+        setSaving(false);
+        return toast.error(
+          "Não foi possível salvar a garantia ou as parcelas: " + erroComplementos,
+        );
+      }
+
       setSaving(false);
       toast.success("Locação cadastrada");
       navigate({ to: "/app/locacao" });
@@ -1126,6 +1632,46 @@ function FormularioLocacao(props: FormularioProps) {
       setSaving(false);
       return toast.error(
         "A locação foi atualizada, mas não foi possível salvar as partes: " + erroPartes,
+      );
+    }
+
+    const erroGarantia = await sincronizarGarantia(
+      props.contratoId,
+      tenantId,
+      v.garantia,
+      ids.garantia,
+    );
+    if (erroGarantia) {
+      setSaving(false);
+      return toast.error(
+        "A locação foi atualizada, mas não foi possível salvar a garantia: " + erroGarantia,
+      );
+    }
+
+    // Parcelas: só cria as que ainda não existem (prazo aumentado). Nunca apaga nem recria.
+    const { data: existentes, error: errExistentes } = await supabase
+      .from("contrato_parcelas")
+      .select("numero")
+      .eq("contrato_id", props.contratoId)
+      .eq("tenant_id", tenantId);
+    if (errExistentes) {
+      setSaving(false);
+      return toast.error(
+        "A locação foi atualizada, mas não foi possível verificar as parcelas: " +
+          errExistentes.message,
+      );
+    }
+    const maiorNumero = Math.max(0, ...(existentes ?? []).map((p) => p.numero));
+    const erroParcelas = await criarParcelasLocacao(
+      props.contratoId,
+      tenantId,
+      parcelasBase,
+      maiorNumero + 1,
+    );
+    if (erroParcelas) {
+      setSaving(false);
+      return toast.error(
+        "A locação foi atualizada, mas não foi possível criar as novas parcelas: " + erroParcelas,
       );
     }
 
@@ -1360,6 +1906,7 @@ function FormularioLocacao(props: FormularioProps) {
                   valor={form.locador}
                   erros={erros}
                   onChange={setLocador}
+                  chavePixObrigatoria
                 />
                 <div className="flex items-center justify-between rounded-md border p-3">
                   <div>
@@ -1425,12 +1972,6 @@ function FormularioLocacao(props: FormularioProps) {
                   erros={erros}
                   onChange={setLocatario}
                 />
-                <Campo label="Cônjuge (nome)" erro={erros["locatario.conjuge_nome"]}>
-                  <Input
-                    value={form.locatario.conjuge_nome}
-                    onChange={(e) => setLocatario("conjuge_nome", e.target.value)}
-                  />
-                </Campo>
               </div>
             </div>
           </section>
@@ -1574,6 +2115,99 @@ function FormularioLocacao(props: FormularioProps) {
               />
             </div>
 
+            <div className="space-y-3 rounded-md border p-3 md:col-span-2">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <Checkbox
+                  checked={form.comissao_retida}
+                  onCheckedChange={(v) => set("comissao_retida", v === true)}
+                />
+                A imobiliária já reteve a comissão de locação direto do 1º aluguel
+              </label>
+              {form.comissao_retida && (
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Campo label="Comissão (%)" erro={erros["comissao_percentual"]}>
+                    <Input
+                      inputMode="decimal"
+                      placeholder="Ex.: 100"
+                      value={form.comissao_percentual}
+                      onChange={(e) => set("comissao_percentual", e.target.value)}
+                    />
+                  </Campo>
+                  <div className="space-y-1">
+                    <Label>Valor da comissão</Label>
+                    <p className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">
+                      {(() => {
+                        const aluguel = parseMoedaInput(form.aluguel) ?? 0;
+                        const pct = parsePercentual(form.comissao_percentual);
+                        return pct !== undefined && Number.isFinite(pct)
+                          ? formatBRL(Math.round(((aluguel * pct) / 100) * 100) / 100)
+                          : "—";
+                      })()}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Calculado: aluguel × %.</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 rounded-md border p-3 md:col-span-2">
+              <div>
+                <Label htmlFor="garantia-tipo">Garantia locatícia</Label>
+                <p className="text-xs text-muted-foreground">
+                  Uma garantia principal por locação. Para seguro incêndio, informe a apólice e a
+                  vigência.
+                </p>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Campo label="Tipo de garantia" erro={erros["garantia.tipo"]}>
+                  <select
+                    id="garantia-tipo"
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    value={form.garantia.tipo}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, garantia: { ...f.garantia, tipo: e.target.value } }))
+                    }
+                  >
+                    {TIPOS_GARANTIA.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </Campo>
+                {form.garantia.tipo === "seguro_incendio" && (
+                  <>
+                    <Campo label="Seguradora" erro={erros["garantia.seguradora"]}>
+                      <Input
+                        value={form.garantia.seguradora}
+                        onChange={(e) => setGarantia("seguradora", e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="Número da apólice" erro={erros["garantia.apolice"]}>
+                      <Input
+                        value={form.garantia.apolice}
+                        onChange={(e) => setGarantia("apolice", e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="Vigência: início" erro={erros["garantia.vigencia_inicio"]}>
+                      <Input
+                        type="date"
+                        value={form.garantia.vigencia_inicio}
+                        onChange={(e) => setGarantia("vigencia_inicio", e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="Vigência: fim" erro={erros["garantia.vigencia_fim"]}>
+                      <Input
+                        type="date"
+                        value={form.garantia.vigencia_fim}
+                        onChange={(e) => setGarantia("vigencia_fim", e.target.value)}
+                      />
+                    </Campo>
+                  </>
+                )}
+              </div>
+            </div>
+
             <Campo label="Observações" erro={erros["observacoes"]} className="md:col-span-2">
               <Textarea
                 rows={3}
@@ -1641,11 +2275,15 @@ function FormularioLocacao(props: FormularioProps) {
                 ["CPF / CNPJ", form.locador.documento],
                 ["RG", rgComposto(form.locador.rg, form.locador.rg_orgao) ?? ""],
                 ["Nascimento", formatData(form.locador.data_nascimento)],
-                ["Endereço", form.locador.endereco],
+                ["Endereço", enderecoComposto(form.locador) ?? ""],
+                ["Chave PIX", form.locador.chave_pix],
                 [
                   "Contato",
                   [form.locador.email, form.locador.telefone].filter(Boolean).join(" · "),
                 ],
+                ...(requerConjuge(form.locador.estado_civil)
+                  ? ([["Cônjuge", form.locador.conjuge_nome]] as [string, string][])
+                  : []),
               ]}
             />
 
@@ -1675,12 +2313,15 @@ function FormularioLocacao(props: FormularioProps) {
                 ["CPF / CNPJ", form.locatario.documento],
                 ["RG", rgComposto(form.locatario.rg, form.locatario.rg_orgao) ?? ""],
                 ["Nascimento", formatData(form.locatario.data_nascimento)],
-                ["Endereço", form.locatario.endereco],
+                ["Endereço", enderecoComposto(form.locatario) ?? ""],
+                ["Chave PIX", form.locatario.chave_pix],
                 [
                   "Contato",
                   [form.locatario.email, form.locatario.telefone].filter(Boolean).join(" · "),
                 ],
-                ["Cônjuge", form.locatario.conjuge_nome],
+                ...(requerConjuge(form.locatario.estado_civil)
+                  ? ([["Cônjuge", form.locatario.conjuge_nome]] as [string, string][])
+                  : []),
               ]}
             />
 
@@ -1716,6 +2357,16 @@ function FormularioLocacao(props: FormularioProps) {
                     : "Não informada",
                 ],
                 ["Reajuste", form.indice_reajuste],
+                [
+                  "Comissão do 1º aluguel",
+                  form.comissao_retida
+                    ? `${form.comissao_percentual || "—"}% (já retida pela imobiliária)`
+                    : "Não retida no 1º aluguel",
+                ],
+                [
+                  "Garantia",
+                  TIPOS_GARANTIA.find((t) => t.value === form.garantia.tipo)?.label ?? "—",
+                ],
               ]}
             />
 
@@ -1785,18 +2436,62 @@ function CheckItem({
 
 const ESTADO_CIVIL_OPCOES = ["", ...ESTADOS_CIVIS] as const;
 
+// Busca opcional de CEP (ViaCEP, mesmo serviço usado no cadastro de imóveis). Falha silenciosa.
+async function consultarCep(cep: string): Promise<{
+  logradouro: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+} | null> {
+  const clean = cep.replace(/\D/g, "");
+  if (clean.length !== 8) return null;
+  try {
+    const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
+    const json = await res.json();
+    if (json.erro) return null;
+    return {
+      logradouro: json.logradouro ?? "",
+      bairro: json.bairro ?? "",
+      cidade: json.localidade ?? "",
+      uf: json.uf ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
+
 function ParteCampos({
   valor,
   erros,
   prefixo,
   onChange,
+  chavePixObrigatoria = false,
 }: {
   valor: ParteBaseForm;
   erros: Record<string, string>;
   prefixo: string;
   onChange: (k: keyof ParteBaseForm, v: string) => void;
+  chavePixObrigatoria?: boolean;
 }) {
   const erro = (campo: string) => erros[`${prefixo}.${campo}`];
+  const [buscandoCep, setBuscandoCep] = useState(false);
+  const comConjuge = requerConjuge(valor.estado_civil);
+  const cepCompleto = valor.cep.replace(/\D/g, "").length === 8;
+
+  async function buscarCep() {
+    setBuscandoCep(true);
+    const dados = await consultarCep(valor.cep);
+    setBuscandoCep(false);
+    if (!dados) {
+      toast.error("CEP não encontrado. Preencha o endereço manualmente.");
+      return;
+    }
+    if (dados.logradouro) onChange("logradouro", dados.logradouro);
+    if (dados.bairro) onChange("bairro", dados.bairro);
+    if (dados.cidade) onChange("cidade", dados.cidade);
+    if (dados.uf) onChange("uf", dados.uf);
+  }
+
   return (
     <div className="space-y-3">
       <Campo label="Nome completo" erro={erro("nome")}>
@@ -1848,8 +2543,77 @@ function ParteCampos({
           onChange={(e) => onChange("data_nascimento", e.target.value)}
         />
       </Campo>
-      <Campo label="Endereço" erro={erro("endereco")}>
-        <Input value={valor.endereco} onChange={(e) => onChange("endereco", e.target.value)} />
+
+      <div className="space-y-3 rounded-md border border-dashed p-3">
+        <h4 className="text-sm font-semibold">Endereço</h4>
+        <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+          <Campo label="CEP" erro={erro("cep")}>
+            <Input
+              inputMode="numeric"
+              placeholder="00000-000"
+              value={valor.cep}
+              onChange={(e) => onChange("cep", e.target.value)}
+            />
+          </Campo>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={buscarCep}
+            disabled={!cepCompleto || buscandoCep}
+          >
+            {buscandoCep ? "Buscando…" : "Buscar CEP"}
+          </Button>
+        </div>
+        <Campo label="Logradouro" erro={erro("logradouro")}>
+          <Input
+            value={valor.logradouro}
+            onChange={(e) => onChange("logradouro", e.target.value)}
+          />
+        </Campo>
+        <div className="grid grid-cols-[1fr_1fr] gap-2">
+          <Campo label="Número" erro={erro("numero")}>
+            <Input value={valor.numero} onChange={(e) => onChange("numero", e.target.value)} />
+          </Campo>
+          <Campo label="Complemento" erro={erro("complemento")}>
+            <Input
+              value={valor.complemento}
+              onChange={(e) => onChange("complemento", e.target.value)}
+            />
+          </Campo>
+        </div>
+        <Campo label="Bairro" erro={erro("bairro")}>
+          <Input value={valor.bairro} onChange={(e) => onChange("bairro", e.target.value)} />
+        </Campo>
+        <div className="grid grid-cols-[1fr_96px] gap-2">
+          <Campo label="Cidade" erro={erro("cidade")}>
+            <Input value={valor.cidade} onChange={(e) => onChange("cidade", e.target.value)} />
+          </Campo>
+          <Campo label="UF" erro={erro("uf")}>
+            <Input
+              maxLength={2}
+              placeholder="SP"
+              value={valor.uf}
+              onChange={(e) => onChange("uf", e.target.value.toUpperCase())}
+            />
+          </Campo>
+        </div>
+      </div>
+
+      <Campo
+        label={chavePixObrigatoria ? "Chave PIX para repasse *" : "Chave PIX (opcional)"}
+        erro={erro("chave_pix")}
+      >
+        <Input
+          placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
+          value={valor.chave_pix}
+          onChange={(e) => onChange("chave_pix", e.target.value)}
+        />
+        {chavePixObrigatoria && (
+          <p className="text-xs text-muted-foreground">
+            Conta do proprietário que recebe o repasse dos aluguéis.
+          </p>
+        )}
       </Campo>
       <Campo label="E-mail" erro={erro("email")}>
         <Input
@@ -1861,6 +2625,63 @@ function ParteCampos({
       <Campo label="Telefone" erro={erro("telefone")}>
         <Input value={valor.telefone} onChange={(e) => onChange("telefone", e.target.value)} />
       </Campo>
+
+      {comConjuge && (
+        <div className="space-y-3 rounded-md border border-primary/40 p-3">
+          <h4 className="text-sm font-semibold">Cônjuge</h4>
+          <Campo label="Nome completo" erro={erro("conjuge_nome")}>
+            <Input
+              value={valor.conjuge_nome}
+              onChange={(e) => onChange("conjuge_nome", e.target.value)}
+            />
+          </Campo>
+          <div className="grid grid-cols-2 gap-2">
+            <Campo label="CPF" erro={erro("conjuge_documento")}>
+              <Input
+                inputMode="numeric"
+                value={valor.conjuge_documento}
+                onChange={(e) => onChange("conjuge_documento", e.target.value)}
+              />
+            </Campo>
+            <Campo label="RG" erro={erro("conjuge_rg")}>
+              <Input
+                value={valor.conjuge_rg}
+                onChange={(e) => onChange("conjuge_rg", e.target.value)}
+              />
+            </Campo>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Campo label="Data de nascimento" erro={erro("conjuge_data_nascimento")}>
+              <Input
+                type="date"
+                value={valor.conjuge_data_nascimento}
+                onChange={(e) => onChange("conjuge_data_nascimento", e.target.value)}
+              />
+            </Campo>
+            <Campo label="Profissão" erro={erro("conjuge_profissao")}>
+              <Input
+                value={valor.conjuge_profissao}
+                onChange={(e) => onChange("conjuge_profissao", e.target.value)}
+              />
+            </Campo>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Campo label="E-mail" erro={erro("conjuge_email")}>
+              <Input
+                type="email"
+                value={valor.conjuge_email}
+                onChange={(e) => onChange("conjuge_email", e.target.value)}
+              />
+            </Campo>
+            <Campo label="Telefone" erro={erro("conjuge_telefone")}>
+              <Input
+                value={valor.conjuge_telefone}
+                onChange={(e) => onChange("conjuge_telefone", e.target.value)}
+              />
+            </Campo>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
