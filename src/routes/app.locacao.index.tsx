@@ -12,6 +12,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Archive,
   Ban,
+  ChevronDown,
   CircleCheck,
   Download,
   FilePen,
@@ -33,6 +34,14 @@ import { STATUS_ENCERRADOS } from "@/components/locacao/tipos";
 import { baixarCsv, montarCsv } from "@/lib/locacaoCsv";
 import { fmtDataBR } from "@/lib/locacaoDatas";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -883,75 +892,67 @@ function LocacaoIndex() {
                           <IconeStatus className={`h-4 w-4 ${classeIconeStatus}`} />
                         </span>
                       </td>
-                      <td className="px-1.5 py-1.5">
-                        <div className="flex flex-nowrap items-center justify-end">
-                          <Link
-                            {...linkEditar}
-                            params={{ id: l.id }}
-                            title="Editar"
-                            aria-label="Editar"
-                          >
-                            <Button size="icon" variant="ghost" className="h-7 w-6">
-                              <Pencil className="h-3.5 w-3.5" />
+                      <td className="px-1.5 py-1.5 text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs">
+                              Ações <ChevronDown className="h-3.5 w-3.5" />
                             </Button>
-                          </Link>
-                          <Link
-                            to="/app/contratos/$id"
-                            params={{ id: l.id }}
-                            title="Abrir contrato"
-                            aria-label="Abrir contrato"
-                          >
-                            <Button size="icon" variant="ghost" className="h-7 w-6">
-                              <FileText className="h-3.5 w-3.5" />
-                            </Button>
-                          </Link>
-                          <Link to="/app/locacao/repasses" title="Repasses" aria-label="Repasses">
-                            <Button size="icon" variant="ghost" className="h-7 w-6">
-                              <Landmark className="h-3.5 w-3.5" />
-                            </Button>
-                          </Link>
-                          <Link
-                            to="/app/locacao/prestacao-contas"
-                            title="Prestação de contas"
-                            aria-label="Prestação de contas"
-                          >
-                            <Button size="icon" variant="ghost" className="h-7 w-6">
-                              <Receipt className="h-3.5 w-3.5" />
-                            </Button>
-                          </Link>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-6"
-                            title="Renovar"
-                            aria-label="Renovar"
-                            disabled={STATUS_ENCERRADOS.includes(l.status)}
-                            onClick={() => setRenovarAlvo(paraContratoLocacao(l))}
-                          >
-                            <RefreshCw className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-6"
-                            title="Encerrar"
-                            aria-label="Encerrar"
-                            disabled={STATUS_ENCERRADOS.includes(l.status)}
-                            onClick={() => setEncerrarAlvo(paraContratoLocacao(l))}
-                          >
-                            <XCircle className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-6 text-destructive hover:text-destructive"
-                            title="Excluir"
-                            aria-label="Excluir"
-                            onClick={() => excluirLocacao(l)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-64">
+                            <DropdownMenuLabel className="text-xs text-muted-foreground">
+                              Locação {l.numero ?? l.id.slice(0, 8)}
+                            </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem asChild>
+                              <Link {...linkEditar} params={{ id: l.id }}>
+                                <Pencil className="mr-2 h-4 w-4" /> Editar dados da locação
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/locacao/parcelas/$id" params={{ id: l.id }}>
+                                <Receipt className="mr-2 h-4 w-4" /> Parcelas e cobrança
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/contratos/$id" params={{ id: l.id }}>
+                                <FileText className="mr-2 h-4 w-4" /> Abrir contrato no Jurídico
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/locacao/repasses">
+                                <Landmark className="mr-2 h-4 w-4" /> Repasses ao proprietário
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/locacao/prestacao-contas">
+                                <Receipt className="mr-2 h-4 w-4" /> Prestação de contas
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              disabled={STATUS_ENCERRADOS.includes(l.status)}
+                              onSelect={() => setRenovarAlvo(paraContratoLocacao(l))}
+                            >
+                              <RefreshCw className="mr-2 h-4 w-4" /> Renovar locação (prazo e
+                              reajuste)
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={STATUS_ENCERRADOS.includes(l.status)}
+                              onSelect={() => setEncerrarAlvo(paraContratoLocacao(l))}
+                            >
+                              <XCircle className="mr-2 h-4 w-4" /> Encerrar locação (distrato ou
+                              término)
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onSelect={() => excluirLocacao(l)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> Excluir locação
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </td>
                     </tr>
                   );
