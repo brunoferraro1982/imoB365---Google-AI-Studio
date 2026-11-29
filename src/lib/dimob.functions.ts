@@ -11,7 +11,7 @@ import { somenteDigitos } from "@/lib/dimobLeiaute";
 // - tenant_id sempre derivado do perfil do usuário autenticado (nunca do cliente).
 // - Dados do declarante ficam no cadastro do próprio tenant (tenants.dimob_*); o gerador
 //   não inventa nada e bloqueia enquanto faltar algo.
-// - Leiaute conforme especificação interna, pendente de conferência com o programa oficial.
+// - Leiaute oficial do PGD DIMOB 2.9 (ver dimobLeiaute.ts); conferir no programa antes do envio.
 
 const anoSchema = z.number().int().min(2000).max(2100);
 const modoSchema = z.enum(["bruto", "comissao"]);

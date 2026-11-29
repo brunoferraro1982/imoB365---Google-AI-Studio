@@ -1,6 +1,5 @@
 // Monta o arquivo DIMOB completo (header, R01, R02..., T9) a partir dos dados de negócio.
-// Módulo puro, sem I/O. Leiaute conforme especificação interna, pendente de conferência
-// com o programa oficial.
+// Módulo puro, sem I/O. Leiaute oficial do PGD DIMOB 2.9 (ver dimobLeiaute.ts).
 //
 // Nada do declarante é inventado: se faltar qualquer dado obrigatório do cadastro do
 // tenant (CNPJ, nome, endereço, UF, código TOM, CPF do responsável) ou o código TOM de um
