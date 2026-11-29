@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatBRL } from "@/lib/format";
+import { ComprovanteDocumento } from "@/components/locacao/ComprovanteDocumento";
 import { moduleGuard } from "@/lib/routeGuard";
 import { getComprovanteAnual } from "@/lib/recibosLocacao.functions";
 
@@ -21,21 +21,6 @@ export const Route = createFileRoute("/app/locacao/comprovante/$contratoId")({
   head: () => ({ meta: [{ title: "Comprovante anual de rendimentos — imob365" }] }),
   component: ComprovanteAnualPage,
 });
-
-const MESES = [
-  "Janeiro",
-  "Fevereiro",
-  "Março",
-  "Abril",
-  "Maio",
-  "Junho",
-  "Julho",
-  "Agosto",
-  "Setembro",
-  "Outubro",
-  "Novembro",
-  "Dezembro",
-];
 
 function ComprovanteAnualPage() {
   const { contratoId } = Route.useParams();
@@ -106,105 +91,7 @@ function ComprovanteAnualPage() {
         </div>
       )}
 
-      {data?.locadores.map((loc) => (
-        <article
-          key={`${loc.nome}-${loc.documento ?? ""}`}
-          className="mx-auto mb-8 max-w-4xl rounded-xl border border-border bg-card p-8 text-sm print:border-0 print:bg-white print:p-0 print:text-black"
-        >
-          <header className="mb-6 border-b border-border pb-4">
-            <h1 className="text-xl font-bold tracking-tight">
-              Comprovante anual de rendimentos de locação — {data.ano}
-            </h1>
-            <p className="mt-1 text-muted-foreground print:text-gray-600">
-              Locador: <strong className="text-foreground print:text-black">{loc.nome}</strong>
-              {loc.documento ? ` · CPF/CNPJ ${loc.documento}` : ""}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground print:text-gray-600">
-              Emitido em {new Date(`${data.emitido_em}T00:00:00`).toLocaleDateString("pt-BR")}
-            </p>
-          </header>
-
-          {loc.contratos.length === 0 ? (
-            <p className="text-muted-foreground">
-              Nenhum pagamento de aluguel registrado em {data.ano} para este locador.
-            </p>
-          ) : (
-            loc.contratos.map((c) => (
-              <section key={c.contrato_id} className="mb-8">
-                <h2 className="mb-2 font-semibold">
-                  Contrato {c.numero ?? c.contrato_id.slice(0, 8)}
-                  {c.imovel ? ` · ${c.imovel}` : ""}
-                </h2>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="border-b border-border text-xs uppercase text-muted-foreground print:text-gray-600">
-                      <tr>
-                        <th className="py-2 text-left">Mês</th>
-                        <th className="py-2 text-right">Recebido (aluguel + encargos incluídos)</th>
-                        <th className="py-2 text-right">Encargos (informativo)</th>
-                        <th className="py-2 text-right">Pagamentos</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {c.meses.map((m) => (
-                        <tr key={m.mes} className="border-b border-border/60 last:border-0">
-                          <td className="py-1.5">{MESES[m.mes - 1]}</td>
-                          <td className="py-1.5 text-right">
-                            {m.recebido > 0 ? formatBRL(m.recebido) : "—"}
-                          </td>
-                          <td className="py-1.5 text-right">
-                            {m.encargos > 0 ? formatBRL(m.encargos) : "—"}
-                          </td>
-                          <td className="py-1.5 text-right">{m.pagamentos || "—"}</td>
-                        </tr>
-                      ))}
-                      <tr className="font-semibold">
-                        <td className="py-2">Total do contrato</td>
-                        <td className="py-2 text-right">{formatBRL(c.total_recebido)}</td>
-                        <td className="py-2 text-right">{formatBRL(c.total_encargos)}</td>
-                        <td className="py-2 text-right">
-                          {c.meses.reduce((s, m) => s + m.pagamentos, 0)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            ))
-          )}
-
-          {loc.contratos.length > 0 && (
-            <footer className="mt-4 grid gap-2 rounded-lg border border-border p-4 print:border-gray-400 sm:grid-cols-3">
-              <div>
-                <p className="text-xs uppercase text-muted-foreground print:text-gray-600">
-                  Total recebido
-                </p>
-                <p className="text-lg font-bold">{formatBRL(loc.total_recebido)}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase text-muted-foreground print:text-gray-600">
-                  Total de encargos (informativo)
-                </p>
-                <p className="text-lg font-bold">{formatBRL(loc.total_encargos)}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase text-muted-foreground print:text-gray-600">
-                  Total líquido
-                </p>
-                <p className="text-lg font-bold">{formatBRL(loc.total_liquido)}</p>
-              </div>
-            </footer>
-          )}
-
-          <p className="mt-6 text-xs text-muted-foreground print:text-gray-600">
-            Demonstrativo informativo gerado pela plataforma imob365 a partir dos pagamentos
-            registrados. Não substitui o informe oficial de rendimentos. O valor recebido inclui os
-            encargos marcados como "incluídos na cobrança do aluguel". Os demais encargos
-            (condomínio, IPTU, seguro e taxas) são os previstos no contrato, apenas informativos, e
-            não integram o valor recebido. Confira os valores com seu contador.
-          </p>
-        </article>
-      ))}
+      {data && <ComprovanteDocumento data={data} />}
     </div>
   );
 }

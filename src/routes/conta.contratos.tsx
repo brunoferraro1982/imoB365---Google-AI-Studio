@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import { FileSignature } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { formatBRL } from "@/lib/format";
 import { TIPO_LABEL, STATUS_LABEL, STATUS_VARIANT } from "@/lib/contratosLabels";
+import { listarMeusContratosLocacao } from "@/lib/locacaoCliente.functions";
 
 export const Route = createFileRoute("/conta/contratos")({
   head: () => ({ meta: [{ title: "Meus contratos — imob365" }] }),
@@ -16,6 +18,8 @@ export const Route = createFileRoute("/conta/contratos")({
 // consegue ver o próprio contrato. Reaproveita o mesmo padrão de
 // public_minhas_visitas() — RPC SECURITY DEFINER casando por e-mail (não
 // existe FK real de contrato_partes pra auth.users), só leitura.
+// Contratos de LOCAÇÃO não entram nesta lista: têm área própria (parcelas,
+// recibos e comprovante), abaixo, via listarMeusContratosLocacao().
 type MeuContrato = {
   id: string;
   numero: string | null;
@@ -37,15 +41,25 @@ function fmtData(d: string | null) {
 }
 
 function MeusContratosPage() {
-  const [itens, setItens] = useState<MeuContrato[]>([]);
-  const [loading, setLoading] = useState(true);
+  const buscarLocacao = useServerFn(listarMeusContratosLocacao);
 
-  useEffect(() => {
-    (supabase.rpc as any)("public_meus_contratos").then(({ data, error }: any) => {
-      if (!error) setItens((data ?? []) as MeuContrato[]);
-      setLoading(false);
-    });
-  }, []);
+  const { data: venda, isLoading: loadingVenda } = useQuery({
+    queryKey: ["conta-contratos-venda"],
+    queryFn: async (): Promise<MeuContrato[]> => {
+      const { data, error } = await (supabase.rpc as any)("public_meus_contratos");
+      if (error) return [];
+      return ((data ?? []) as MeuContrato[]).filter((c) => c.tipo !== "locacao");
+    },
+  });
+
+  const { data: locacao, isLoading: loadingLocacao } = useQuery({
+    queryKey: ["conta-contratos-locacao"],
+    queryFn: () => buscarLocacao(),
+  });
+
+  const loading = loadingVenda || loadingLocacao;
+  const itensVenda = venda ?? [];
+  const itensLocacao = locacao ?? [];
 
   return (
     <div>
@@ -54,23 +68,68 @@ function MeusContratosPage() {
         <h1 className="text-3xl font-bold tracking-tight">Meus contratos</h1>
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
-        Contratos de venda ou locação em que você aparece como proprietário.
+        Contratos de venda ou locação em que você aparece como parte.
       </p>
 
-      <div className="mt-8">
-        {loading ? (
-          <p className="text-center text-sm text-muted-foreground">Carregando…</p>
-        ) : itens.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-16 text-center">
-            <p className="text-sm text-muted-foreground">
-              Nenhum contrato encontrado com o e-mail desta conta. Se você é proprietário de um
-              imóvel anunciado, confirme com a imobiliária que este e-mail foi cadastrado no
-              contrato.
-            </p>
-          </div>
-        ) : (
+      {loading ? (
+        <p className="mt-8 text-center text-sm text-muted-foreground">Carregando…</p>
+      ) : itensVenda.length === 0 && itensLocacao.length === 0 ? (
+        <div className="mt-8 rounded-xl border border-dashed border-border bg-card p-16 text-center">
+          <p className="text-sm text-muted-foreground">
+            Nenhum contrato encontrado com o e-mail desta conta. Se você é proprietário de um imóvel
+            anunciado, confirme com a imobiliária que este e-mail foi cadastrado no contrato.
+          </p>
+        </div>
+      ) : null}
+
+      {itensLocacao.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-3 text-lg font-semibold">Locação</h2>
           <div className="space-y-3">
-            {itens.map((c) => (
+            {itensLocacao.map((c) => (
+              <div key={c.id} className="rounded-xl border border-border bg-card p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{c.numero ? `#${c.numero}` : "Contrato"}</span>
+                      <Badge variant="secondary">
+                        {c.papel === "locador"
+                          ? "Locador"
+                          : c.papel === "fiador"
+                            ? "Fiador"
+                            : "Locatário"}
+                      </Badge>
+                      <Badge variant={STATUS_VARIANT[c.status] ?? "outline"}>
+                        {STATUS_LABEL[c.status] ?? c.status}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {c.imovel_titulo ?? "Imóvel"} · {c.tenant_nome ?? "Imobiliária"}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Vigência: {fmtData(c.data_inicio)} a {fmtData(c.data_fim)}
+                      {c.valor != null && ` · Aluguel: ${formatBRL(c.valor)}`}
+                    </p>
+                  </div>
+                  <Link
+                    to="/conta/contratos/locacao/$id"
+                    params={{ id: c.id }}
+                    className="text-sm font-medium text-primary hover:underline"
+                  >
+                    Ver parcelas e recibos
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {itensVenda.length > 0 && (
+        <section className="mt-8">
+          {itensLocacao.length > 0 && <h2 className="mb-3 text-lg font-semibold">Venda</h2>}
+          <div className="space-y-3">
+            {itensVenda.map((c) => (
               <div key={c.id} className="rounded-xl border border-border bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -102,8 +161,8 @@ function MeusContratosPage() {
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </section>
+      )}
     </div>
   );
 }
