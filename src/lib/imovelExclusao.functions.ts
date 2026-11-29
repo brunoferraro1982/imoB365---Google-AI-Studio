@@ -1,62 +1,55 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
-import {
-  contratosImpeditivosExclusao,
-  mensagemBloqueioExclusaoImovel,
-  type ContratoVinculadoImovel,
-} from "@/lib/imovelExclusao";
+import { mensagemBloqueioExclusaoImovel, type ContratoVinculadoImovel } from "@/lib/imovelExclusao";
 
 const excluirPayload = z.object({ imovelId: z.string().uuid() });
 
+// Resposta da função `excluir_imovel_se_sem_locacao` (migração 20261227100000).
+const respostaRpc = z.object({
+  ok: z.boolean(),
+  vinculos: z
+    .array(
+      z.object({
+        id: z.string(),
+        numero: z.string().nullable(),
+        tipo: z.string(),
+        status: z.string(),
+      }),
+    )
+    .optional(),
+});
+
 // Exclui um imóvel SOMENTE se nenhum contrato/locação não-encerrado o referencia.
 //
-// - Verificação no servidor (a checagem da tela não basta).
-// - Leitura do imóvel com o JWT do usuário (RLS): se ele não enxerga o imóvel, não exclui.
-//   O tenant_id vem da linha do imóvel, nunca do cliente.
-// - Vínculos: lidos com service role (`supabaseAdmin`) filtrando pelo tenant_id do imóvel,
-//   para que nenhuma restrição de RLS de contratos esconda um vínculo real e permita
-//   excluir um imóvel que ainda tem locação.
-// - Nada é apagado em cascata: a exclusão é só do próprio imóvel, e só quando não há vínculo.
-// - Limitação: check e delete não são atômicos. Um contrato criado entre os dois passos
-//   pode ter o imóvel apagado (FK ON DELETE SET NULL). A janela é mínima, mas não zero.
+// Verificação e exclusão acontecem na MESMA transação, dentro da função SQL
+// `excluir_imovel_se_sem_locacao`: ela trava a linha do imóvel (FOR UPDATE), checa os
+// contratos e apaga. Um contrato inserido em paralelo espera o lock e, depois do commit,
+// a FK falha em vez de ficar com imovel_id nulo (FK ON DELETE SET NULL).
+//
+// - A função roda como SECURITY INVOKER: usa o JWT do usuário e a RLS. O tenant vem da
+//   própria linha do imóvel, nunca do cliente.
+// - Regra de bloqueio: espelha `src/lib/imovelExclusao.ts` (só cancelado/encerrado são definitivos).
 export const excluirImovel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(excluirPayload)
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
-    const sb = context.supabase;
+    const { data: resposta, error } = await context.supabase.rpc("excluir_imovel_se_sem_locacao", {
+      p_imovel_id: data.imovelId,
+    });
+    if (error) throw new Error(error.message);
 
-    const { data: imovel, error: errImovel } = await sb
-      .from("imoveis")
-      .select("id,tenant_id")
-      .eq("id", data.imovelId)
-      .maybeSingle();
-    if (errImovel) throw new Error(errImovel.message);
-    if (!imovel) throw new Error("Imóvel não encontrado");
+    const parsed = respostaRpc.safeParse(resposta);
+    if (!parsed.success) throw new Error("Resposta inesperada ao excluir o imóvel");
 
-    const { data: vinculos, error: errVinculos } = await supabaseAdmin
-      .from("contratos")
-      .select("id,numero,tipo,status")
-      .eq("imovel_id", imovel.id)
-      .eq("tenant_id", imovel.tenant_id);
-    if (errVinculos) throw new Error(errVinculos.message);
-
-    const bloqueantes = contratosImpeditivosExclusao((vinculos ?? []) as ContratoVinculadoImovel[]);
-    if (bloqueantes.length > 0) {
+    if (!parsed.data.ok) {
+      const bloqueantes: ContratoVinculadoImovel[] = (parsed.data.vinculos ?? []).map((v) => ({
+        id: v.id,
+        numero: v.numero,
+        tipo: v.tipo,
+        status: v.status,
+      }));
       throw new Error(mensagemBloqueioExclusaoImovel(bloqueantes));
-    }
-
-    // `.select("id")` revela exclusão silenciosamente bloqueada por RLS (0 linhas, sem erro).
-    const { data: apagados, error: errDelete } = await sb
-      .from("imoveis")
-      .delete()
-      .eq("id", imovel.id)
-      .eq("tenant_id", imovel.tenant_id)
-      .select("id");
-    if (errDelete) throw new Error(errDelete.message);
-    if (!apagados || apagados.length === 0) {
-      throw new Error("Não foi possível excluir o imóvel");
     }
 
     return { ok: true };

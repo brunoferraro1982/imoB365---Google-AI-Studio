@@ -7819,6 +7819,10 @@ export type Database = {
         Args: { _evento: string; _payload: Json; _tenant_id: string };
         Returns: undefined;
       };
+      excluir_imovel_se_sem_locacao: {
+        Args: { p_imovel_id: string };
+        Returns: Json;
+      };
       garantir_funil_padrao: { Args: { _tenant: string }; Returns: string };
       has_role: {
         Args: {
