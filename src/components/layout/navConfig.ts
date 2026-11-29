@@ -132,6 +132,7 @@ export const tenantModules: Module[] = [
       { to: "/app/visitas", label: "Agenda de visitas", icon: Calendar },
       { to: "/app/roteiro-visitas", label: "Roteiro de Visitas", icon: Route },
       { to: "/app/cartao-virtual", label: "Cartão Virtual", icon: IdCard },
+      { to: "/app/locacao/dimob", label: "DIMOB", icon: FileText },
     ],
   },
   {
