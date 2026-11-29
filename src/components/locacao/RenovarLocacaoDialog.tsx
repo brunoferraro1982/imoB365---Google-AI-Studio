@@ -14,7 +14,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { addMeses, fmtDataBR, isoValido, mesesEntre } from "@/lib/locacaoDatas";
-import { calcularCobranca, detalheEncargosParcela } from "@/lib/locacaoEncargos";
+import { calcularCobranca, detalheEncargosParcela, type EncargoItem } from "@/lib/locacaoEncargos";
+import {
+  calcularEncargosRenovacao,
+  OPCOES_ENCARGOS_RENOVACAO,
+  type OpcaoEncargosRenovacao,
+} from "@/lib/locacaoParcelasRecalculo";
 import { formatBRL } from "@/lib/format";
 import { STATUS_ENCERRADOS } from "@/components/locacao/tipos";
 import type { ContratoLocacao } from "@/components/locacao/tipos";
@@ -26,6 +31,8 @@ export type RenovacaoRegistro = {
   data: string;
   prazo_meses: number;
   reajuste: { indice: string; percentual: number };
+  // Tratamento dos encargos nesta renovação (ausente em renovações anteriores à escolha).
+  encargos?: { opcao: OpcaoEncargosRenovacao; incluidos: EncargoItem[] };
   termo_aditivo: string | null;
   criado_em: string;
 };
@@ -41,6 +48,14 @@ const renovarSchema = z
       .optional(),
     novaData: z.string().refine(isoValido, "Nova data de término inválida").optional(),
     indice: z.enum(INDICES, { errorMap: () => ({ message: "Escolha o índice de reajuste" }) }),
+    opcaoEncargos: z.enum(["repassar", "reajustar", "informar"], {
+      errorMap: () => ({ message: "Escolha como tratar os encargos nesta renovação" }),
+    }),
+    informados: z.object({
+      valor_iptu: z.number().min(0, "IPTU não pode ser negativo").optional(),
+      valor_condominio: z.number().min(0, "Condomínio não pode ser negativo").optional(),
+      valor_seguro: z.number().min(0, "Seguro não pode ser negativo").optional(),
+    }),
     percentual: z
       .number({
         required_error: "Informe o percentual do reajuste",
@@ -78,6 +93,11 @@ type RenovarForm = {
   prazo: string;
   novaData: string;
   indice: (typeof INDICES)[number];
+  // Sem padrão: o usuário precisa escolher explicitamente como tratar os encargos.
+  opcaoEncargos: OpcaoEncargosRenovacao | null;
+  informIptu: string;
+  informCondominio: string;
+  informSeguro: string;
   percentual: string;
   geraParcelas: boolean;
   temAditivo: boolean;
@@ -89,6 +109,10 @@ const FORM_INICIAL: RenovarForm = {
   prazo: "12",
   novaData: "",
   indice: "IPCA",
+  opcaoEncargos: null,
+  informIptu: "",
+  informCondominio: "",
+  informSeguro: "",
   percentual: "",
   geraParcelas: true,
   temAditivo: false,
@@ -130,6 +154,12 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
       prazoMeses: form.modo === "prazo" ? numeroForm(form.prazo) : undefined,
       novaData: form.modo === "data" ? form.novaData : undefined,
       indice: form.indice,
+      opcaoEncargos: form.opcaoEncargos ?? undefined,
+      informados: {
+        valor_iptu: numeroForm(form.informIptu),
+        valor_condominio: numeroForm(form.informCondominio),
+        valor_seguro: numeroForm(form.informSeguro),
+      },
       percentual: numeroForm(form.percentual),
       geraParcelas: form.geraParcelas,
       temAditivo: form.temAditivo,
@@ -162,6 +192,14 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
       `Nova data de término: ${fmtDataBR(resultado.novaFim)} (+${resultado.meses} mês(es)).`,
       `Reajuste: ${form.indice} ${numeroForm(form.percentual) ?? 0}%.`,
     ];
+    const opcao = OPCOES_ENCARGOS_RENOVACAO.find((o) => o.valor === form.opcaoEncargos);
+    if (opcao) linhas.push(`Encargos: ${opcao.rotulo.toLowerCase()}.`);
+    if (form.opcaoEncargos === "reajustar")
+      linhas.push("O reajuste incide também sobre os encargos marcados para a cobrança.");
+    if (form.opcaoEncargos && form.opcaoEncargos !== "repassar")
+      linhas.push(
+        "Os encargos marcados que não forem informados deixam de ser cobrados (continuam só informativos).",
+      );
     if (form.temAditivo) linhas.push("O termo aditivo será registrado no histórico de renovações.");
     if (form.geraParcelas)
       linhas.push(
@@ -204,7 +242,9 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
       // 0) Leitura do estado atual (número de parcelas e histórico de renovações).
       const { data: atual, error: errAtual } = await (supabase as any)
         .from("contratos")
-        .select("numero_parcelas,renovacoes")
+        .select(
+          "numero_parcelas,renovacoes,valor_iptu,valor_condominio,valor_seguro,encargos_na_cobranca,taxas_adicionais",
+        )
         .eq("id", contrato.id)
         .eq("tenant_id", tenantId)
         .maybeSingle();
@@ -239,11 +279,28 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
           );
       }
 
-      // 1) Contrato: nova data de término, número de parcelas e registro da renovação.
+      // Encargos da renovação, pela opção escolhida (sem padrão silencioso).
+      const encargosNaRenovacao = calcularEncargosRenovacao({
+        opcao: parsed.opcaoEncargos,
+        percentual,
+        encargosParcelaAtual: ultima ? detalheEncargosParcela(ultima.encargos_detalhe) : [],
+        contrato: {
+          valor_iptu: atual.valor_iptu != null ? Number(atual.valor_iptu) : null,
+          valor_condominio: atual.valor_condominio != null ? Number(atual.valor_condominio) : null,
+          valor_seguro: atual.valor_seguro != null ? Number(atual.valor_seguro) : null,
+          encargos_na_cobranca: atual.encargos_na_cobranca ?? {},
+          taxas_adicionais: Array.isArray(atual.taxas_adicionais) ? atual.taxas_adicionais : null,
+        },
+        informados: parsed.informados,
+      });
+
+      // 1) Contrato: nova data de término, número de parcelas, encargos (se a opção os altera)
+      // e registro da renovação.
       const registro: RenovacaoRegistro = {
         data: novaFim,
         prazo_meses: meses,
         reajuste: { indice: parsed.indice, percentual },
+        encargos: { opcao: parsed.opcaoEncargos, incluidos: encargosNaRenovacao.encargosParcela },
         termo_aditivo: parsed.temAditivo ? parsed.termoAditivo : null,
         criado_em: new Date().toISOString(),
       };
@@ -253,6 +310,7 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
           data_fim: novaFim,
           numero_parcelas: (atual.numero_parcelas ?? 0) + meses,
           renovacoes: [...historico, registro],
+          ...(encargosNaRenovacao.contratoPatch ?? {}),
         })
         .eq("id", contrato.id)
         .eq("tenant_id", tenantId)
@@ -265,14 +323,11 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
       // 2) Parcelas futuras: numeração continua da última existente, valor reajustado.
       if (parsed.geraParcelas && ultima) {
         const base = ultima;
-        // Reajuste incide só sobre o aluguel (valor_base). Encargos incluídos na última parcela
-        // são repassados às novas parcelas sem reajuste (os valores atuais do contrato não são relidos aqui).
+        // Reajuste incide sempre sobre o aluguel (valor_base). Os encargos das novas parcelas
+        // vêm da opção escolhida (encargosNaRenovacao): repassar, reajustar ou informar de novo.
         const valorBase = Number(base.valor_base ?? base.valor ?? 0);
         const valorNovo = arredondar2(valorBase * (1 + percentual / 100));
-        const composicao = calcularCobranca(
-          valorNovo,
-          detalheEncargosParcela(base.encargos_detalhe),
-        );
+        const composicao = calcularCobranca(valorNovo, encargosNaRenovacao.encargosParcela);
         const linhas = Array.from({ length: meses }, (_, i) => ({
           contrato_id: contrato.id,
           tenant_id: tenantId,
@@ -400,6 +455,45 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
               onChange={(e) => atualizar("percentual", e.target.value)}
             />
           </div>
+          <fieldset className="space-y-2 text-sm sm:col-span-2">
+            <legend className="mb-1 font-medium">Encargos incluídos na cobrança</legend>
+            {OPCOES_ENCARGOS_RENOVACAO.map((o) => (
+              <label key={o.valor} className="flex items-start gap-2">
+                <input
+                  type="radio"
+                  name="ren-encargos"
+                  className="mt-1"
+                  checked={form.opcaoEncargos === o.valor}
+                  onChange={() => atualizar("opcaoEncargos", o.valor)}
+                />
+                <span>{o.rotulo}</span>
+              </label>
+            ))}
+            {form.opcaoEncargos === "informar" && (
+              <div className="grid gap-3 pt-1 sm:grid-cols-3">
+                {(
+                  [
+                    ["ren-iptu", "IPTU incluído (R$)", "informIptu"],
+                    ["ren-condominio", "Condomínio incluído (R$)", "informCondominio"],
+                    ["ren-seguro", "Seguro incluído (R$)", "informSeguro"],
+                  ] as const
+                ).map(([id, rotulo, campo]) => (
+                  <div key={id} className="space-y-1">
+                    <label className="text-xs font-medium" htmlFor={id}>
+                      {rotulo}
+                    </label>
+                    <Input
+                      id={id}
+                      inputMode="decimal"
+                      placeholder="Vazio = não cobrado"
+                      value={form[campo]}
+                      onChange={(e) => atualizar(campo, e.target.value)}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </fieldset>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
             <input
               type="checkbox"

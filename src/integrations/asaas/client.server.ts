@@ -29,6 +29,7 @@ export class AsaasError extends Error {
 export interface AsaasClient {
   get<T = unknown>(path: string): Promise<T>;
   post<T = unknown>(path: string, body: unknown): Promise<T>;
+  delete<T = unknown>(path: string): Promise<T>;
 }
 
 export interface AsaasClientOptions {
@@ -60,7 +61,11 @@ export function criarClienteAsaas(options: AsaasClientOptions): AsaasClient {
   const timeoutMs = options.timeoutMs ?? ASAAS_TIMEOUT_MS;
   const baseUrl = ASAAS_BASE_URL[ambiente];
 
-  async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  async function request<T>(
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -96,6 +101,7 @@ export function criarClienteAsaas(options: AsaasClientOptions): AsaasClient {
   return {
     get: <T = unknown>(path: string) => request<T>("GET", path),
     post: <T = unknown>(path: string, body: unknown) => request<T>("POST", path, body),
+    delete: <T = unknown>(path: string) => request<T>("DELETE", path),
   };
 }
 
