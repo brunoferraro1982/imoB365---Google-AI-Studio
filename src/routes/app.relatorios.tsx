@@ -33,6 +33,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  AbaDre,
+  AbaLocacao,
+  AbaPerformance,
+  AbaVendas,
+} from "@/components/relatorios/RelatoriosAbas";
 
 export const Route = createFileRoute("/app/relatorios")({
   component: RelatoriosPage,
@@ -81,6 +88,44 @@ function KpiCard({
 }
 
 function RelatoriosPage() {
+  return (
+    <div className="p-8">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Relatórios</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Vendas, corretores, locação, DRE e indicadores de catálogo e leads.
+        </p>
+      </div>
+
+      <Tabs defaultValue="visao-geral" className="mt-6">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start">
+          <TabsTrigger value="visao-geral">Visão geral</TabsTrigger>
+          <TabsTrigger value="vendas">Vendas e comissões</TabsTrigger>
+          <TabsTrigger value="performance">Performance de corretores</TabsTrigger>
+          <TabsTrigger value="locacao">Locação</TabsTrigger>
+          <TabsTrigger value="dre">DRE simplificada</TabsTrigger>
+        </TabsList>
+        <TabsContent value="visao-geral">
+          <VisaoGeral />
+        </TabsContent>
+        <TabsContent value="vendas">
+          <AbaVendas />
+        </TabsContent>
+        <TabsContent value="performance">
+          <AbaPerformance />
+        </TabsContent>
+        <TabsContent value="locacao">
+          <AbaLocacao />
+        </TabsContent>
+        <TabsContent value="dre">
+          <AbaDre />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function VisaoGeral() {
   const [periodo, setPeriodo] = useState<number>(30);
   const fetchRel = useServerFn(getRelatorios);
   const { data, isLoading, error } = useQuery({
@@ -89,14 +134,11 @@ function RelatoriosPage() {
   });
 
   return (
-    <div className="p-8">
+    <div className="mt-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Relatórios</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Indicadores de catálogo, leads, contratos e financeiro.
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Indicadores de catálogo, leads, contratos e financeiro.
+        </p>
         <div className="w-44">
           <Select value={String(periodo)} onValueChange={(v) => setPeriodo(Number(v))}>
             <SelectTrigger>
