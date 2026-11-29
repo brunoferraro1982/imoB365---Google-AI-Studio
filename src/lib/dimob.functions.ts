@@ -114,7 +114,15 @@ export const salvarDimobDeclarante = createServerFn({ method: "POST" })
 
 export const gerarDimob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ ano: anoSchema, modo: modoSchema }).parse(input))
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        ano: anoSchema,
+        modo: modoSchema,
+        reciboRetificadora: z.string().max(40).optional().nullable(),
+      })
+      .parse(input),
+  )
   .handler(async ({ data, context }): Promise<ResultadoDimob> => {
     const { supabase, userId } = context;
     const tenantId = await tenantDoUsuario(supabase, userId);
@@ -251,5 +259,6 @@ export const gerarDimob = createServerFn({ method: "POST" })
       declarante,
       tomMunicipios,
       contratos: contratosDimob,
+      reciboRetificadora: data.reciboRetificadora?.trim() ? data.reciboRetificadora.trim() : null,
     });
   });

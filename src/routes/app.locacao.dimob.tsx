@@ -72,6 +72,7 @@ function DimobPage() {
   const [tom, setTom] = useState<Record<string, string>>({});
   const [ano, setAno] = useState<number>(anoPadrao);
   const [modo, setModo] = useState<ModoRendimento>("bruto");
+  const [recibo, setRecibo] = useState("");
   const [resultado, setResultado] = useState<ResultadoDimob | null>(null);
   const [gerando, setGerando] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -127,7 +128,7 @@ function DimobPage() {
   async function gerarPrevia() {
     setGerando(true);
     try {
-      const r = await fnGerar({ data: { ano, modo } });
+      const r = await fnGerar({ data: { ano, modo, reciboRetificadora: recibo || null } });
       setResultado(r);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao gerar a prévia");
@@ -255,6 +256,20 @@ function DimobPage() {
               duplicidade)
             </label>
           </fieldset>
+        </div>
+        <div className="flex flex-col gap-1 text-sm">
+          <label htmlFor="recibo-retificadora">
+            Declaração retificadora: recibo da declaração original (opcional, 12 dígitos)
+          </label>
+          <input
+            id="recibo-retificadora"
+            className="max-w-xs rounded border px-2 py-1"
+            inputMode="numeric"
+            maxLength={20}
+            value={recibo}
+            onChange={(e) => setRecibo(e.target.value)}
+            placeholder="Deixe vazio se for a primeira declaração"
+          />
         </div>
         <Button onClick={gerarPrevia} disabled={gerando}>
           {gerando ? "Gerando prévia…" : "Gerar prévia"}
