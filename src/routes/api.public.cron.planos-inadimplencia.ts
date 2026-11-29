@@ -25,14 +25,22 @@ import {
 
 function emailHtml(opts: { nome: string; link: string }) {
   return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#1a1a1a">
-    <h2 style="margin:0 0 12px">Seu plano foi alterado para o Free</h2>
-    <p style="color:#555">Olá, ${opts.nome}! O pagamento da assinatura do seu plano está em atraso
-    ou foi cancelado há mais de ${DIAS_GRACA_INADIMPLENCIA} dias, e por isso sua conta passou
-    para o plano Free. Seus dados continuam guardados.</p>
-    <p style="color:#555">Para voltar a usar os recursos do seu plano, regularize a assinatura.</p>
+    <h2 style="margin:0 0 12px">Seu plano imob365 mudou para o Free</h2>
+    <p style="color:#555">Olá, ${opts.nome}!</p>
+    <p style="color:#555">Identificamos que o pagamento da assinatura do seu plano imob365 está em atraso,
+    ou a assinatura foi cancelada, há mais de ${DIAS_GRACA_INADIMPLENCIA} dias. Por isso, sua conta passou para o plano Free.</p>
+    <p style="color:#555;margin-bottom:4px">O que muda:</p>
+    <ul style="color:#555;margin-top:4px">
+      <li>Seus imóveis, contratos, locações e dados continuam guardados.</li>
+      <li>Os recursos do plano pago ficam indisponíveis até a regularização.</li>
+      <li>Não é possível criar contratos novos enquanto o plano não inclui o módulo jurídico.</li>
+    </ul>
+    <p style="color:#555">Para voltar a usar os recursos do seu plano, regularize a assinatura pelo botão abaixo.</p>
     <p style="text-align:center;margin:24px 0">
       <a href="${opts.link}" style="display:inline-block;background:#f2622c;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:600">Escolher um plano</a>
     </p>
+    <p style="color:#555">Se o pagamento já foi feito, responda a este e-mail ou fale com a gente em /contato, que verificamos.</p>
+    <p style="color:#555">Equipe imob365</p>
   </div>`;
 }
 
@@ -118,7 +126,7 @@ export const Route = createFileRoute("/api/public/cron/planos-inadimplencia")({
                 queue_name: "transactional_emails",
                 payload: {
                   to: email,
-                  subject: "Seu plano foi alterado para o Free — pagamento em atraso",
+                  subject: "Seu plano imob365 mudou para o Free",
                   html: emailHtml({
                     nome: profile?.nome ?? nomes.get(t.id) ?? "",
                     link: `${baseUrl}/app/contratacao`,
