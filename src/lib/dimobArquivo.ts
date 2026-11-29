@@ -27,7 +27,11 @@ import {
   type ContratoDimob,
   type ModoRendimento,
 } from "@/lib/dimobCalculo";
-import { calcularIntermediacoes, type ContratoVendaDimob } from "@/lib/dimobIntermediacao";
+import {
+  calcularIntermediacoes,
+  type ContratoVendaDimob,
+  type VendaNaoConcluidaDimob,
+} from "@/lib/dimobIntermediacao";
 import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "@/lib/dimobOpcoes";
 import { chaveMunicipio } from "@/lib/dimobMunicipios";
 
@@ -56,6 +60,8 @@ export type EntradaDimob = {
   contratos: ContratoDimob[];
   /** Contratos de venda (R04, intermediação). Opcional: sem eles só sai R02. */
   vendas?: ContratoVendaDimob[];
+  /** Contratos de venda que não entram no R04 (rascunho, cancelado...): só listados na prévia. */
+  vendasNaoConcluidas?: VendaNaoConcluidaDimob[];
   /** Recibo de 12 dígitos da declaração original. Só existe com retificadora. */
   reciboRetificadora?: string | null;
   /** Opções de execução. Sem elas vale o padrão (comportamento original). */
@@ -75,13 +81,23 @@ export type ResultadoDimob = {
   avisos: string[];
   linhas: RegistroDimob[];
   texto: string;
-  totais: { rendimento: number; comissao: number; imposto: number; registros: number };
+  /** Totais: `comissao` é só a de locação; `comissaoVenda` vem do R04; `comissaoTotal` soma os dois. */
+  totais: {
+    rendimento: number;
+    comissao: number;
+    comissaoVenda: number;
+    comissaoTotal: number;
+    imposto: number;
+    registros: number;
+  };
   porImovel: { contratoId: string; titulo: string; rendimento: number; comissao: number }[];
   porLocador: LinhaPrevia[];
   /** Municípios dos imóveis com movimentação, para o usuário cadastrar o código TOM. */
   municipios: { chave: string; cidade: string; uf: string; codigoTom: string | null }[];
   /** Resumo dos R04 (intermediação de venda) incluídos no arquivo. */
   intermediacao: { quantidade: number; valorVenda: number; comissao: number };
+  /** Contratos de venda fora do R04, com o motivo (conferência, não erro). */
+  vendasIgnoradas: { rotulo: string; motivo: string }[];
 };
 
 function enderecoDeclarante(d: DeclaranteDimob, erros: string[]): string {
@@ -243,6 +259,7 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     ano,
     cnpjDeclarante: d.cnpj ?? "",
     contratos: entrada.vendas ?? [],
+    naoConcluidos: entrada.vendasNaoConcluidas ?? [],
     codigoTomDe: (cidade, uf) => entrada.tomMunicipios[chaveMunicipio(cidade, uf)],
     opcoes,
   });
@@ -256,7 +273,9 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
   const { texto, linhas } = montarArquivoDimob(registros, ctx);
 
   const totaisGerais = somarTotais(calc.combinacoes);
-  const avisos = [...ctx.avisos, DIMOB_LEIAUTE_AVISO];
+  const comissaoVenda = inter.registros.reduce((s, r) => s + r.valorComissao, 0);
+  // Avisos iguais (ex.: transliteração em vários registros) aparecem uma vez só.
+  const avisos = [...new Set([...ctx.avisos, DIMOB_LEIAUTE_AVISO])];
 
   return {
     erros: ctx.erros,
@@ -266,6 +285,8 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     totais: {
       rendimento: totaisGerais.rendimento,
       comissao: totaisGerais.comissao,
+      comissaoVenda,
+      comissaoTotal: totaisGerais.comissao + comissaoVenda,
       imposto: 0,
       registros: linhas.length,
     },
@@ -275,7 +296,8 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     intermediacao: {
       quantidade: inter.registros.length,
       valorVenda: inter.registros.reduce((s, r) => s + r.valorVenda, 0),
-      comissao: inter.registros.reduce((s, r) => s + r.valorComissao, 0),
+      comissao: comissaoVenda,
     },
+    vendasIgnoradas: inter.ignorados,
   };
 }

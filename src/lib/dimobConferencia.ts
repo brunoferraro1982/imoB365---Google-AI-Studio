@@ -3,6 +3,7 @@
 
 import { buscarCodigoTom } from "@/lib/dimobMunicipios";
 import { validarCepDoRegistro, type RegistroCep, type ResultadoCep } from "@/lib/dimobCep";
+import { precisaTransliterar, transliterarAscii } from "@/lib/dimobLeiaute";
 
 export type ItemLocalizacao = RegistroCep & {
   /** Quem é conferido, para a mensagem (ex.: "Declarante", "Contrato de locação LOC-1"). */
@@ -37,4 +38,13 @@ export function conferirLocalizacao(
   }
 
   return erros.map((e) => `${item.origem}: ${e}`);
+}
+
+/** Avisos (não bloqueiam) de texto que o arquivo vai gravar transliterado, sem acento. */
+export function avisosLocalizacao(item: ItemLocalizacao): string[] {
+  const cidade = (item.cidade ?? "").trim();
+  if (!cidade || !precisaTransliterar(cidade)) return [];
+  return [
+    `${item.origem}: município "${cidade.toUpperCase()}" será gravado como "${transliterarAscii(cidade).toUpperCase()}" (sem acento)`,
+  ];
 }

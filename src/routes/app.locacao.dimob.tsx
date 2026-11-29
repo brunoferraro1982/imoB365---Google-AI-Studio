@@ -169,9 +169,11 @@ function DimobPage() {
   const [municipios, setMunicipios] = useState<MunicipioLista[]>([]);
   const [consultandoCep, setConsultandoCep] = useState(false);
   const [conferindo, setConferindo] = useState(false);
-  const [conferencia, setConferencia] = useState<{ erros: string[]; verificados: number } | null>(
-    null,
-  );
+  const [conferencia, setConferencia] = useState<{
+    erros: string[];
+    avisos: string[];
+    verificados: number;
+  } | null>(null);
   const [ano, setAno] = useState<number>(anoPadrao);
   const [modo, setModo] = useState<ModoRendimento>("bruto");
   const [opcoes, setOpcoes] = useState<OpcoesDimob>(OPCOES_DIMOB_PADRAO);
@@ -518,6 +520,15 @@ function DimobPage() {
               tabela de municípios. A geração fica bloqueada enquanto houver erro.
             </span>
           </div>
+          {conferencia && conferencia.avisos.length > 0 && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+              <ul className="list-disc space-y-1 pl-5">
+                {conferencia.avisos.map((a, i) => (
+                  <li key={i}>{a}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {conferencia && conferencia.erros.length === 0 && (
             <p className="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100">
               Conferência sem erros ({conferencia.verificados} registros de localização
@@ -570,14 +581,27 @@ function DimobPage() {
             </div>
           )}
 
-          <div className="grid gap-3 text-sm md:grid-cols-4">
+          <div className="grid gap-3 text-sm md:grid-cols-3">
             <div className="rounded-md border p-3">
-              <div className="text-muted-foreground">Rendimento total</div>
+              <div className="text-muted-foreground">Rendimento total (locação)</div>
               <div className="font-medium">{formatBRL(resultado.totais.rendimento / 100)}</div>
             </div>
             <div className="rounded-md border p-3">
-              <div className="text-muted-foreground">Comissão total</div>
+              <div className="text-muted-foreground">Comissão de locação (R02)</div>
               <div className="font-medium">{formatBRL(resultado.totais.comissao / 100)}</div>
+            </div>
+            <div className="rounded-md border p-3">
+              <div className="text-muted-foreground">Comissão de venda (R04)</div>
+              <div className="font-medium">
+                {formatBRL(resultado.totais.comissaoVenda / 100)}
+                <span className="ml-1 text-xs text-muted-foreground">
+                  ({resultado.intermediacao.quantidade} venda(s))
+                </span>
+              </div>
+            </div>
+            <div className="rounded-md border p-3">
+              <div className="text-muted-foreground">Comissão total</div>
+              <div className="font-medium">{formatBRL(resultado.totais.comissaoTotal / 100)}</div>
             </div>
             <div className="rounded-md border p-3">
               <div className="text-muted-foreground">IRRF informado</div>
@@ -588,6 +612,21 @@ function DimobPage() {
               <div className="font-medium">{resultado.totais.registros}</div>
             </div>
           </div>
+
+          {resultado.vendasIgnoradas.length > 0 && (
+            <div className="rounded-md border p-3 text-sm">
+              <h3 className="mb-2 font-medium">Contratos de venda fora do R04</h3>
+              <p className="mb-2 text-muted-foreground">
+                Não é erro: estes contratos não entram no arquivo pela regra de inclusão (só
+                contratos ativos ou encerrados).
+              </p>
+              <ul className="list-disc space-y-1 pl-5">
+                {resultado.vendasIgnoradas.map((v, i) => (
+                  <li key={i}>{v.motivo}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <h3 className="mb-2 text-sm font-medium">Por imóvel</h3>

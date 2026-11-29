@@ -65,10 +65,20 @@ export type ContratoVendaDimob = {
   vendedores: ParteDimob[];
 };
 
+/** Contrato de venda que não entra no R04 (rascunho, cancelado, rescindido...), só para listar o motivo. */
+export type VendaNaoConcluidaDimob = {
+  id: string;
+  numero: string | null;
+  status: string;
+  data_inicio: string | null;
+};
+
 export type EntradaIntermediacao = {
   ano: number;
   cnpjDeclarante: string;
   contratos: ContratoVendaDimob[];
+  /** Contratos de venda com status fora de ativo/encerrado: não entram, mas são listados. */
+  naoConcluidos?: VendaNaoConcluidaDimob[];
   /** Código TOM do município do imóvel, ou undefined se não cadastrado. */
   codigoTomDe: (cidade: string, uf: string) => string | undefined;
   opcoes?: OpcoesDimob;
@@ -80,16 +90,40 @@ export type ResultadoIntermediacao = {
   /** Rótulos dos contratos que geraram R04 (para conferência). */
   incluidos: string[];
   avisos: string[];
+  /** Contratos de venda ignorados, com o motivo (não são erro: a regra de inclusão não mudou). */
+  ignorados: { rotulo: string; motivo: string }[];
 };
 
 const centavos = (reais: number): number => Math.round(reais * 100);
+
+const ROTULO_STATUS_VENDA: Record<string, string> = {
+  rascunho: "em rascunho",
+  cancelado: "cancelado",
+  rescindido: "rescindido",
+};
+
+/** Motivo de um contrato de venda não entrar no R04, em linguagem de usuário. */
+export function motivoVendaIgnorada(numero: string, status: string): string {
+  const situacao = ROTULO_STATUS_VENDA[status] ?? `com status "${status}"`;
+  return `Contrato ${numero} está ${situacao}: não entra no R04`;
+}
 
 export function calcularIntermediacoes(entrada: EntradaIntermediacao): ResultadoIntermediacao {
   const erros: string[] = [];
   const avisos: string[] = [];
   const registros: DadosR04[] = [];
   const incluidos: string[] = [];
+  const ignorados: { rotulo: string; motivo: string }[] = [];
   const opcoes = entrada.opcoes ?? OPCOES_DIMOB_PADRAO;
+
+  // Não concluídos: nunca entram no R04. Só são listados quando são do ano (ou sem data,
+  // mesmo critério do prefiltro da query), para a prévia explicar o que ficou de fora.
+  for (const c of entrada.naoConcluidos ?? []) {
+    if (c.status === "ativo" || c.status === "encerrado") continue;
+    if (c.data_inicio && !c.data_inicio.startsWith(`${entrada.ano}-`)) continue;
+    const numero = c.numero ?? c.id.slice(0, 8);
+    ignorados.push({ rotulo: `Contrato ${numero}`, motivo: motivoVendaIgnorada(numero, c.status) });
+  }
 
   for (const c of entrada.contratos) {
     if (!(STATUS_VENDA_CONCLUIDA as readonly string[]).includes(c.status)) continue;
@@ -204,5 +238,5 @@ export function calcularIntermediacoes(entrada: EntradaIntermediacao): Resultado
     incluidos.push(rot);
   }
 
-  return { registros, erros, incluidos, avisos };
+  return { registros, erros, incluidos, avisos, ignorados };
 }
