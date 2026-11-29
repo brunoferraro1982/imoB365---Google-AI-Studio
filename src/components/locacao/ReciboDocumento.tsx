@@ -68,16 +68,33 @@ export function ReciboDocumento({ data }: { data: ReciboLocacao }) {
         <dd className="capitalize">{formatCompetencia(data.competencia)}</dd>
         <dt className="text-muted-foreground print:text-gray-600">Valor do aluguel</dt>
         <dd>{formatBRL(data.valor_aluguel)}</dd>
-        {data.encargos_incluidos.map((e) => (
-          <Fragment key={`incluido-${e.rotulo}`}>
-            <dt className="text-muted-foreground print:text-gray-600">
-              Encargo incluído: {e.rotulo}
-            </dt>
-            <dd>{formatBRL(e.valor)}</dd>
-          </Fragment>
-        ))}
-        <dt className="font-semibold">Total recebido</dt>
+        {!data.deduzir_encargos &&
+          data.encargos_incluidos.map((e) => (
+            <Fragment key={`incluido-${e.rotulo}`}>
+              <dt className="text-muted-foreground print:text-gray-600">
+                Encargo incluído: {e.rotulo}
+              </dt>
+              <dd>{formatBRL(e.valor)}</dd>
+            </Fragment>
+          ))}
+        <dt className="font-semibold">
+          {data.deduzir_encargos ? "Total recebido (bruto)" : "Total recebido"}
+        </dt>
         <dd className="font-semibold">{formatBRL(data.valor_pago)}</dd>
+        {data.deduzir_encargos && (
+          <>
+            {data.encargos_incluidos.map((e) => (
+              <Fragment key={`deducao-${e.rotulo}`}>
+                <dt className="text-muted-foreground print:text-gray-600">
+                  (−) Encargo pago: {e.rotulo}
+                </dt>
+                <dd>− {formatBRL(e.valor)}</dd>
+              </Fragment>
+            ))}
+            <dt className="font-semibold">Líquido recebido pelo locador</dt>
+            <dd className="font-semibold">{formatBRL(data.valor_liquido_locador)}</dd>
+          </>
+        )}
         <dt className="text-muted-foreground print:text-gray-600">Data do pagamento</dt>
         <dd>{formatData(data.data_pagamento)}</dd>
         <dt className="text-muted-foreground print:text-gray-600">Forma de pagamento</dt>

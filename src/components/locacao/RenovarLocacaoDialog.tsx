@@ -14,10 +14,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { addMeses, fmtDataBR, isoValido, mesesEntre } from "@/lib/locacaoDatas";
-import { calcularCobranca, detalheEncargosParcela, type EncargoItem } from "@/lib/locacaoEncargos";
+import { detalheEncargosParcela, type EncargoItem } from "@/lib/locacaoEncargos";
 import {
-  calcularEncargosRenovacao,
+  montarParcelasRenovacao,
   OPCOES_ENCARGOS_RENOVACAO,
+  planejarRenovacaoValores,
   type OpcaoEncargosRenovacao,
 } from "@/lib/locacaoParcelasRecalculo";
 import { formatBRL } from "@/lib/format";
@@ -124,10 +125,6 @@ function numeroForm(texto: string): number | undefined {
   const limpo = texto.trim().replace(",", ".");
   if (limpo === "") return undefined;
   return Number(limpo);
-}
-
-function arredondar2(n: number): number {
-  return Math.round(n * 100) / 100;
 }
 
 type Props = {
@@ -243,7 +240,7 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
       const { data: atual, error: errAtual } = await (supabase as any)
         .from("contratos")
         .select(
-          "numero_parcelas,renovacoes,valor_iptu,valor_condominio,valor_seguro,encargos_na_cobranca,taxas_adicionais",
+          "valor,numero_parcelas,renovacoes,valor_iptu,valor_condominio,valor_seguro,encargos_na_cobranca,taxas_adicionais",
         )
         .eq("id", contrato.id)
         .eq("tenant_id", tenantId)
@@ -279,10 +276,22 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
           );
       }
 
-      // Encargos da renovação, pela opção escolhida (sem padrão silencioso).
-      const encargosNaRenovacao = calcularEncargosRenovacao({
-        opcao: parsed.opcaoEncargos,
+      // Aluguel base (contratos.valor) reajustado pelo índice. Vale com ou sem geração de
+      // parcelas. Sem valor gravado no contrato, usa a base da última parcela (legado).
+      const aluguelAtual =
+        atual.valor != null
+          ? Number(atual.valor)
+          : ultima
+            ? Number(ultima.valor_base ?? ultima.valor)
+            : null;
+      if (aluguelAtual == null || !Number.isFinite(aluguelAtual))
+        return falha("Ler aluguel", "contrato sem valor de aluguel cadastrado");
+
+      // Aluguel reajustado + encargos pela opção escolhida (sem padrão silencioso).
+      const renovacao = planejarRenovacaoValores({
+        aluguelAtual,
         percentual,
+        opcao: parsed.opcaoEncargos,
         encargosParcelaAtual: ultima ? detalheEncargosParcela(ultima.encargos_detalhe) : [],
         contrato: {
           valor_iptu: atual.valor_iptu != null ? Number(atual.valor_iptu) : null,
@@ -294,13 +303,14 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
         informados: parsed.informados,
       });
 
-      // 1) Contrato: nova data de término, número de parcelas, encargos (se a opção os altera)
+      // 1) Contrato: nova data de término, número de parcelas, aluguel base reajustado
+      // (contratos.valor: a próxima edição parte deste valor), encargos (se a opção os altera)
       // e registro da renovação.
       const registro: RenovacaoRegistro = {
         data: novaFim,
         prazo_meses: meses,
         reajuste: { indice: parsed.indice, percentual },
-        encargos: { opcao: parsed.opcaoEncargos, incluidos: encargosNaRenovacao.encargosParcela },
+        encargos: { opcao: parsed.opcaoEncargos, incluidos: renovacao.encargosParcela },
         termo_aditivo: parsed.temAditivo ? parsed.termoAditivo : null,
         criado_em: new Date().toISOString(),
       };
@@ -310,7 +320,7 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
           data_fim: novaFim,
           numero_parcelas: (atual.numero_parcelas ?? 0) + meses,
           renovacoes: [...historico, registro],
-          ...(encargosNaRenovacao.contratoPatch ?? {}),
+          ...renovacao.contratoPatch,
         })
         .eq("id", contrato.id)
         .eq("tenant_id", tenantId)
@@ -322,25 +332,19 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
 
       // 2) Parcelas futuras: numeração continua da última existente, valor reajustado.
       if (parsed.geraParcelas && ultima) {
-        const base = ultima;
-        // Reajuste incide sempre sobre o aluguel (valor_base). Os encargos das novas parcelas
-        // vêm da opção escolhida (encargosNaRenovacao): repassar, reajustar ou informar de novo.
-        const valorBase = Number(base.valor_base ?? base.valor ?? 0);
-        const valorNovo = arredondar2(valorBase * (1 + percentual / 100));
-        const composicao = calcularCobranca(valorNovo, encargosNaRenovacao.encargosParcela);
-        const linhas = Array.from({ length: meses }, (_, i) => ({
-          contrato_id: contrato.id,
-          tenant_id: tenantId,
-          numero: base.numero + i + 1,
-          data_vencimento: addMeses(base.data_vencimento, i + 1),
-          valor: composicao.valor_cobrado,
-          valor_base: composicao.valor_base,
-          encargos_incluidos: composicao.encargos_incluidos,
-          encargos_detalhe: composicao.detalhe,
-          tipo: "parcela",
-          status: "pendente",
-          observacoes: `Renovação (${parsed.indice} ${percentual}%)`,
-        }));
+        // Novas parcelas partem do aluguel já reajustado (mesmo valor gravado em contratos.valor)
+        // e dos encargos da opção escolhida. Parcelas existentes não são tocadas.
+        const linhas = montarParcelasRenovacao({
+          contratoId: contrato.id,
+          tenantId,
+          ultimaParcela: { numero: ultima.numero, data_vencimento: ultima.data_vencimento },
+          meses,
+          valorBaseNovo: renovacao.novoAluguel,
+          encargos: renovacao.encargosParcela,
+          indice: parsed.indice,
+          percentual,
+          addMesesFn: addMeses,
+        });
         const { data: inseridas, error: errInsert } = await (supabase as any)
           .from("contrato_parcelas")
           .insert(linhas)
@@ -349,7 +353,7 @@ export function RenovarLocacaoDialog({ open, onOpenChange, tenantId, contrato, o
         if (!inseridas || inseridas.length !== meses)
           return falha("Gerar parcelas futuras", "nem todas as parcelas foram gravadas");
         concluidos.push(
-          `${meses} parcela(s) futura(s) gerada(s) de ${formatBRL(composicao.valor_cobrado)}`,
+          `${meses} parcela(s) futura(s) gerada(s) de ${formatBRL(linhas[0]?.valor ?? 0)}`,
         );
       }
 

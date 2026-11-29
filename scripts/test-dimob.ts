@@ -1,0 +1,510 @@
+// Testes do gerador DIMOB (módulos puros). Leiaute conforme especificação interna,
+// pendente de conferência com o programa oficial.
+//
+// Execução (sem runner no projeto, mesmo padrão de test-locacao-parcelas.ts):
+//   npx esbuild scripts/test-dimob.ts --bundle --platform=node --outfile=/tmp/test-dimob.cjs --log-level=warning && node /tmp/test-dimob.cjs
+// Se preferir não usar /tmp, troque o caminho de --outfile pelo diretório de scratchpad.
+//
+// O arquivo fictício gerado é gravado em DIMOB_FICTICIO_PATH (abaixo) para conferência manual.
+
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import {
+  campoData,
+  campoDocumento,
+  campoValor,
+  cnpjValido,
+  cpfValido,
+  DIMOB_TAMANHOS,
+  ehAsciiBasico,
+  montarArquivoDimob,
+  novoContexto,
+  registroHeader,
+  registroR01,
+  registroR02,
+  registroR03,
+  registroR04,
+  registroT9,
+  textoParaIso88591,
+} from "../src/lib/dimobLeiaute";
+import { montarDimob, chaveMunicipio, type EntradaDimob } from "../src/lib/dimobArquivo";
+import { ratear, calcularDimob, type ContratoDimob } from "../src/lib/dimobCalculo";
+
+const DIMOB_FICTICIO_PATH = process.env.DIMOB_FICTICIO_PATH ?? "dimob-ficticio.txt";
+
+// --- geradores de documentos válidos (DV calculado aqui, independente da lib) ---
+function cpfComDv(base9: string): string {
+  const d = base9.split("").map(Number);
+  const dv = (n: number) => {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += d[i] * (n + 1 - i);
+    const r = (s * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  d.push(dv(9));
+  d.push(dv(10));
+  return d.join("");
+}
+function cnpjComDv(base12: string): string {
+  const d = base12.split("").map(Number);
+  const dv = (pesos: number[]) => {
+    let s = 0;
+    pesos.forEach((p, i) => (s += d[i] * p));
+    const r = s % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  d.push(dv([5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+  d.push(dv([6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+  return d.join("");
+}
+
+const CNPJ_DECL = cnpjComDv("123456780001");
+const CPF_RESP = cpfComDv("123456789");
+const CPF_LOC_A = cpfComDv("111222333");
+const CPF_LOC_B = cpfComDv("444555666");
+const CPF_LOCT = cpfComDv("777888999");
+const CNPJ_LOCT_PJ = cnpjComDv("987654320001");
+
+const ANO = 2025;
+
+// --- 1) tamanhos fixos ---
+{
+  const ctx = novoContexto();
+  assert.equal(registroHeader().length, 374);
+  assert.equal(registroHeader().slice(0, 5), "DIMOB");
+  assert.equal(registroHeader().slice(5).trim(), "");
+  const r01 = registroR01(
+    {
+      cnpjDeclarante: CNPJ_DECL,
+      ano: ANO,
+      nomeEmpresarial: "IMOB TESTE LTDA",
+      cpfResponsavel: CPF_RESP,
+      endereco: "RUA DAS FLORES, 100 - CENTRO",
+      uf: "SP",
+      codigoMunicipio: "1234",
+    },
+    ctx,
+  );
+  assert.equal(r01.length, 270);
+  assert.equal(r01.slice(0, 3), "R01");
+  assert.equal(r01.slice(3, 17), CNPJ_DECL);
+  assert.equal(r01.slice(17, 21), String(ANO));
+  assert.equal(r01.slice(21, 22), "0"); // retificadora
+  assert.equal(r01.slice(22, 32), "0000000000"); // recibo
+  assert.equal(r01.slice(32, 33), "0"); // situação especial
+  assert.equal(r01.slice(33, 41), "00000000"); // data evento
+  assert.equal(r01.slice(41, 43), "00"); // código situação
+  assert.equal(r01.slice(43, 103).trimEnd(), "IMOB TESTE LTDA");
+  assert.equal(r01.slice(103, 114), CPF_RESP);
+  assert.equal(r01.slice(234, 236), "SP");
+  assert.equal(r01.slice(236, 240), "1234");
+  assert.equal(r01.slice(240, 270).trim(), "");
+  assert.deepEqual(ctx.erros, []);
+  console.log("ok R01 270 posições");
+}
+
+// --- 2) R02: posições, meses e ordem Jan/Fev...Dez ---
+{
+  const ctx = novoContexto();
+  const rend = Array.from({ length: 12 }, (_, i) => (i + 1) * 100000); // centavos
+  const com = Array.from({ length: 12 }, (_, i) => (i + 1) * 1000);
+  const imp = Array(12).fill(0);
+  const r02 = registroR02(
+    {
+      cnpjDeclarante: CNPJ_DECL,
+      ano: ANO,
+      sequencial: 1,
+      locadorDoc: CPF_LOC_A,
+      locadorNome: "JOSE DA SILVA",
+      locatarioDoc: CPF_LOCT,
+      locatarioNome: "MARIA SOUZA",
+      contratoNumero: "LOC001",
+      dataContrato: "2024-03-15",
+      rendimento: rend,
+      comissao: com,
+      imposto: imp,
+      tipoImovel: "U",
+      enderecoImovel: "AV BEIRA MAR, 10 - PRAIA",
+      cep: "11700000",
+      codigoMunicipio: "5678",
+      uf: "SP",
+    },
+    ctx,
+  );
+  assert.equal(r02.length, 779, "R02 deve ter 779 caracteres");
+  assert.equal(r02.slice(0, 3), "R02");
+  assert.equal(r02.slice(21, 28), "0000001"); // sequencial 022-028
+  assert.equal(r02.slice(28, 42), CPF_LOC_A.padEnd(14, " "));
+  assert.equal(r02.slice(42, 102).trimEnd(), "JOSE DA SILVA");
+  assert.equal(r02.slice(102, 116), CPF_LOCT.padEnd(14, " "));
+  assert.equal(r02.slice(116, 176).trimEnd(), "MARIA SOUZA");
+  assert.equal(r02.slice(176, 182), "LOC001");
+  assert.equal(r02.slice(182, 190), "15032024");
+  // Janeiro: rendimento 191-204, comissão 205-218, imposto 219-232.
+  assert.equal(r02.slice(190, 204), campoValor(rend[0], "x", novoContexto()));
+  assert.equal(r02.slice(204, 218), campoValor(com[0], "x", novoContexto()));
+  assert.equal(r02.slice(218, 232), campoValor(imp[0], "x", novoContexto()));
+  // Fevereiro começa em 233 (índice 232), 42 caracteres por mês.
+  assert.equal(r02.slice(232, 246), campoValor(rend[1], "x", novoContexto()));
+  // Dezembro termina em 694 (índice 693).
+  assert.equal(r02.slice(693 - 13, 694), campoValor(imp[11], "x", novoContexto()));
+  assert.equal(r02.slice(694, 695), "U");
+  assert.equal(r02.slice(695, 755).trimEnd(), "AV BEIRA MAR, 10 - PRAIA");
+  assert.equal(r02.slice(755, 763), "11700000");
+  assert.equal(r02.slice(763, 767), "5678");
+  assert.equal(r02.slice(767, 769), "SP");
+  assert.equal(r02.slice(769, 779).trim(), "");
+  assert.deepEqual(ctx.erros, []);
+  console.log("ok R02 779 posições e meses");
+}
+
+// --- 3) R03 226 e R04 300 ---
+{
+  const ctx = novoContexto();
+  const r03 = registroR03(
+    {
+      cnpjDeclarante: CNPJ_DECL,
+      ano: ANO,
+      sequencial: 1,
+      compradorDoc: CPF_LOCT,
+      compradorNome: "COMPRADOR TESTE",
+      numeroContrato: "VND001",
+      dataContrato: "2025-05-10",
+      valorOperacao: 50000000,
+      valorPagoNoAno: 12000000,
+      tipoImovel: "U",
+      endereco: "RUA A, 1",
+      cep: "11700000",
+      codigoMunicipio: "5678",
+      uf: "SP",
+    },
+    ctx,
+  );
+  assert.equal(r03.length, 226);
+  assert.equal(r03.slice(116, 130), campoValor(50000000, "x", novoContexto()));
+  assert.equal(r03.slice(108, 116), "10052025");
+  const r04 = registroR04(
+    {
+      cnpjDeclarante: CNPJ_DECL,
+      ano: ANO,
+      sequencial: 1,
+      compradorDoc: CPF_LOCT,
+      compradorNome: "COMPRADOR TESTE",
+      vendedorDoc: CNPJ_LOCT_PJ,
+      vendedorNome: "VENDEDOR PJ",
+      numeroContrato: "INT001",
+      dataContrato: "2025-06-01",
+      valorVenda: 80000000,
+      valorComissao: 2400000,
+      tipoImovel: "U",
+      endereco: "RUA B, 2",
+      cep: "11700000",
+      codigoMunicipio: "5678",
+      uf: "SP",
+    },
+    ctx,
+  );
+  assert.equal(r04.length, 300);
+  assert.equal(r04.slice(102, 116), CNPJ_LOCT_PJ.padEnd(14, " "));
+  assert.deepEqual(ctx.erros, []);
+  console.log("ok R03 226 e R04 300");
+}
+
+// --- 4) T9 e validações de campos ---
+{
+  assert.equal(registroT9().length, 102);
+  assert.equal(registroT9().slice(0, 2), "T9");
+  const ctx = novoContexto();
+  campoDocumento("12345678900", "x", ctx); // DV inválido
+  assert.ok(ctx.erros.some((e) => e.includes("dígito verificador")));
+  const ctx2 = novoContexto();
+  campoData("2025-02-30", "x", ctx2);
+  assert.ok(ctx2.erros.length > 0, "data inexistente deve falhar");
+  const ctx3 = novoContexto();
+  campoData("2024-06-01", "x", ctx3, 2025);
+  assert.ok(ctx3.erros.some((e) => e.includes("ano-calendário")));
+  assert.ok(!ehAsciiBasico("JOÃO"), "acento deve ser rejeitado, nunca transliterado");
+  console.log("ok T9 e validações de campo");
+}
+
+// --- 5) cálculo: rateio exato e modo comissão ---
+{
+  assert.deepEqual(
+    ratear(10001, [1n, 1n, 1n]).reduce((s, x) => s + x, 0),
+    10001,
+  );
+  assert.deepEqual(ratear(100, [5000n, 5000n]), [50, 50]);
+  assert.equal(cpfValido(CPF_LOC_A), true);
+  assert.equal(cpfValido("11111111111"), false);
+  assert.equal(cnpjValido(CNPJ_DECL), true);
+  console.log("ok rateio e DV");
+}
+
+// --- 6) arquivo completo fictício ---
+const contratos: ContratoDimob[] = [
+  {
+    id: "c-1",
+    numero: "LOC001",
+    data_inicio: "2024-03-15",
+    imovel: {
+      titulo: "APTO 101",
+      endereco: "AV BEIRA MAR, 10 - PRAIA",
+      cep: "11700000",
+      cidade: "Praia Grande",
+      uf: "SP",
+    },
+    // Dois locadores, 60% e 40%: um R02 por locador (locatário único).
+    locadores: [
+      { nome: "JOSE DA SILVA", documento: CPF_LOC_A, percentual: 60 },
+      { nome: "ANA PEREIRA", documento: CPF_LOC_B, percentual: 40 },
+    ],
+    locatarios: [{ nome: "MARIA SOUZA", documento: CPF_LOCT, percentual: null }],
+    parcelas: [
+      { data_pagamento: `${ANO}-01-10`, valor: 1500, valor_base: 1200, encargos_incluidos: 300 },
+      { data_pagamento: `${ANO}-02-10`, valor: 1500, valor_base: null, encargos_incluidos: 0 },
+      {
+        data_pagamento: `${ANO}-03-10`,
+        valor: 1300.33,
+        valor_base: 1300.33,
+        encargos_incluidos: 0,
+      },
+      { data_pagamento: `${ANO - 1}-12-10`, valor: 999, valor_base: 999, encargos_incluidos: 0 },
+    ],
+    repasses: [
+      { mes_referencia: `${ANO}-01-01`, taxa_admin_valor: 150 },
+      { mes_referencia: `${ANO}-02-01`, taxa_admin_valor: 150 },
+    ],
+  },
+  {
+    id: "c-2",
+    numero: "LOC002",
+    data_inicio: "2025-01-01",
+    imovel: {
+      titulo: "CASA 2",
+      endereco: "RUA X, 5 - CENTRO",
+      cep: null,
+      cidade: "Santos",
+      uf: "SP",
+    },
+    locadores: [{ nome: "PEDRO LIMA", documento: CPF_LOC_B, percentual: null }],
+    locatarios: [{ nome: "LUCAS ROCHA", documento: CNPJ_LOCT_PJ, percentual: null }],
+    parcelas: [
+      { data_pagamento: `${ANO}-12-05`, valor: 2000, valor_base: 2000, encargos_incluidos: 0 },
+    ],
+    repasses: [{ mes_referencia: `${ANO}-12-01`, taxa_admin_valor: 200 }],
+  },
+];
+
+const declarante = {
+  cnpj: CNPJ_DECL,
+  nomeEmpresarial: "IMOB TESTE LTDA",
+  cpfResponsavel: CPF_RESP,
+  logradouro: "RUA DAS FLORES",
+  numero: "100",
+  complemento: null,
+  bairro: "CENTRO",
+  cep: "11700000",
+  uf: "SP",
+  codigoMunicipio: "1234",
+};
+
+const tom = {
+  [chaveMunicipio("Praia Grande", "SP")]: "5678",
+  [chaveMunicipio("Santos", "SP")]: "9012",
+};
+
+const entrada: EntradaDimob = {
+  ano: ANO,
+  modo: "bruto",
+  declarante,
+  tomMunicipios: tom,
+  contratos,
+};
+const res = montarDimob(entrada);
+
+assert.deepEqual(
+  res.erros,
+  [],
+  "arquivo fictício válido não deve ter erros: " + res.erros.join(" | "),
+);
+
+const linhas = res.texto.split("\r\n").filter((l) => l.length > 0);
+assert.equal(linhas[0].length, 374, "header 374");
+const tipos = linhas.map((l) => l.slice(0, 3));
+assert.equal(tipos[1], "R01");
+assert.equal(linhas[1].length, 270, "R01 270");
+const r02s = linhas.filter((l) => l.startsWith("R02"));
+assert.equal(r02s.length, 3, "2 locadores no contrato 1 + 1 no contrato 2");
+for (const l of r02s) assert.equal(l.length, 779, "R02 779");
+assert.equal(linhas[linhas.length - 1].length, 102, "T9 102");
+assert.equal(linhas[linhas.length - 1].slice(0, 2), "T9");
+assert.ok(res.texto.endsWith("\r\n"), "termina em CRLF");
+assert.equal(res.texto.replace(/\r\n/g, "").includes("\n"), false, "sem LF solto");
+
+// ASCII e ISO-8859-1
+assert.ok(ehAsciiBasico(res.texto.replace(/\r\n/g, "")), "só ASCII básico");
+const bytes = textoParaIso88591(res.texto);
+assert.equal(bytes.length, res.texto.length);
+
+// Sequenciais por bloco
+r02s.forEach((l, i) =>
+  assert.equal(Number(l.slice(21, 28)), i + 1, "sequencial R02 reinicia em 1"),
+);
+
+// Soma: rendimento total do arquivo = soma dos R02 (meses) e = soma de parcelas do aluguel.
+let somaArquivo = 0;
+let somaComissaoArquivo = 0;
+for (const l of r02s) {
+  for (let m = 0; m < 12; m++) {
+    const ini = 190 + m * 42;
+    somaArquivo += Number(l.slice(ini, ini + 14));
+    somaComissaoArquivo += Number(l.slice(ini + 14, ini + 28));
+  }
+}
+// Aluguel: 1200 + 1500 + 1300.33 + 2000 (2025) = 6000.33 -> centavos 600033
+assert.equal(
+  somaArquivo,
+  600033,
+  "soma do rendimento = aluguel pago no ano (sem encargos incluídos)",
+);
+// Comissão: 150 + 150 + 200 = 500 -> 50000
+assert.equal(somaComissaoArquivo, 50000, "soma da comissão = taxa retida no ano");
+assert.equal(res.totais.rendimento, somaArquivo);
+assert.equal(res.totais.comissao, somaComissaoArquivo);
+
+// Rateio: contrato 1 com 60/40 -> locador A recebe 60% de cada mês.
+const jose = r02s.find((l) => l.slice(28, 42).trim() === CPF_LOC_A);
+const ana = r02s.find(
+  (l) => l.slice(28, 42).trim() === CPF_LOC_B && l.slice(176, 182) === "LOC001",
+);
+assert.ok(jose && ana, "um R02 por locador");
+assert.equal(
+  Number(jose!.slice(190, 204)),
+  Math.round(120000 * 0.6),
+  "60% de janeiro (120000 centavos)",
+);
+assert.equal(Number(ana!.slice(190, 204)), 120000 - Math.round(120000 * 0.6), "40% de janeiro");
+
+// DV de todos os documentos presentes no arquivo
+for (const l of linhas) {
+  if (l.startsWith("R01")) {
+    assert.ok(cnpjValido(l.slice(3, 17)));
+    assert.ok(cpfValido(l.slice(103, 114)));
+  }
+  if (l.startsWith("R02")) {
+    const loc = l.slice(28, 42).trim();
+    const lt = l.slice(102, 116).trim();
+    assert.ok(loc.length === 11 ? cpfValido(loc) : cnpjValido(loc));
+    assert.ok(lt.length === 11 ? cpfValido(lt) : cnpjValido(lt));
+  }
+}
+
+// Totais por imóvel e por locador coerentes com o arquivo
+assert.equal(
+  res.porImovel.reduce((s, x) => s + x.rendimento, 0),
+  somaArquivo,
+);
+assert.equal(
+  res.porLocador.reduce((s, x) => s + x.rendimento, 0),
+  somaArquivo,
+);
+assert.equal(res.municipios.length, 2);
+
+// Modo "somente comissão": rendimento = comissão, campo de comissão zerado.
+const comissaoModo = montarDimob({ ...entrada, modo: "comissao" });
+assert.deepEqual(comissaoModo.erros, []);
+assert.equal(comissaoModo.totais.comissao, 0);
+assert.equal(comissaoModo.totais.rendimento, 50000);
+
+// Erros bloqueiam o arquivo: declarante incompleto, TOM ausente, CPF inválido, acento.
+const ruim = montarDimob({
+  ...entrada,
+  declarante: { ...declarante, cnpj: null, nomeEmpresarial: null },
+  tomMunicipios: {},
+  contratos: [
+    {
+      ...contratos[0],
+      locadores: [
+        { nome: "JOÃO", documento: "12345678900", percentual: 60 },
+        { nome: "X", documento: CPF_LOC_B, percentual: 40 },
+      ],
+    },
+  ],
+});
+assert.ok(ruim.erros.some((e) => e.includes("Cadastre os dados do declarante")));
+assert.ok(ruim.erros.some((e) => e.includes("TOM")));
+assert.ok(ruim.erros.some((e) => e.includes("dígito verificador")));
+assert.ok(ruim.erros.some((e) => e.includes("ASCII")));
+
+// Cálculo sem divisão válida (percentuais que não somam 100) vira erro, não arquivo.
+const calc = calcularDimob(
+  [
+    {
+      ...contratos[0],
+      locadores: [
+        { nome: "A", documento: CPF_LOC_A, percentual: 30 },
+        { nome: "B", documento: CPF_LOC_B, percentual: 30 },
+      ],
+    },
+  ],
+  ANO,
+  "bruto",
+);
+assert.ok(calc.erros.some((e) => e.includes("somam")));
+
+// Montagem direta: arquivo com sequencial fora de ordem é rejeitado.
+const ctxSeq = novoContexto();
+const fora = montarArquivoDimob(
+  [
+    { tipo: "header", linha: registroHeader() },
+    {
+      tipo: "R01",
+      linha: registroR01(
+        {
+          cnpjDeclarante: CNPJ_DECL,
+          ano: ANO,
+          nomeEmpresarial: "A",
+          cpfResponsavel: CPF_RESP,
+          endereco: "",
+          uf: "SP",
+          codigoMunicipio: "1234",
+        },
+        ctxSeq,
+      ),
+    },
+    {
+      tipo: "R02",
+      linha: registroR02(
+        {
+          cnpjDeclarante: CNPJ_DECL,
+          ano: ANO,
+          sequencial: 2,
+          locadorDoc: CPF_LOC_A,
+          locadorNome: "A",
+          locatarioDoc: CPF_LOCT,
+          locatarioNome: "B",
+          contratoNumero: "1",
+          dataContrato: null,
+          rendimento: Array(12).fill(0),
+          comissao: Array(12).fill(0),
+          imposto: Array(12).fill(0),
+          tipoImovel: "U",
+          enderecoImovel: "",
+          cep: "",
+          codigoMunicipio: "1234",
+          uf: "SP",
+        },
+        ctxSeq,
+      ),
+    },
+    { tipo: "T9", linha: registroT9() },
+  ],
+  ctxSeq,
+);
+assert.ok(fora.texto.length > 0);
+assert.ok(ctxSeq.erros.some((e) => e.includes("sequencial 2 fora da ordem")));
+
+writeFileSync(DIMOB_FICTICIO_PATH, res.texto, { encoding: "latin1" });
+console.log(`ok arquivo fictício: ${linhas.length} registros, gravado em ${DIMOB_FICTICIO_PATH}`);
+console.log(`tamanhos: ${JSON.stringify(DIMOB_TAMANHOS)}`);
+console.log("TODOS OS TESTES DIMOB PASSARAM");

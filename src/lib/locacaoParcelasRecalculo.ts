@@ -225,3 +225,83 @@ export function calcularEncargosRenovacao(params: {
     },
   };
 }
+
+// ---------- Renovação: aluguel base e novas parcelas ----------
+
+// Reajuste do aluguel base (contratos.valor). Sempre incide, em qualquer opção de encargos.
+export function reajustarAluguel(aluguelAtual: number, percentual: number): number {
+  return Math.round(centavos(aluguelAtual) * (1 + percentual / 100)) / 100;
+}
+
+export type LinhaParcelaRenovacao = {
+  contrato_id: string;
+  tenant_id: string;
+  numero: number;
+  data_vencimento: string;
+  valor: number;
+  valor_base: number;
+  encargos_incluidos: number;
+  encargos_detalhe: EncargoItem[];
+  tipo: "parcela";
+  status: "pendente";
+  observacoes: string;
+};
+
+// Valores de uma renovação: aluguel base reajustado + encargos (pela opção) + patch do contrato.
+// O patch de contratos.valor é sempre gravado; o de encargos só quando a opção os altera.
+export function planejarRenovacaoValores(params: {
+  aluguelAtual: number;
+  percentual: number;
+  opcao: OpcaoEncargosRenovacao;
+  encargosParcelaAtual: EncargoItem[];
+  contrato: EncargosContratoRenovacao;
+  informados?: {
+    valor_iptu?: number | null;
+    valor_condominio?: number | null;
+    valor_seguro?: number | null;
+  };
+}): {
+  novoAluguel: number;
+  encargosParcela: EncargoItem[];
+  contratoPatch: { valor: number } & Partial<
+    NonNullable<ResultadoEncargosRenovacao["contratoPatch"]>
+  >;
+} {
+  const novoAluguel = reajustarAluguel(params.aluguelAtual, params.percentual);
+  const encargos = calcularEncargosRenovacao(params);
+  return {
+    novoAluguel,
+    encargosParcela: encargos.encargosParcela,
+    contratoPatch: { valor: novoAluguel, ...(encargos.contratoPatch ?? {}) },
+  };
+}
+
+// Parcelas novas da renovação: a numeração continua a partir da última existente e o valor
+// parte do aluguel já reajustado (valorBaseNovo). Nunca altera parcelas existentes.
+export function montarParcelasRenovacao(params: {
+  contratoId: string;
+  tenantId: string;
+  ultimaParcela: { numero: number; data_vencimento: string };
+  meses: number;
+  valorBaseNovo: number;
+  encargos: EncargoItem[];
+  indice: string;
+  percentual: number;
+  addMesesFn: (iso: string, meses: number) => string;
+}): LinhaParcelaRenovacao[] {
+  const { contratoId, tenantId, ultimaParcela, meses, valorBaseNovo, encargos } = params;
+  const composicao = calcularCobranca(valorBaseNovo, encargos);
+  return Array.from({ length: meses }, (_, i) => ({
+    contrato_id: contratoId,
+    tenant_id: tenantId,
+    numero: ultimaParcela.numero + i + 1,
+    data_vencimento: params.addMesesFn(ultimaParcela.data_vencimento, i + 1),
+    valor: composicao.valor_cobrado,
+    valor_base: composicao.valor_base,
+    encargos_incluidos: composicao.encargos_incluidos,
+    encargos_detalhe: composicao.detalhe,
+    tipo: "parcela" as const,
+    status: "pendente" as const,
+    observacoes: `Renovação (${params.indice} ${params.percentual}%)`,
+  }));
+}
