@@ -198,7 +198,9 @@ import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as AppLocacaoVistoriasIdRouteImport } from './routes/app.locacao.vistorias.$id'
 import { Route as AppLocacaoRepassesIdRouteImport } from './routes/app.locacao.repasses.$id'
+import { Route as AppLocacaoReciboParcelaIdRouteImport } from './routes/app.locacao.recibo.$parcelaId'
 import { Route as AppLocacaoParcelasIdRouteImport } from './routes/app.locacao.parcelas.$id'
+import { Route as AppLocacaoComprovanteContratoIdRouteImport } from './routes/app.locacao.comprovante.$contratoId'
 import { Route as AppLocacaoIdEditarRouteImport } from './routes/app.locacao.$id.editar'
 import { Route as AppContratosModelosBibliotecaRouteImport } from './routes/app.contratos.modelos_.biblioteca'
 import { Route as AppContratosChecklistNovoRouteImport } from './routes/app.contratos.checklist.novo'
@@ -1212,11 +1214,23 @@ const AppLocacaoRepassesIdRoute = AppLocacaoRepassesIdRouteImport.update({
   path: '/locacao/repasses/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLocacaoReciboParcelaIdRoute =
+  AppLocacaoReciboParcelaIdRouteImport.update({
+    id: '/locacao/recibo/$parcelaId',
+    path: '/locacao/recibo/$parcelaId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppLocacaoParcelasIdRoute = AppLocacaoParcelasIdRouteImport.update({
   id: '/locacao/parcelas/$id',
   path: '/locacao/parcelas/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLocacaoComprovanteContratoIdRoute =
+  AppLocacaoComprovanteContratoIdRouteImport.update({
+    id: '/locacao/comprovante/$contratoId',
+    path: '/locacao/comprovante/$contratoId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppLocacaoIdEditarRoute = AppLocacaoIdEditarRouteImport.update({
   id: '/locacao/$id/editar',
   path: '/locacao/$id/editar',
@@ -1695,7 +1709,9 @@ export interface FileRoutesByFullPath {
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
   '/app/contratos/modelos/biblioteca': typeof AppContratosModelosBibliotecaRoute
   '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
+  '/app/locacao/comprovante/$contratoId': typeof AppLocacaoComprovanteContratoIdRoute
   '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
+  '/app/locacao/recibo/$parcelaId': typeof AppLocacaoReciboParcelaIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
   '/app/locacao/vistorias/$id': typeof AppLocacaoVistoriasIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -1926,7 +1942,9 @@ export interface FileRoutesByTo {
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
   '/app/contratos/modelos/biblioteca': typeof AppContratosModelosBibliotecaRoute
   '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
+  '/app/locacao/comprovante/$contratoId': typeof AppLocacaoComprovanteContratoIdRoute
   '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
+  '/app/locacao/recibo/$parcelaId': typeof AppLocacaoReciboParcelaIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
   '/app/locacao/vistorias/$id': typeof AppLocacaoVistoriasIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -2164,7 +2182,9 @@ export interface FileRoutesById {
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
   '/app/contratos/modelos_/biblioteca': typeof AppContratosModelosBibliotecaRoute
   '/app/locacao/$id/editar': typeof AppLocacaoIdEditarRoute
+  '/app/locacao/comprovante/$contratoId': typeof AppLocacaoComprovanteContratoIdRoute
   '/app/locacao/parcelas/$id': typeof AppLocacaoParcelasIdRoute
+  '/app/locacao/recibo/$parcelaId': typeof AppLocacaoReciboParcelaIdRoute
   '/app/locacao/repasses/$id': typeof AppLocacaoRepassesIdRoute
   '/app/locacao/vistorias/$id': typeof AppLocacaoVistoriasIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -2403,7 +2423,9 @@ export interface FileRouteTypes {
     | '/app/contratos/checklist/novo'
     | '/app/contratos/modelos/biblioteca'
     | '/app/locacao/$id/editar'
+    | '/app/locacao/comprovante/$contratoId'
     | '/app/locacao/parcelas/$id'
+    | '/app/locacao/recibo/$parcelaId'
     | '/app/locacao/repasses/$id'
     | '/app/locacao/vistorias/$id'
     | '/lovable/email/auth/preview'
@@ -2634,7 +2656,9 @@ export interface FileRouteTypes {
     | '/app/contratos/checklist/novo'
     | '/app/contratos/modelos/biblioteca'
     | '/app/locacao/$id/editar'
+    | '/app/locacao/comprovante/$contratoId'
     | '/app/locacao/parcelas/$id'
+    | '/app/locacao/recibo/$parcelaId'
     | '/app/locacao/repasses/$id'
     | '/app/locacao/vistorias/$id'
     | '/lovable/email/auth/preview'
@@ -2871,7 +2895,9 @@ export interface FileRouteTypes {
     | '/app/contratos/checklist/novo'
     | '/app/contratos/modelos_/biblioteca'
     | '/app/locacao/$id/editar'
+    | '/app/locacao/comprovante/$contratoId'
     | '/app/locacao/parcelas/$id'
+    | '/app/locacao/recibo/$parcelaId'
     | '/app/locacao/repasses/$id'
     | '/app/locacao/vistorias/$id'
     | '/lovable/email/auth/preview'
@@ -4322,11 +4348,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLocacaoRepassesIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/locacao/recibo/$parcelaId': {
+      id: '/app/locacao/recibo/$parcelaId'
+      path: '/locacao/recibo/$parcelaId'
+      fullPath: '/app/locacao/recibo/$parcelaId'
+      preLoaderRoute: typeof AppLocacaoReciboParcelaIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/locacao/parcelas/$id': {
       id: '/app/locacao/parcelas/$id'
       path: '/locacao/parcelas/$id'
       fullPath: '/app/locacao/parcelas/$id'
       preLoaderRoute: typeof AppLocacaoParcelasIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/locacao/comprovante/$contratoId': {
+      id: '/app/locacao/comprovante/$contratoId'
+      path: '/locacao/comprovante/$contratoId'
+      fullPath: '/app/locacao/comprovante/$contratoId'
+      preLoaderRoute: typeof AppLocacaoComprovanteContratoIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/locacao/$id/editar': {
@@ -4869,7 +4909,9 @@ interface AppRouteChildren {
   AppContratosIdImprimirRoute: typeof AppContratosIdImprimirRoute
   AppContratosModelosBibliotecaRoute: typeof AppContratosModelosBibliotecaRoute
   AppLocacaoIdEditarRoute: typeof AppLocacaoIdEditarRoute
+  AppLocacaoComprovanteContratoIdRoute: typeof AppLocacaoComprovanteContratoIdRoute
   AppLocacaoParcelasIdRoute: typeof AppLocacaoParcelasIdRoute
+  AppLocacaoReciboParcelaIdRoute: typeof AppLocacaoReciboParcelaIdRoute
   AppLocacaoRepassesIdRoute: typeof AppLocacaoRepassesIdRoute
   AppLocacaoVistoriasIdRoute: typeof AppLocacaoVistoriasIdRoute
   AppLocacaoRepassesIndexRoute: typeof AppLocacaoRepassesIndexRoute
@@ -4941,7 +4983,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppContratosIdImprimirRoute: AppContratosIdImprimirRoute,
   AppContratosModelosBibliotecaRoute: AppContratosModelosBibliotecaRoute,
   AppLocacaoIdEditarRoute: AppLocacaoIdEditarRoute,
+  AppLocacaoComprovanteContratoIdRoute: AppLocacaoComprovanteContratoIdRoute,
   AppLocacaoParcelasIdRoute: AppLocacaoParcelasIdRoute,
+  AppLocacaoReciboParcelaIdRoute: AppLocacaoReciboParcelaIdRoute,
   AppLocacaoRepassesIdRoute: AppLocacaoRepassesIdRoute,
   AppLocacaoVistoriasIdRoute: AppLocacaoVistoriasIdRoute,
   AppLocacaoRepassesIndexRoute: AppLocacaoRepassesIndexRoute,

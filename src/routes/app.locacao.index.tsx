@@ -1078,7 +1078,17 @@ function LocacaoIndex() {
                             </DropdownMenuItem>
                             <DropdownMenuItem asChild>
                               <Link to="/app/locacao/parcelas/$id" params={{ id: l.id }}>
-                                <Receipt className="mr-2 h-4 w-4" /> Parcelas e cobrança
+                                <Receipt className="mr-2 h-4 w-4" /> Parcelas, cobrança e recibos
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link
+                                to="/app/locacao/comprovante/$contratoId"
+                                params={{ contratoId: l.id }}
+                                search={{ ano: new Date().getFullYear() }}
+                              >
+                                <FileText className="mr-2 h-4 w-4" /> Comprovante anual de
+                                rendimentos
                               </Link>
                             </DropdownMenuItem>
                             <DropdownMenuItem asChild>
