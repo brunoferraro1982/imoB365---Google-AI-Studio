@@ -17,7 +17,7 @@
 export const DIMOB_LEIAUTE_AVISO = "Leiaute conforme o PGD DIMOB 2.9 (ajuda oficial da Receita).";
 
 export const DIMOB_TEXTO_CONFERENCIA =
-  "Confira o arquivo no programa oficial da Receita antes de qualquer envio. Este sistema não transmite a declaração.";
+  "Arquivo validado no PGD DIMOB 2.9. Importe no programa, marque a veracidade e transmita pelo Receitanet. A transmissão é feita pelo responsável, com certificado digital.";
 
 export const DIMOB_TAMANHOS = {
   header: 374,
