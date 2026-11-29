@@ -5,10 +5,14 @@ import {
   calcularEncargosRenovacao,
   elegiveisRecalculo,
   exigeConfirmacao,
+  montarParcelasRenovacao,
   planejarRecalculo,
+  planejarRenovacaoValores,
   quantidadeComBoleto,
+  type OpcaoEncargosRenovacao,
   type ParcelaParaRecalculo,
 } from "../src/lib/locacaoParcelasRecalculo";
+import { addMeses } from "../src/lib/locacaoDatas";
 import { calcularCobranca } from "../src/lib/locacaoEncargos";
 
 const HOJE = "2026-06-10";
@@ -181,6 +185,162 @@ teste("renovação: reajuste incide só no aluguel quando encargos não são rea
   assert.equal(comp.valor_base, 1100);
   assert.equal(comp.encargos_incluidos, 150);
   assert.equal(comp.valor_cobrado, 1250);
+});
+
+// ---------- Renovação: contratos.valor, edição posterior e parcelas existentes ----------
+
+const ALUGUEL_ANTIGO = 1000;
+const ENCARGOS_ANTERIORES = [
+  { rotulo: "IPTU", valor: 100 },
+  { rotulo: "Seguro", valor: 50 },
+];
+
+// Mesmo cálculo que o diálogo grava no contrato (contratos.valor + encargos vigentes).
+function renovar(
+  opcao: OpcaoEncargosRenovacao,
+  percentual: number,
+  informados?: {
+    valor_iptu?: number | null;
+    valor_condominio?: number | null;
+    valor_seguro?: number | null;
+  },
+) {
+  return planejarRenovacaoValores({
+    aluguelAtual: ALUGUEL_ANTIGO,
+    percentual,
+    opcao,
+    encargosParcelaAtual: ENCARGOS_ANTERIORES,
+    contrato: contratoBase,
+    informados,
+  });
+}
+
+teste("renovação grava contratos.valor com o reajuste em cada opção de encargos", () => {
+  for (const opcao of ["repassar", "reajustar", "informar"] as OpcaoEncargosRenovacao[]) {
+    const r = renovar(opcao, 10, { valor_iptu: 120 });
+    assert.equal(r.novoAluguel, 1100, opcao);
+    assert.equal(r.contratoPatch.valor, 1100, opcao);
+  }
+});
+
+teste("renovação repassar: contrato recebe só o aluguel novo, encargos intactos", () => {
+  const r = renovar("repassar", 10);
+  assert.deepEqual(r.contratoPatch, { valor: 1100 });
+  assert.deepEqual(r.encargosParcela, ENCARGOS_ANTERIORES);
+});
+
+teste("renovação reajustar: aluguel e encargos marcados reajustados, informativos não", () => {
+  const r = renovar("reajustar", 10);
+  assert.equal(r.contratoPatch.valor, 1100);
+  assert.equal(r.contratoPatch.valor_iptu, 110);
+  assert.equal(r.contratoPatch.valor_condominio, 300); // não marcado: continua informativo
+  assert.equal(r.contratoPatch.taxas_adicionais![0]!.valor, 44);
+  assert.deepEqual(r.encargosParcela, [
+    { rotulo: "IPTU", valor: 110 },
+    { rotulo: "Seguro", valor: 55 },
+  ]);
+});
+
+teste("renovação informar: aluguel reajustado, encargos só os informados (sem reajuste)", () => {
+  const r = renovar("informar", 10, { valor_iptu: 120, valor_condominio: null, valor_seguro: 0 });
+  assert.equal(r.contratoPatch.valor, 1100);
+  assert.deepEqual(r.encargosParcela, [{ rotulo: "IPTU", valor: 120 }]);
+  assert.equal(r.contratoPatch.valor_iptu, 120);
+  // Seguro não informado: valor informativo preservado, mas deixa de ser cobrado.
+  assert.equal(r.contratoPatch.valor_seguro, 50);
+  assert.equal(r.contratoPatch.encargos_na_cobranca.valor_seguro, false);
+});
+
+teste("edição posterior parte do aluguel renovado, não do valor antigo", () => {
+  const renovado = renovar("repassar", 10);
+  const novasParcelas = montarParcelasRenovacao({
+    contratoId: "c1",
+    tenantId: "t1",
+    ultimaParcela: { numero: 12, data_vencimento: "2026-12-05" },
+    meses: 2,
+    valorBaseNovo: renovado.novoAluguel,
+    encargos: renovado.encargosParcela,
+    indice: "IPCA",
+    percentual: 10,
+    addMesesFn: addMeses,
+  }).map((l, i) => ({
+    id: `nova-${i}`,
+    numero: l.numero,
+    data_vencimento: l.data_vencimento,
+    status: "pendente",
+    valor: l.valor,
+    valor_base: l.valor_base,
+    encargos_incluidos: l.encargos_incluidos,
+    asaas_payment_id: null,
+  }));
+  // Com a base renovada (contratos.valor = 1100), nada precisa ser recalculado.
+  const semMudanca = planejarRecalculo(
+    novasParcelas,
+    { valor_base: renovado.contratoPatch.valor, encargos: renovado.encargosParcela },
+    HOJE,
+  );
+  assert.equal(semMudanca.length, 0);
+  // Se a base fosse o aluguel antigo, as parcelas renovadas voltariam ao valor anterior (o bug).
+  const comBaseAntiga = planejarRecalculo(
+    novasParcelas,
+    { valor_base: ALUGUEL_ANTIGO, encargos: renovado.encargosParcela },
+    HOJE,
+  );
+  assert.equal(comBaseAntiga.length, 2);
+  // Uma edição real (aluguel 1200) recalcula as parcelas renovadas a partir do novo valor.
+  const editado = planejarRecalculo(
+    novasParcelas,
+    { valor_base: 1200, encargos: renovado.encargosParcela },
+    HOJE,
+  );
+  assert.equal(editado.length, 2);
+  assert.equal(editado[0]!.valor_novo, 1350);
+});
+
+teste("renovação não altera parcelas existentes: numeração continua e pagas ficam fora", () => {
+  const existentes = [
+    p({
+      id: "paga",
+      numero: 11,
+      data_vencimento: "2026-05-05",
+      status: "paga",
+      valor: 1000,
+      valor_base: 1000,
+    }),
+    p({
+      id: "ultima",
+      numero: 12,
+      data_vencimento: "2026-12-05",
+      status: "pendente",
+      valor: 1000,
+      valor_base: 1000,
+    }),
+  ];
+  const novas = montarParcelasRenovacao({
+    contratoId: "c1",
+    tenantId: "t1",
+    ultimaParcela: { numero: 12, data_vencimento: "2026-12-05" },
+    meses: 2,
+    valorBaseNovo: 1100,
+    encargos: [],
+    indice: "IPCA",
+    percentual: 10,
+    addMesesFn: addMeses,
+  });
+  assert.deepEqual(
+    novas.map((n) => n.numero),
+    [13, 14],
+  );
+  assert.deepEqual(
+    novas.map((n) => n.data_vencimento),
+    ["2027-01-05", "2027-02-05"],
+  );
+  assert.ok(novas.every((n) => n.valor === 1100 && n.status === "pendente"));
+  // Recálculo posterior nunca toca a parcela paga.
+  assert.deepEqual(
+    elegiveisRecalculo(existentes, HOJE).map((e) => e.id),
+    ["ultima"],
+  );
 });
 
 console.log(`\n${ok} testes passaram`);
