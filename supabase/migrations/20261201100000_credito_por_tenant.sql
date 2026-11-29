@@ -42,6 +42,9 @@ CREATE INDEX idx_consultas_credito_parte
 
 ALTER TABLE public.consultas_credito ENABLE ROW LEVEL SECURITY;
 
+-- GRANT explícito: tabela criada via psql no self-host não herda o default ACL.
+GRANT SELECT, INSERT ON public.consultas_credito TO authenticated, service_role;
+
 -- Leitura: admin, financeiro e quem tem o papel de broker do tenant (quem
 -- faz a locação) e super_admin.
 CREATE POLICY "consultas_credito_members_read" ON public.consultas_credito
