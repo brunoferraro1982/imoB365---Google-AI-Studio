@@ -1,0 +1,167 @@
+// R04 da DIMOB (intermediação de venda) a partir dos contratos de venda do tenant.
+// Módulo puro, sem I/O. Leiaute oficial do PGD DIMOB 2.9 (ver dimobLeiaute.ts).
+//
+// Fontes (reaproveitadas, nenhum cadastro novo):
+// - contratos (tipo = 'venda'): número, data_inicio (data do contrato), valor (valor da venda),
+//   comissao_valor (campo de fallback da comissão), imovel_id, status.
+// - contrato_partes com papel 'comprador' e 'vendedor': nome e CPF/CNPJ de cada parte.
+// - comissoes do contrato (status a_pagar/paga): soma = valor da comissão. Sem comissão
+//   registrada, usa contratos.comissao_valor. Sem nenhum dos dois, bloqueia.
+// - imoveis: endereço, CEP, cidade/UF (-> código TOM via tenants.dimob_tom_municipios) e tipo.
+//
+// Regras de inclusão (decididas aqui, registradas no relatório):
+// - status 'ativo' ou 'encerrado' (contrato concluído). Rascunho, cancelado e rescindido não
+//   entram e são ignorados sem erro, porque não houve venda declarável.
+// - data_inicio no ano-calendário. Contrato de outro ano é ignorado sem erro.
+// - Contrato concluído sem data_inicio NÃO é ignorado: não há como saber o ano, então bloqueia.
+// - Faltando qualquer dado obrigatório (data, imóvel, valor, comprador/vendedor com CPF/CNPJ,
+//   endereço, CEP, cidade/UF com código TOM, comissão), o contrato bloqueia a geração e a
+//   mensagem aponta o que falta, por contrato. Nada é inventado.
+// - Mais de um comprador ou vendedor: um R04 por combinação comprador x vendedor, com valor e
+//   comissão rateados em centavos exatos pelo percentual de participação (mesma regra do R02).
+// - Tipo do imóvel: sítio, chácara e fazenda viram R (rural); demais viram U (urbano).
+
+import { pesosDasPartes, ratear, type ParteDimob } from "@/lib/dimobCalculo";
+import { somenteDigitos, type DadosR04 } from "@/lib/dimobLeiaute";
+
+export const STATUS_VENDA_CONCLUIDA = ["ativo", "encerrado"] as const;
+const TIPOS_IMOVEL_RURAL = new Set(["sitio", "chacara", "fazenda"]);
+
+export type ImovelVendaDimob = {
+  endereco: string;
+  cep: string | null;
+  cidade: string | null;
+  uf: string | null;
+  tipo: string | null;
+};
+
+export type ContratoVendaDimob = {
+  id: string;
+  numero: string | null;
+  status: string;
+  data_inicio: string | null;
+  /** Valor da venda, em reais. */
+  valor: number | null;
+  /** Comissões não canceladas do contrato (a pagar ou paga), em reais. */
+  comissoes: number[];
+  /** contratos.comissao_valor, usado só quando não há comissão registrada. */
+  comissao_valor: number | null;
+  imovel: ImovelVendaDimob | null;
+  compradores: ParteDimob[];
+  vendedores: ParteDimob[];
+};
+
+export type EntradaIntermediacao = {
+  ano: number;
+  cnpjDeclarante: string;
+  contratos: ContratoVendaDimob[];
+  /** Código TOM do município do imóvel, ou undefined se não cadastrado. */
+  codigoTomDe: (cidade: string, uf: string) => string | undefined;
+};
+
+export type ResultadoIntermediacao = {
+  registros: DadosR04[];
+  erros: string[];
+  /** Rótulos dos contratos que geraram R04 (para conferência). */
+  incluidos: string[];
+};
+
+const centavos = (reais: number): number => Math.round(reais * 100);
+
+export function calcularIntermediacoes(entrada: EntradaIntermediacao): ResultadoIntermediacao {
+  const erros: string[] = [];
+  const registros: DadosR04[] = [];
+  const incluidos: string[] = [];
+
+  for (const c of entrada.contratos) {
+    if (!(STATUS_VENDA_CONCLUIDA as readonly string[]).includes(c.status)) continue;
+    if (c.data_inicio && !c.data_inicio.startsWith(`${entrada.ano}-`)) continue;
+
+    const rot = `Contrato ${c.numero ?? c.id.slice(0, 8)}`;
+    const antes = erros.length;
+
+    if (!c.data_inicio) erros.push(`${rot}: data do contrato ausente`);
+    if (c.valor === null || !(c.valor > 0)) erros.push(`${rot}: valor da venda não informado`);
+
+    for (const [papel, partes] of [
+      ["comprador", c.compradores],
+      ["vendedor", c.vendedores],
+    ] as const) {
+      if (partes.length === 0) {
+        erros.push(`${rot}: ${papel} não identificado nas partes do contrato`);
+      }
+      for (const p of partes) {
+        if (!somenteDigitos(p.documento)) {
+          erros.push(`${rot}: ${papel} "${p.nome}" sem CPF/CNPJ`);
+        }
+      }
+    }
+
+    const im = c.imovel;
+    let tom: string | undefined;
+    if (!im) {
+      erros.push(`${rot}: sem imóvel vinculado`);
+    } else {
+      if (!im.endereco) erros.push(`${rot}: endereço do imóvel ausente`);
+      if (!im.cep) erros.push(`${rot}: CEP do imóvel ausente`);
+      if (!im.cidade || !im.uf) {
+        erros.push(`${rot}: cidade/UF do imóvel ausente`);
+      } else {
+        tom = entrada.codigoTomDe(im.cidade, im.uf);
+        if (!tom) {
+          erros.push(
+            `${rot}: código TOM do município ${im.cidade}/${im.uf} não cadastrado (cadastre na configuração DIMOB)`,
+          );
+        }
+      }
+    }
+
+    let comissaoCentavos: number | null = null;
+    if (c.comissoes.length > 0) {
+      comissaoCentavos = c.comissoes.reduce((s, v) => s + centavos(v), 0);
+    } else if (c.comissao_valor !== null) {
+      comissaoCentavos = centavos(c.comissao_valor);
+    } else {
+      erros.push(`${rot}: comissão não registrada (cadastre a comissão do contrato)`);
+    }
+
+    if (erros.length > antes || !im || !tom || comissaoCentavos === null) continue;
+
+    const pesosC = pesosDasPartes(c.compradores, `${rot}: compradores`, erros);
+    const pesosV = pesosDasPartes(c.vendedores, `${rot}: vendedores`, erros);
+    if (!pesosC || !pesosV) continue;
+
+    const pesosComb: bigint[] = [];
+    for (const pc of pesosC) for (const pv of pesosV) pesosComb.push(pc * pv);
+    const valorCotas = ratear(centavos(c.valor as number), pesosComb);
+    const comissaoCotas = ratear(comissaoCentavos, pesosComb);
+
+    let k = 0;
+    for (const comp of c.compradores) {
+      for (const vend of c.vendedores) {
+        registros.push({
+          cnpjDeclarante: entrada.cnpjDeclarante,
+          ano: entrada.ano,
+          sequencial: registros.length + 1,
+          compradorDoc: comp.documento ?? "",
+          compradorNome: comp.nome,
+          vendedorDoc: vend.documento ?? "",
+          vendedorNome: vend.nome,
+          numeroContrato: c.numero ?? "",
+          dataContrato: c.data_inicio,
+          valorVenda: valorCotas[k],
+          valorComissao: comissaoCotas[k],
+          tipoImovel: TIPOS_IMOVEL_RURAL.has(im.tipo ?? "") ? "R" : "U",
+          endereco: im.endereco,
+          cep: im.cep ?? "",
+          codigoMunicipio: tom,
+          uf: im.uf ?? "",
+        });
+        k++;
+      }
+    }
+    incluidos.push(rot);
+  }
+
+  return { registros, erros, incluidos };
+}

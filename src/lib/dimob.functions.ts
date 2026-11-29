@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { montarDimob, type DeclaranteDimob, type ResultadoDimob } from "@/lib/dimobArquivo";
 import type { ContratoDimob } from "@/lib/dimobCalculo";
+import type { ContratoVendaDimob } from "@/lib/dimobIntermediacao";
 import { somenteDigitos } from "@/lib/dimobLeiaute";
 
 // Gerador do arquivo DIMOB. Regras:
@@ -155,69 +156,137 @@ export const gerarDimob = createServerFn({ method: "POST" })
       .select("id,numero,data_inicio,imovel_id")
       .eq("tenant_id", tenantId)
       .eq("tipo", "locacao");
-    const contratoIds = (contratos ?? []).map((c) => c.id);
-    if (contratoIds.length === 0) {
-      return montarDimob({ ano, modo: data.modo, declarante, tomMunicipios, contratos: [] });
+
+    // R04 (intermediação de venda): contratos de venda concluídos. Sem data_inicio entram só
+    // para bloquear o arquivo, porque sem data não há como saber se são do ano.
+    const { data: vendasRaw } = await supabase
+      .from("contratos")
+      .select("id,numero,status,data_inicio,valor,comissao_valor,imovel_id")
+      .eq("tenant_id", tenantId)
+      .eq("tipo", "venda")
+      .in("status", ["ativo", "encerrado"])
+      .or(`data_inicio.is.null,and(data_inicio.gte.${ano}-01-01,data_inicio.lte.${ano}-12-31)`);
+    const vendaIds = (vendasRaw ?? []).map((v) => v.id);
+
+    // comissoes_members_read só mostra ao corretor as próprias comissões. Sem perfil
+    // administrativo/financeiro, o total de comissão de venda sairia subestimado em silêncio:
+    // por isso o R04 exige esse perfil.
+    if (vendaIds.length > 0) {
+      const { data: roles } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
+        .or(`tenant_id.eq.${tenantId},tenant_id.is.null`);
+      const podeVerComissoes = (roles ?? []).some((r) =>
+        ["admin", "financeiro", "super_admin"].includes(r.role),
+      );
+      if (!podeVerComissoes) {
+        throw new Error(
+          "Para incluir as intermediações de venda (R04) é preciso perfil administrativo ou financeiro.",
+        );
+      }
     }
 
-    const [{ data: partes }, { data: parcelas }, { data: repasses }] = await Promise.all([
-      supabase
-        .from("contrato_partes")
-        .select("contrato_id,papel,nome,documento,percentual_participacao")
-        .in("contrato_id", contratoIds)
-        .eq("tenant_id", tenantId)
-        .in("papel", ["locador", "locatario"]),
-      supabase
-        .from("contrato_parcelas")
-        .select("contrato_id,valor,valor_base,encargos_incluidos,data_pagamento,status")
-        .in("contrato_id", contratoIds)
-        .eq("tenant_id", tenantId)
-        .eq("status", "pago")
-        .gte("data_pagamento", `${ano}-01-01`)
-        .lte("data_pagamento", `${ano}-12-31`),
-      supabase
-        .from("locacao_repasses")
-        .select("contrato_id,mes_referencia,taxa_admin_valor")
-        .in("contrato_id", contratoIds)
-        .eq("tenant_id", tenantId)
-        .gte("mes_referencia", `${ano}-01-01`)
-        .lte("mes_referencia", `${ano}-12-31`),
-    ]);
+    const contratoIds = (contratos ?? []).map((c) => c.id);
+    if (contratoIds.length === 0 && vendaIds.length === 0) {
+      return montarDimob({
+        ano,
+        modo: data.modo,
+        declarante,
+        tomMunicipios,
+        contratos: [],
+        vendas: [],
+      });
+    }
+
+    const [locPartes, locParcelas, locRepasses] = contratoIds.length
+      ? await Promise.all([
+          supabase
+            .from("contrato_partes")
+            .select("contrato_id,papel,nome,documento,percentual_participacao")
+            .in("contrato_id", contratoIds)
+            .eq("tenant_id", tenantId)
+            .in("papel", ["locador", "locatario"]),
+          supabase
+            .from("contrato_parcelas")
+            .select("contrato_id,valor,valor_base,encargos_incluidos,data_pagamento,status")
+            .in("contrato_id", contratoIds)
+            .eq("tenant_id", tenantId)
+            .eq("status", "pago")
+            .gte("data_pagamento", `${ano}-01-01`)
+            .lte("data_pagamento", `${ano}-12-31`),
+          supabase
+            .from("locacao_repasses")
+            .select("contrato_id,mes_referencia,taxa_admin_valor")
+            .in("contrato_id", contratoIds)
+            .eq("tenant_id", tenantId)
+            .gte("mes_referencia", `${ano}-01-01`)
+            .lte("mes_referencia", `${ano}-12-31`),
+        ])
+      : [null, null, null];
+    const partes = locPartes?.data ?? [];
+    const parcelas = locParcelas?.data ?? [];
+    const repasses = locRepasses?.data ?? [];
+
+    const vendaPartesQ = vendaIds.length
+      ? await Promise.all([
+          supabase
+            .from("contrato_partes")
+            .select("contrato_id,papel,nome,documento,percentual_participacao")
+            .in("contrato_id", vendaIds)
+            .eq("tenant_id", tenantId)
+            .in("papel", ["comprador", "vendedor"]),
+          supabase
+            .from("comissoes")
+            .select("contrato_id,valor,status")
+            .in("contrato_id", vendaIds)
+            .eq("tenant_id", tenantId)
+            .in("status", ["a_pagar", "paga"]),
+        ])
+      : [null, null];
+    const partesVenda = vendaPartesQ[0]?.data ?? [];
+    const comissoesVenda = vendaPartesQ[1]?.data ?? [];
 
     const imovelIds = [
-      ...new Set((contratos ?? []).map((c) => c.imovel_id).filter((x): x is string => !!x)),
+      ...new Set(
+        [...(contratos ?? []), ...(vendasRaw ?? [])]
+          .map((c) => c.imovel_id)
+          .filter((x): x is string => !!x),
+      ),
     ];
     const { data: imoveis } = imovelIds.length
       ? await supabase
           .from("imoveis")
           .select(
-            "id,titulo,endereco_logradouro,endereco_numero,endereco_complemento,endereco_bairro,endereco_cep,endereco_cidade,endereco_uf",
+            "id,titulo,tipo,endereco_logradouro,endereco_numero,endereco_complemento,endereco_bairro,endereco_cep,endereco_cidade,endereco_uf",
           )
           .in("id", imovelIds)
           .eq("tenant_id", tenantId)
       : { data: [] as never[] };
     const imovelPorId = new Map((imoveis ?? []).map((i) => [i.id, i]));
 
+    // Endereço do imóvel no formato dos registros (logradouro, número, complemento - bairro).
+    type ImovelRow = NonNullable<typeof imoveis>[number];
+    const enderecoDoImovel = (im: ImovelRow) =>
+      [
+        [im.endereco_logradouro, im.endereco_numero, im.endereco_complemento]
+          .filter(Boolean)
+          .join(", "),
+        im.endereco_bairro,
+      ]
+        .filter(Boolean)
+        .join(" - ");
+
     const contratosDimob: ContratoDimob[] = (contratos ?? []).map((c) => {
       const im = c.imovel_id ? imovelPorId.get(c.imovel_id) : undefined;
-      const enderecoImovel = im
-        ? [
-            [im.endereco_logradouro, im.endereco_numero, im.endereco_complemento]
-              .filter(Boolean)
-              .join(", "),
-            im.endereco_bairro,
-          ]
-            .filter(Boolean)
-            .join(" - ")
-        : "";
-      const partesDoContrato = (partes ?? []).filter((p) => p.contrato_id === c.id);
+      const partesDoContrato = partes.filter((p) => p.contrato_id === c.id);
       return {
         id: c.id,
         numero: c.numero,
         data_inicio: c.data_inicio,
         imovel: {
           titulo: im?.titulo ?? "(sem imóvel vinculado)",
-          endereco: enderecoImovel,
+          endereco: im ? enderecoDoImovel(im) : "",
           cep: im?.endereco_cep ?? null,
           cidade: im?.endereco_cidade ?? null,
           uf: im?.endereco_uf ?? null,
@@ -236,7 +305,7 @@ export const gerarDimob = createServerFn({ method: "POST" })
             documento: p.documento,
             percentual: p.percentual_participacao,
           })),
-        parcelas: (parcelas ?? [])
+        parcelas: parcelas
           .filter((p) => p.contrato_id === c.id)
           .map((p) => ({
             data_pagamento: p.data_pagamento,
@@ -244,12 +313,44 @@ export const gerarDimob = createServerFn({ method: "POST" })
             valor_base: p.valor_base === null ? null : Number(p.valor_base),
             encargos_incluidos: Number(p.encargos_incluidos) || 0,
           })),
-        repasses: (repasses ?? [])
+        repasses: repasses
           .filter((r) => r.contrato_id === c.id)
           .map((r) => ({
             mes_referencia: r.mes_referencia,
             taxa_admin_valor: Number(r.taxa_admin_valor) || 0,
           })),
+      };
+    });
+
+    const vendasDimob: ContratoVendaDimob[] = (vendasRaw ?? []).map((v) => {
+      const im = v.imovel_id ? imovelPorId.get(v.imovel_id) : undefined;
+      const partesDaVenda = partesVenda.filter((p) => p.contrato_id === v.id);
+      const mapParte = (p: (typeof partesDaVenda)[number]) => ({
+        nome: p.nome,
+        documento: p.documento,
+        percentual: p.percentual_participacao,
+      });
+      return {
+        id: v.id,
+        numero: v.numero,
+        status: v.status,
+        data_inicio: v.data_inicio,
+        valor: v.valor === null ? null : Number(v.valor),
+        comissoes: comissoesVenda
+          .filter((c) => c.contrato_id === v.id)
+          .map((c) => Number(c.valor) || 0),
+        comissao_valor: v.comissao_valor === null ? null : Number(v.comissao_valor),
+        imovel: im
+          ? {
+              endereco: enderecoDoImovel(im),
+              cep: im.endereco_cep ?? null,
+              cidade: im.endereco_cidade ?? null,
+              uf: im.endereco_uf ?? null,
+              tipo: im.tipo ?? null,
+            }
+          : null,
+        compradores: partesDaVenda.filter((p) => p.papel === "comprador").map(mapParte),
+        vendedores: partesDaVenda.filter((p) => p.papel === "vendedor").map(mapParte),
       };
     });
 
@@ -259,6 +360,7 @@ export const gerarDimob = createServerFn({ method: "POST" })
       declarante,
       tomMunicipios,
       contratos: contratosDimob,
+      vendas: vendasDimob,
       reciboRetificadora: data.reciboRetificadora?.trim() ? data.reciboRetificadora.trim() : null,
     });
   });
