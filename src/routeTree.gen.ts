@@ -212,6 +212,7 @@ import { Route as AppContratosModelosBibliotecaRouteImport } from './routes/app.
 import { Route as AppContratosChecklistNovoRouteImport } from './routes/app.contratos.checklist.novo'
 import { Route as AppContratosIdImprimirRouteImport } from './routes/app.contratos.$id_.imprimir'
 import { Route as AppConfiguracoesIntegracoesWhatsappRouteImport } from './routes/app.configuracoes.integracoes.whatsapp'
+import { Route as AppConfiguracoesIntegracoesMercadopagoRouteImport } from './routes/app.configuracoes.integracoes.mercadopago'
 import { Route as AppConfiguracoesIntegracoesEmailRouteImport } from './routes/app.configuracoes.integracoes.email'
 import { Route as AppConfiguracoesIntegracoesCreditoRouteImport } from './routes/app.configuracoes.integracoes.credito'
 import { Route as AppConfiguracoesIntegracoesAsaasRouteImport } from './routes/app.configuracoes.integracoes.asaas'
@@ -1298,6 +1299,12 @@ const AppConfiguracoesIntegracoesWhatsappRoute =
     path: '/integracoes/whatsapp',
     getParentRoute: () => AppConfiguracoesRoute,
   } as any)
+const AppConfiguracoesIntegracoesMercadopagoRoute =
+  AppConfiguracoesIntegracoesMercadopagoRouteImport.update({
+    id: '/integracoes/mercadopago',
+    path: '/integracoes/mercadopago',
+    getParentRoute: () => AppConfiguracoesRoute,
+  } as any)
 const AppConfiguracoesIntegracoesEmailRoute =
   AppConfiguracoesIntegracoesEmailRouteImport.update({
     id: '/integracoes/email',
@@ -1753,6 +1760,7 @@ export interface FileRoutesByFullPath {
   '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
   '/app/configuracoes/integracoes/credito': typeof AppConfiguracoesIntegracoesCreditoRoute
   '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
+  '/app/configuracoes/integracoes/mercadopago': typeof AppConfiguracoesIntegracoesMercadopagoRoute
   '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id/imprimir': typeof AppContratosIdImprimirRoute
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
@@ -1993,6 +2001,7 @@ export interface FileRoutesByTo {
   '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
   '/app/configuracoes/integracoes/credito': typeof AppConfiguracoesIntegracoesCreditoRoute
   '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
+  '/app/configuracoes/integracoes/mercadopago': typeof AppConfiguracoesIntegracoesMercadopagoRoute
   '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id/imprimir': typeof AppContratosIdImprimirRoute
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
@@ -2240,6 +2249,7 @@ export interface FileRoutesById {
   '/app/configuracoes/integracoes/asaas': typeof AppConfiguracoesIntegracoesAsaasRoute
   '/app/configuracoes/integracoes/credito': typeof AppConfiguracoesIntegracoesCreditoRoute
   '/app/configuracoes/integracoes/email': typeof AppConfiguracoesIntegracoesEmailRoute
+  '/app/configuracoes/integracoes/mercadopago': typeof AppConfiguracoesIntegracoesMercadopagoRoute
   '/app/configuracoes/integracoes/whatsapp': typeof AppConfiguracoesIntegracoesWhatsappRoute
   '/app/contratos/$id_/imprimir': typeof AppContratosIdImprimirRoute
   '/app/contratos/checklist/novo': typeof AppContratosChecklistNovoRoute
@@ -2488,6 +2498,7 @@ export interface FileRouteTypes {
     | '/app/configuracoes/integracoes/asaas'
     | '/app/configuracoes/integracoes/credito'
     | '/app/configuracoes/integracoes/email'
+    | '/app/configuracoes/integracoes/mercadopago'
     | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id/imprimir'
     | '/app/contratos/checklist/novo'
@@ -2728,6 +2739,7 @@ export interface FileRouteTypes {
     | '/app/configuracoes/integracoes/asaas'
     | '/app/configuracoes/integracoes/credito'
     | '/app/configuracoes/integracoes/email'
+    | '/app/configuracoes/integracoes/mercadopago'
     | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id/imprimir'
     | '/app/contratos/checklist/novo'
@@ -2974,6 +2986,7 @@ export interface FileRouteTypes {
     | '/app/configuracoes/integracoes/asaas'
     | '/app/configuracoes/integracoes/credito'
     | '/app/configuracoes/integracoes/email'
+    | '/app/configuracoes/integracoes/mercadopago'
     | '/app/configuracoes/integracoes/whatsapp'
     | '/app/contratos/$id_/imprimir'
     | '/app/contratos/checklist/novo'
@@ -4535,6 +4548,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfiguracoesIntegracoesWhatsappRouteImport
       parentRoute: typeof AppConfiguracoesRoute
     }
+    '/app/configuracoes/integracoes/mercadopago': {
+      id: '/app/configuracoes/integracoes/mercadopago'
+      path: '/integracoes/mercadopago'
+      fullPath: '/app/configuracoes/integracoes/mercadopago'
+      preLoaderRoute: typeof AppConfiguracoesIntegracoesMercadopagoRouteImport
+      parentRoute: typeof AppConfiguracoesRoute
+    }
     '/app/configuracoes/integracoes/email': {
       id: '/app/configuracoes/integracoes/email'
       path: '/integracoes/email'
@@ -4904,6 +4924,7 @@ interface AppConfiguracoesRouteChildren {
   AppConfiguracoesIntegracoesAsaasRoute: typeof AppConfiguracoesIntegracoesAsaasRoute
   AppConfiguracoesIntegracoesCreditoRoute: typeof AppConfiguracoesIntegracoesCreditoRoute
   AppConfiguracoesIntegracoesEmailRoute: typeof AppConfiguracoesIntegracoesEmailRoute
+  AppConfiguracoesIntegracoesMercadopagoRoute: typeof AppConfiguracoesIntegracoesMercadopagoRoute
   AppConfiguracoesIntegracoesWhatsappRoute: typeof AppConfiguracoesIntegracoesWhatsappRoute
   AppConfiguracoesIntegracoesBancariasIndexRoute: typeof AppConfiguracoesIntegracoesBancariasIndexRoute
   AppConfiguracoesIntegracoesIndexRoute: typeof AppConfiguracoesIntegracoesIndexRoute
@@ -4939,6 +4960,8 @@ const AppConfiguracoesRouteChildren: AppConfiguracoesRouteChildren = {
   AppConfiguracoesIntegracoesCreditoRoute:
     AppConfiguracoesIntegracoesCreditoRoute,
   AppConfiguracoesIntegracoesEmailRoute: AppConfiguracoesIntegracoesEmailRoute,
+  AppConfiguracoesIntegracoesMercadopagoRoute:
+    AppConfiguracoesIntegracoesMercadopagoRoute,
   AppConfiguracoesIntegracoesWhatsappRoute:
     AppConfiguracoesIntegracoesWhatsappRoute,
   AppConfiguracoesIntegracoesBancariasIndexRoute:

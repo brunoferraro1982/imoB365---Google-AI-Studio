@@ -366,11 +366,7 @@ const TELAS_BACKEND: { prefixo: string; nome: string }[] = [
   { prefixo: "/app/site", nome: "Site da imobiliária" },
   { prefixo: "/app/contratos", nome: "Contratos (Jurídico)" },
   { prefixo: "/app/configuracoes/equipe", nome: "Gestão de equipe" },
-  {
-    prefixo: "/app/configuracoes/integracoes-bancarias/mercadopago",
-    nome: "Conexão com o Mercado Pago",
-  },
-  { prefixo: "/app/configuracoes/integracoes-bancarias", nome: "Integrações Bancárias" },
+  { prefixo: "/app/configuracoes/integracoes/mercadopago", nome: "Conexão com o Mercado Pago" },
   { prefixo: "/app/configuracoes/conciliacao-bancaria", nome: "Conciliação Bancária" },
   { prefixo: "/app/configuracoes", nome: "Configurações" },
   { prefixo: "/app/elearning", nome: "E-Learning" },

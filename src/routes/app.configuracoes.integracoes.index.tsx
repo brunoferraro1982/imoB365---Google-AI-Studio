@@ -128,7 +128,7 @@ function IntegracoesHubPage() {
       nome: "Mercado Pago",
       descricao: "PIX, boleto e cartão pro cliente final da imobiliária.",
       icon: CreditCard,
-      to: "/app/configuracoes/integracoes-bancarias/mercadopago",
+      to: "/app/configuracoes/integracoes/mercadopago",
       status: statusFromQuery(mpQuery, (d) =>
         d.connected ? { state: "conectado" } : { state: "nao_configurado" },
       ),

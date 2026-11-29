@@ -225,8 +225,8 @@ function GoLivePage() {
         details:
           "Duas integrações reais e distintas com Mercado Pago: (1) a própria plataforma cobra a assinatura do seu plano em /app/contratacao; (2) qualquer tenant pode conectar a PRÓPRIA conta Mercado Pago (Marketplace, OAuth) em Configurações → Integrações Bancárias, pra receber PIX/boleto/cartão direto do cliente final dele — já disponível pra todos os tenants, não é uma função exclusiva da conta administradora do imob365.",
         icon: CreditCard,
-        actionText: "Ver Integrações Bancárias",
-        actionLink: "/app/configuracoes/integracoes-bancarias",
+        actionText: "Ver Integrações",
+        actionLink: "/app/configuracoes/integracoes",
       };
 
       const cartorioDiag: IntegrationDiagnosis = {
