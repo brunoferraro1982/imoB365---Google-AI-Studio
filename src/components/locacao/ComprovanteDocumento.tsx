@@ -56,7 +56,7 @@ export function ComprovanteDocumento({ data }: { data: ComprovanteAnual }) {
                     <thead className="border-b border-border text-xs uppercase text-muted-foreground print:text-gray-600">
                       <tr>
                         <th className="py-2 text-left">Mês</th>
-                        <th className="py-2 text-right">Recebido (aluguel)</th>
+                        <th className="py-2 text-right">Recebido (aluguel + encargos incluídos)</th>
                         <th className="py-2 text-right">Encargos (informativo)</th>
                         <th className="py-2 text-right">Pagamentos</th>
                       </tr>
@@ -114,9 +114,10 @@ export function ComprovanteDocumento({ data }: { data: ComprovanteAnual }) {
 
           <p className="mt-6 text-xs text-muted-foreground print:text-gray-600">
             Demonstrativo informativo gerado pela plataforma imob365 a partir dos pagamentos
-            registrados. Não substitui o informe oficial de rendimentos. Os encargos (condomínio,
-            IPTU, seguro e taxas) são os previstos no contrato e não integram o valor recebido nas
-            parcelas. Confira os valores com seu contador.
+            registrados. Não substitui o informe oficial de rendimentos. O valor recebido inclui os
+            encargos marcados como "incluídos na cobrança do aluguel". Os demais encargos
+            (condomínio, IPTU, seguro e taxas) são os previstos no contrato, apenas informativos, e
+            não integram o valor recebido. Confira os valores com seu contador.
           </p>
         </article>
       ))}

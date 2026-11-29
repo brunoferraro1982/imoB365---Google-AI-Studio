@@ -82,7 +82,12 @@ export type MeuContratoLocacaoDetalhe = {
     valor_condominio: number | null;
     valor_iptu: number | null;
     valor_seguro: number | null;
-    taxas_adicionais: { descricao: string; valor: number }[] | null;
+    taxas_adicionais: { descricao: string; valor: number; incluir_na_cobranca?: boolean }[] | null;
+    encargos_na_cobranca?: {
+      valor_iptu?: boolean;
+      valor_condominio?: boolean;
+      valor_seguro?: boolean;
+    } | null;
   };
   imovel: { titulo: string | null; slug: string | null };
   imobiliaria: string | null;
@@ -164,7 +169,7 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
     const { data: contrato } = await supabaseAdmin
       .from("contratos")
       .select(
-        "id,numero,imovel_id,tenant_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais",
+        "id,numero,imovel_id,tenant_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca",
       )
       .eq("id", data.contratoId)
       .eq("tipo", "locacao")

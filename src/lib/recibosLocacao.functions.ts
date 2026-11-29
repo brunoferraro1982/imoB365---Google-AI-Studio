@@ -3,6 +3,11 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import {
+  detalheEncargosParcela,
+  encargosInformativosDoContrato,
+  type EncargoItem,
+} from "@/lib/locacaoEncargos";
 
 // Recibos de aluguel e comprovante anual de rendimentos (locação).
 //
@@ -11,9 +16,9 @@ import type { Database } from "@/integrations/supabase/types";
 // - CPF/CNPJ sai mascarado dos documentos (só os dígitos finais), e nunca vai
 //   em URL/query string: as telas usam server function (POST) para ler os dados.
 // - chave_pix e demais dados bancários não são selecionados.
-// - Encargos (condomínio, IPTU, seguro e taxas do contrato) NÃO fazem parte do
-//   valor cobrado nas parcelas de locação (parcela.valor é só o aluguel), então
-//   são exibidos como informativos e nunca somados ao valor pago/recebido.
+// - Valor cobrado da parcela = aluguel (valor_base) + encargos incluídos na cobrança
+//   (checkbox "Incluir na cobrança do aluguel"). O recibo mostra cada parte em linha
+//   separada. Encargos não marcados continuam informativos e ficam fora do valor pago.
 
 const uuidSchema = z.string().uuid();
 const anoSchema = z.number().int().min(2000).max(2100);
@@ -24,7 +29,9 @@ export type ReciboLocacao = {
   numero: string;
   emitido_em: string;
   competencia: string; // YYYY-MM
-  valor_pago: number;
+  valor_pago: number; // total cobrado na parcela: valor_aluguel + soma de encargos_incluidos
+  valor_aluguel: number;
+  encargos_incluidos: Encargo[];
   data_pagamento: string;
   forma_pagamento: string;
   locador: { nome: string; documento: string | null; endereco: string | null };
@@ -81,35 +88,18 @@ function hojeISO(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function taxasDoContrato(raw: unknown): Encargo[] {
-  if (!Array.isArray(raw)) return [];
-  const out: Encargo[] = [];
-  for (const t of raw) {
-    if (!t || typeof t !== "object") continue;
-    const descricao = (t as { descricao?: unknown }).descricao;
-    const valor = Number((t as { valor?: unknown }).valor);
-    if (typeof descricao === "string" && Number.isFinite(valor) && valor > 0) {
-      out.push({ rotulo: descricao, valor });
-    }
-  }
-  return out;
-}
-
 type ContratoEncargosRow = {
   valor_condominio: number | null;
   valor_iptu: number | null;
   valor_seguro: number | null;
   taxas_adicionais: unknown;
+  encargos_na_cobranca?: unknown;
 };
 
+// Encargos NÃO marcados para a cobrança: continuam informativos (fora do valor pago).
+// Encargos marcados entram no valor da parcela e são lidos de encargos_detalhe.
 export function encargosDoContrato(c: ContratoEncargosRow): Encargo[] {
-  const out: Encargo[] = [];
-  if (c.valor_condominio && c.valor_condominio > 0)
-    out.push({ rotulo: "Condomínio", valor: Number(c.valor_condominio) });
-  if (c.valor_iptu && c.valor_iptu > 0) out.push({ rotulo: "IPTU", valor: Number(c.valor_iptu) });
-  if (c.valor_seguro && c.valor_seguro > 0)
-    out.push({ rotulo: "Seguro", valor: Number(c.valor_seguro) });
-  return [...out, ...taxasDoContrato(c.taxas_adicionais)];
+  return encargosInformativosDoContrato(c);
 }
 
 function formaPagamentoDe(asaasPaymentId: string | null): string {
@@ -176,7 +166,9 @@ export async function montarReciboParcela(
 ): Promise<ReciboLocacao> {
   const { data: parcela } = await supabase
     .from("contrato_parcelas")
-    .select("id,numero,valor,data_vencimento,data_pagamento,status,contrato_id,asaas_payment_id")
+    .select(
+      "id,numero,valor,valor_base,encargos_incluidos,encargos_detalhe,data_vencimento,data_pagamento,status,contrato_id,asaas_payment_id",
+    )
     .eq("id", parcelaId)
     .eq("tenant_id", tenantId)
     .maybeSingle();
@@ -187,7 +179,9 @@ export async function montarReciboParcela(
 
   const { data: contrato } = await supabase
     .from("contratos")
-    .select("id,numero,tipo,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais")
+    .select(
+      "id,numero,tipo,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca",
+    )
     .eq("id", parcela.contrato_id)
     .eq("tenant_id", tenantId)
     .eq("tipo", "locacao")
@@ -230,12 +224,21 @@ export async function montarReciboParcela(
 
   const competencia = String(parcela.data_vencimento).slice(0, 7);
   const numeroContrato = contrato.numero ?? contrato.id.slice(0, 8);
+  // Parcela legada (sem valor_base): o aluguel é o valor gravado menos os encargos (zero em legado).
+  const encargosParcela: EncargoItem[] = detalheEncargosParcela(parcela.encargos_detalhe);
+  const valorCobrado = Number(parcela.valor) || 0;
+  const valorAluguel =
+    parcela.valor_base != null
+      ? Number(parcela.valor_base)
+      : Math.round((valorCobrado - encargosParcela.reduce((s, e) => s + e.valor, 0)) * 100) / 100;
 
   return {
     numero: `${numeroContrato}-${String(parcela.numero).padStart(3, "0")}`,
     emitido_em: hojeISO(),
     competencia,
-    valor_pago: Number(parcela.valor) || 0,
+    valor_pago: valorCobrado,
+    valor_aluguel: valorAluguel,
+    encargos_incluidos: encargosParcela,
     data_pagamento: parcela.data_pagamento,
     forma_pagamento: formaPagamentoDe(parcela.asaas_payment_id),
     locador: {
@@ -248,7 +251,7 @@ export async function montarReciboParcela(
       documento: mascararDocumento(locatario?.documento),
     },
     imovel: { titulo: imovel?.titulo ?? null, endereco: enderecoImovel },
-    encargos_informativos: encargosDoContrato(contrato),
+    encargos_informativos: encargosInformativosDoContrato(contrato),
   };
 }
 
@@ -305,7 +308,7 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
       supabase
         .from("contratos")
         .select(
-          "id,numero,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,tipo",
+          "id,numero,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca,tipo",
         )
         .in("id", todosContratoIds)
         .eq("tenant_id", tenantId)
@@ -343,7 +346,8 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
       for (const contratoId of contratosPorChave.get(chave) ?? []) {
         const c = contratoPorId.get(contratoId);
         if (!c) continue;
-        const encargosMes = encargosDoContrato(c).reduce((s, e) => s + e.valor, 0);
+        // Só encargos NÃO marcados são informativos. Os marcados já estão no valor recebido.
+        const encargosMes = encargosInformativosDoContrato(c).reduce((s, e) => s + e.valor, 0);
         const meses: ComprovanteMes[] = Array.from({ length: 12 }, (_, i) => ({
           mes: i + 1,
           recebido: 0,
