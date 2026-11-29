@@ -1,9 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Building2, Users, FileText, Banknote, ArrowRight } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  Building2,
+  Users,
+  FileText,
+  Banknote,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { formatBRL } from "@/lib/format";
+import { obterBriefingDoDia, type BriefingDoDia } from "@/lib/briefingDoDia.functions";
 import { modulosVisiveis } from "@/components/layout/navConfig";
 import { SELO, TITULO_SECAO } from "@/components/portal/PaginaGlass";
 
@@ -17,6 +27,104 @@ type KPIs = {
   contratosAbertos: number;
   recebimentosMes: number;
 };
+
+// Briefing do dia: o que exige atenção hoje (determinístico, sem IA).
+function BriefingDoDiaBloco() {
+  const buscarBriefing = useServerFn(obterBriefingDoDia);
+  const [briefing, setBriefing] = useState<BriefingDoDia | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    let ativo = true;
+    buscarBriefing()
+      .then((b) => {
+        if (ativo) setBriefing(b);
+      })
+      .catch((e: unknown) => {
+        if (ativo)
+          setErro(e instanceof Error ? e.message : "Não foi possível carregar o briefing.");
+      });
+    return () => {
+      ativo = false;
+    };
+    // buscarBriefing é estável por render; o carregamento depende só da montagem.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <section className="glass-fosco space-y-4 rounded-3xl border border-white/40 p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <span className={SELO}>Hoje</span>
+          <h2 className="mt-2 text-lg font-bold text-foreground">Briefing do dia</h2>
+        </div>
+        {briefing && briefing.total > 0 && (
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+            {briefing.total} {briefing.total === 1 ? "pendência" : "pendências"}
+          </span>
+        )}
+      </div>
+
+      {!briefing && !erro && (
+        <div className="space-y-2">
+          <span className="block h-5 w-2/3 animate-pulse rounded bg-muted" />
+          <span className="block h-5 w-1/2 animate-pulse rounded bg-muted" />
+        </div>
+      )}
+
+      {erro && <p className="text-sm text-muted-foreground">{erro}</p>}
+
+      {briefing && briefing.total === 0 && (
+        <div className="flex items-center gap-3 rounded-2xl bg-primary/5 p-4 text-sm font-semibold text-foreground">
+          <CheckCircle2 className="h-5 w-5 text-primary" />
+          Tudo em dia hoje.
+        </div>
+      )}
+
+      {briefing && briefing.total > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {briefing.secoes
+            .filter((s) => s.total > 0)
+            .map((s) => (
+              <div key={s.id} className="rounded-2xl border border-border/70 bg-background/70 p-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-foreground">{s.titulo}</h3>
+                  <span className="text-xs font-semibold text-muted-foreground">{s.total}</span>
+                </div>
+                <ul className="mt-2 divide-y divide-border/60 text-sm">
+                  {s.linhas.map((l, i) => (
+                    <li key={`${s.id}-${i}`}>
+                      <Link
+                        to={l.to}
+                        search={l.search}
+                        className="flex items-center justify-between gap-2 py-2 text-foreground hover:text-primary"
+                      >
+                        <span className="min-w-0 truncate">{l.texto}</span>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {s.total > s.linhas.length && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    + {s.total - s.linhas.length} não listadas
+                  </p>
+                )}
+                {s.id === "visitas" && (
+                  <Link
+                    to="/app/visitas"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary"
+                  >
+                    <CalendarClock className="h-3.5 w-3.5" /> Ver agenda
+                  </Link>
+                )}
+              </div>
+            ))}
+        </div>
+      )}
+    </section>
+  );
+}
 
 type LeadRow = {
   id: string;
@@ -134,6 +242,8 @@ function AppPainel() {
             Sua imobiliária, seus módulos e seus números em um só lugar.
           </p>
         </section>
+
+        <BriefingDoDiaBloco />
 
         <section className="space-y-3">
           <span className={SELO}>Painel de gestão</span>
