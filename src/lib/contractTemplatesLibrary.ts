@@ -60,13 +60,13 @@ ${ASSINATURAS}`,
 <h3>Cláusula 1ª — Do Imóvel</h3>
 <p>Locação do imóvel <b>{{imovel.titulo}}</b> ({{imovel.codigo_interno}}), localizado em {{imovel.endereco}}, destinado exclusivamente à finalidade residencial.</p>
 <h3>Cláusula 2ª — Do Prazo</h3>
-<p>O prazo de locação é de 30 (trinta) meses, com início em {{contrato.data_inicio}} e término em {{contrato.data_fim}}.</p>
+<p>O prazo de locação é de {{locacao.prazo_meses}}, com início em {{contrato.data_inicio}} e término em {{contrato.data_fim}}.</p>
 <h3>Cláusula 3ª — Do Aluguel</h3>
-<p>O aluguel mensal é de R$ {{contrato.valor}}, vencível no 5º dia útil de cada mês, reajustável anualmente pelo IGP-M (ou índice substituto).</p>
+<p>O aluguel mensal é de R$ {{contrato.valor}}, vencível no {{contrato.dia_vencimento}} de cada mês, reajustável anualmente pelo {{contrato.indice_reajuste}} (ou índice substituto).</p>
 <h3>Cláusula 4ª — Dos Encargos</h3>
 <p>Correrão por conta do LOCATÁRIO IPTU, condomínio, água, luz, gás e demais taxas referentes à utilização do imóvel.</p>
 <h3>Cláusula 5ª — Da Garantia</h3>
-<p>A presente locação é garantida por [fiador / caução / seguro-fiança], conforme termo anexo.</p>
+<p>A presente locação é garantida por {{locacao.garantia}}, conforme termo anexo.</p>
 <h3>Cláusula 6ª — Da Conservação e Devolução</h3>
 <p>O LOCATÁRIO obriga-se a manter o imóvel em perfeito estado, devolvendo-o ao final do contrato nas mesmas condições recebidas.</p>
 <h3>Cláusula 7ª — Das Multas</h3>
@@ -87,13 +87,13 @@ ${ASSINATURAS}`,
 <h3>Cláusula 1ª — Objeto</h3>
 <p>Locação não residencial do imóvel {{imovel.titulo}} ({{imovel.codigo_interno}}), em {{imovel.endereco}}, destinado à exploração da atividade comercial declarada pelo LOCATÁRIO.</p>
 <h3>Cláusula 2ª — Prazo</h3>
-<p>Prazo de 60 (sessenta) meses, de {{contrato.data_inicio}} a {{contrato.data_fim}}, podendo o LOCATÁRIO valer-se da ação renovatória nos termos da Lei 8.245/91.</p>
+<p>Prazo de {{locacao.prazo_meses}}, de {{contrato.data_inicio}} a {{contrato.data_fim}}, podendo o LOCATÁRIO valer-se da ação renovatória nos termos da Lei 8.245/91.</p>
 <h3>Cláusula 3ª — Aluguel e Reajuste</h3>
-<p>Aluguel mensal de R$ {{contrato.valor}}, reajustado anualmente pelo IPCA.</p>
+<p>Aluguel mensal de R$ {{contrato.valor}}, reajustado anualmente pelo {{contrato.indice_reajuste}}.</p>
 <h3>Cláusula 4ª — Benfeitorias</h3>
 <p>As benfeitorias úteis e voluptuárias dependerão de prévia autorização escrita do LOCADOR e não geram direito à retenção ou indenização.</p>
 <h3>Cláusula 5ª — Garantia</h3>
-<p>A locação é garantida por [caução / fiança / seguro-fiança / carta de fiança bancária].</p>
+<p>A locação é garantida por {{locacao.garantia}}.</p>
 <h3>Cláusula 6ª — Foro</h3>
 <p>Fica eleito o foro da comarca do imóvel.</p>
 ${ASSINATURAS}`,
