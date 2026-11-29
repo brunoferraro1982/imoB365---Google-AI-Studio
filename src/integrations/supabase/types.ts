@@ -7805,6 +7805,18 @@ export type Database = {
           situacao_trial_ends_at: string;
         }[];
       };
+      criar_imovel_e_locacao: {
+        Args: {
+          p_contrato?: Json;
+          p_garantia?: Json;
+          p_imovel?: Json;
+          p_imovel_id?: string;
+          p_parcelas?: Json;
+          p_partes?: Json;
+          p_tenant_id?: string;
+        };
+        Returns: Json;
+      };
       cron_expire_trials: {
         Args: never;
         Returns: {
