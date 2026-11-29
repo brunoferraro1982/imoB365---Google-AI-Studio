@@ -28,6 +28,7 @@ import {
   type ModoRendimento,
 } from "@/lib/dimobCalculo";
 import { calcularIntermediacoes, type ContratoVendaDimob } from "@/lib/dimobIntermediacao";
+import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "@/lib/dimobOpcoes";
 
 export type DeclaranteDimob = {
   cnpj: string | null;
@@ -67,6 +68,8 @@ export type EntradaDimob = {
   vendas?: ContratoVendaDimob[];
   /** Recibo de 12 dígitos da declaração original. Só existe com retificadora. */
   reciboRetificadora?: string | null;
+  /** Opções de execução. Sem elas vale o padrão (comportamento original). */
+  opcoes?: OpcoesDimob;
 };
 
 export type LinhaPrevia = {
@@ -103,6 +106,7 @@ function enderecoDeclarante(d: DeclaranteDimob, erros: string[]): string {
 export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
   const ctx: ContextoDimob = novoContexto();
   const { declarante: d, ano } = entrada;
+  const opcoes = entrada.opcoes ?? OPCOES_DIMOB_PADRAO;
 
   // Pré-requisitos do declarante: bloqueiam o arquivo, nunca são inventados.
   const faltando: string[] = [];
@@ -250,8 +254,10 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     cnpjDeclarante: d.cnpj ?? "",
     contratos: entrada.vendas ?? [],
     codigoTomDe: (cidade, uf) => entrada.tomMunicipios[chaveMunicipio(cidade, uf)],
+    opcoes,
   });
   ctx.erros.push(...inter.erros);
+  ctx.avisos.push(...inter.avisos);
   for (const reg of inter.registros) {
     registros.push({ tipo: "R04", linha: registroR04(reg, ctx) });
   }

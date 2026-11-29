@@ -20,9 +20,15 @@
 // - Mais de um comprador ou vendedor: um R04 por combinação comprador x vendedor, com valor e
 //   comissão rateados em centavos exatos pelo percentual de participação (mesma regra do R02).
 // - Tipo do imóvel: sítio, chácara e fazenda viram R (rural); demais viram U (urbano).
+//   Opção "urbano" (OpcoesDimob.tipoSitioR04) manda esses tipos como U.
+// - Opções de execução (OpcoesDimob, padrão = comportamento original):
+//   dataR04 "inicio" usa data_inicio; "assinatura" usa data_assinatura (coluna ainda não existe
+//   em contratos: sem ela o contrato bloqueia com mensagem própria).
+//   comissaoR04 "todas" soma a_pagar + paga; "pagas" soma só paga com data_pagamento no ano.
 
 import { pesosDasPartes, ratear, type ParteDimob } from "@/lib/dimobCalculo";
 import { somenteDigitos, type DadosR04 } from "@/lib/dimobLeiaute";
+import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "@/lib/dimobOpcoes";
 
 export const STATUS_VENDA_CONCLUIDA = ["ativo", "encerrado"] as const;
 const TIPOS_IMOVEL_RURAL = new Set(["sitio", "chacara", "fazenda"]);
@@ -35,15 +41,23 @@ export type ImovelVendaDimob = {
   tipo: string | null;
 };
 
+export type ComissaoVendaDimob = {
+  valor: number;
+  status: string;
+  data_pagamento: string | null;
+};
+
 export type ContratoVendaDimob = {
   id: string;
   numero: string | null;
   status: string;
   data_inicio: string | null;
+  /** Data de assinatura, quando o contrato tiver. Hoje o schema não tem essa coluna. */
+  data_assinatura?: string | null;
   /** Valor da venda, em reais. */
   valor: number | null;
-  /** Comissões não canceladas do contrato (a pagar ou paga), em reais. */
-  comissoes: number[];
+  /** Comissões não canceladas do contrato (a pagar ou paga). Valor em reais. */
+  comissoes: ComissaoVendaDimob[];
   /** contratos.comissao_valor, usado só quando não há comissão registrada. */
   comissao_valor: number | null;
   imovel: ImovelVendaDimob | null;
@@ -57,6 +71,7 @@ export type EntradaIntermediacao = {
   contratos: ContratoVendaDimob[];
   /** Código TOM do município do imóvel, ou undefined se não cadastrado. */
   codigoTomDe: (cidade: string, uf: string) => string | undefined;
+  opcoes?: OpcoesDimob;
 };
 
 export type ResultadoIntermediacao = {
@@ -64,23 +79,33 @@ export type ResultadoIntermediacao = {
   erros: string[];
   /** Rótulos dos contratos que geraram R04 (para conferência). */
   incluidos: string[];
+  avisos: string[];
 };
 
 const centavos = (reais: number): number => Math.round(reais * 100);
 
 export function calcularIntermediacoes(entrada: EntradaIntermediacao): ResultadoIntermediacao {
   const erros: string[] = [];
+  const avisos: string[] = [];
   const registros: DadosR04[] = [];
   const incluidos: string[] = [];
+  const opcoes = entrada.opcoes ?? OPCOES_DIMOB_PADRAO;
 
   for (const c of entrada.contratos) {
     if (!(STATUS_VENDA_CONCLUIDA as readonly string[]).includes(c.status)) continue;
-    if (c.data_inicio && !c.data_inicio.startsWith(`${entrada.ano}-`)) continue;
+    const dataR04 = opcoes.dataR04 === "assinatura" ? (c.data_assinatura ?? null) : c.data_inicio;
+    if (dataR04 && !dataR04.startsWith(`${entrada.ano}-`)) continue;
 
     const rot = `Contrato ${c.numero ?? c.id.slice(0, 8)}`;
     const antes = erros.length;
 
-    if (!c.data_inicio) erros.push(`${rot}: data do contrato ausente`);
+    if (!dataR04) {
+      erros.push(
+        opcoes.dataR04 === "assinatura"
+          ? `${rot}: não disponível: contrato sem data de assinatura cadastrada`
+          : `${rot}: data do contrato ausente`,
+      );
+    }
     if (c.valor === null || !(c.valor > 0)) erros.push(`${rot}: valor da venda não informado`);
 
     for (const [papel, partes] of [
@@ -117,15 +142,30 @@ export function calcularIntermediacoes(entrada: EntradaIntermediacao): Resultado
     }
 
     let comissaoCentavos: number | null = null;
-    if (c.comissoes.length > 0) {
-      comissaoCentavos = c.comissoes.reduce((s, v) => s + centavos(v), 0);
+    if (opcoes.comissaoR04 === "pagas") {
+      // Só comissão paga no ano conta. Sem nenhuma comissão registrada, bloqueia como no padrão.
+      if (c.comissoes.length === 0) {
+        erros.push(`${rot}: comissão não registrada (cadastre a comissão do contrato)`);
+      } else {
+        const pagasNoAno = c.comissoes.filter(
+          (x) => x.status === "paga" && !!x.data_pagamento?.startsWith(`${entrada.ano}-`),
+        );
+        comissaoCentavos = pagasNoAno.reduce((s, x) => s + centavos(x.valor), 0);
+        if (pagasNoAno.length === 0) {
+          avisos.push(
+            `${rot}: nenhuma comissão paga em ${entrada.ano}: comissão enviada como 0,00 no R04`,
+          );
+        }
+      }
+    } else if (c.comissoes.length > 0) {
+      comissaoCentavos = c.comissoes.reduce((s, v) => s + centavos(v.valor), 0);
     } else if (c.comissao_valor !== null) {
       comissaoCentavos = centavos(c.comissao_valor);
     } else {
       erros.push(`${rot}: comissão não registrada (cadastre a comissão do contrato)`);
     }
 
-    if (erros.length > antes || !im || !tom || comissaoCentavos === null) continue;
+    if (erros.length > antes || !im || !tom || comissaoCentavos === null || !dataR04) continue;
 
     const pesosC = pesosDasPartes(c.compradores, `${rot}: compradores`, erros);
     const pesosV = pesosDasPartes(c.vendedores, `${rot}: vendedores`, erros);
@@ -148,10 +188,11 @@ export function calcularIntermediacoes(entrada: EntradaIntermediacao): Resultado
           vendedorDoc: vend.documento ?? "",
           vendedorNome: vend.nome,
           numeroContrato: c.numero ?? "",
-          dataContrato: c.data_inicio,
+          dataContrato: dataR04,
           valorVenda: valorCotas[k],
           valorComissao: comissaoCotas[k],
-          tipoImovel: TIPOS_IMOVEL_RURAL.has(im.tipo ?? "") ? "R" : "U",
+          tipoImovel:
+            TIPOS_IMOVEL_RURAL.has(im.tipo ?? "") && opcoes.tipoSitioR04 === "rural" ? "R" : "U",
           endereco: im.endereco,
           cep: im.cep ?? "",
           codigoMunicipio: tom,
@@ -163,5 +204,5 @@ export function calcularIntermediacoes(entrada: EntradaIntermediacao): Resultado
     incluidos.push(rot);
   }
 
-  return { registros, erros, incluidos };
+  return { registros, erros, incluidos, avisos };
 }

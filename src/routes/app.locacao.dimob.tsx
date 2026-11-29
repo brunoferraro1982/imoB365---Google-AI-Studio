@@ -13,6 +13,15 @@ import {
 } from "@/lib/dimobLeiaute";
 import type { ResultadoDimob } from "@/lib/dimobArquivo";
 import type { ModoRendimento } from "@/lib/dimobCalculo";
+import {
+  DIMOB_OPCOES_INFO,
+  OPCOES_DIMOB_PADRAO,
+  type ComissaoR04,
+  type DataR04,
+  type InfoOpcao,
+  type OpcoesDimob,
+  type TipoSitioR04,
+} from "@/lib/dimobOpcoes";
 import { DimobAssistenteImportacao } from "@/components/locacao/DimobAssistenteImportacao";
 
 export const Route = createFileRoute("/app/locacao/dimob")({
@@ -60,6 +69,51 @@ const VAZIO: Declarante = {
   codigoMunicipio: "",
 };
 
+// Grupo de opções: cada opção mostra, ao lado do próprio rótulo, o que ela muda no arquivo.
+function GrupoOpcoes<V extends string>({
+  nome,
+  info,
+  valor,
+  onChange,
+}: {
+  nome: string;
+  info: { titulo: string; nota: string; opcoes: InfoOpcao<V>[] };
+  valor: V;
+  onChange: (v: V) => void;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-md border p-3 text-sm">
+      <legend className="px-1 font-medium">{info.titulo}</legend>
+      <p className="text-xs text-muted-foreground">{info.nota}</p>
+      {info.opcoes.map((o) => (
+        <label key={o.valor} className="flex items-start gap-2">
+          <input
+            type="radio"
+            name={nome}
+            className="mt-1"
+            checked={valor === o.valor}
+            disabled={!o.disponivel}
+            onChange={() => onChange(o.valor)}
+          />
+          <span className="flex flex-col gap-0.5">
+            <span className={o.disponivel ? "" : "text-muted-foreground"}>
+              {o.rotulo}
+              {o.padrao ? " (padrão)" : ""}
+            </span>
+            {o.disponivel ? (
+              <span className="text-xs text-muted-foreground">O que muda: {o.efeito}</span>
+            ) : (
+              <span className="text-xs text-amber-700 dark:text-amber-300">
+                {o.motivoIndisponivel}
+              </span>
+            )}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 const anoPadrao = new Date().getFullYear() - 1;
 const anosDisponiveis = Array.from({ length: 6 }, (_, i) => anoPadrao - i);
 
@@ -73,6 +127,7 @@ function DimobPage() {
   const [tom, setTom] = useState<Record<string, string>>({});
   const [ano, setAno] = useState<number>(anoPadrao);
   const [modo, setModo] = useState<ModoRendimento>("bruto");
+  const [opcoes, setOpcoes] = useState<OpcoesDimob>(OPCOES_DIMOB_PADRAO);
   const [recibo, setRecibo] = useState("");
   const [resultado, setResultado] = useState<ResultadoDimob | null>(null);
   const [gerando, setGerando] = useState(false);
@@ -133,7 +188,9 @@ function DimobPage() {
   async function gerarPrevia() {
     setGerando(true);
     try {
-      const r = await fnGerar({ data: { ano, modo, reciboRetificadora: recibo || null } });
+      const r = await fnGerar({
+        data: { ano, modo, reciboRetificadora: recibo || null, opcoes },
+      });
       setResultado(r);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao gerar a prévia");
@@ -263,6 +320,33 @@ function DimobPage() {
             </label>
           </fieldset>
         </div>
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium">Opções de execução</h3>
+          <p className="text-xs text-muted-foreground">
+            Valem só para este arquivo. Se não mudar nada, o arquivo sai como sempre saiu.
+          </p>
+          <div className="grid gap-3 md:grid-cols-3">
+            <GrupoOpcoes
+              nome="opcao-data-r04"
+              info={DIMOB_OPCOES_INFO.dataR04}
+              valor={opcoes.dataR04}
+              onChange={(v: DataR04) => setOpcoes({ ...opcoes, dataR04: v })}
+            />
+            <GrupoOpcoes
+              nome="opcao-comissao-r04"
+              info={DIMOB_OPCOES_INFO.comissaoR04}
+              valor={opcoes.comissaoR04}
+              onChange={(v: ComissaoR04) => setOpcoes({ ...opcoes, comissaoR04: v })}
+            />
+            <GrupoOpcoes
+              nome="opcao-sitio-r04"
+              info={DIMOB_OPCOES_INFO.tipoSitioR04}
+              valor={opcoes.tipoSitioR04}
+              onChange={(v: TipoSitioR04) => setOpcoes({ ...opcoes, tipoSitioR04: v })}
+            />
+          </div>
+        </div>
+
         <div className="flex flex-col gap-1 text-sm">
           <label htmlFor="recibo-retificadora">
             Declaração retificadora: recibo da declaração original (opcional, 12 dígitos)
