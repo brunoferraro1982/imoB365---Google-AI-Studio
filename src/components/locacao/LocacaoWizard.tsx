@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { gerarContratoLocacao } from "@/lib/locacaoContrato.functions";
+import { excluirImovel } from "@/lib/imovelExclusao.functions";
 import type { Lacuna } from "@/lib/locacaoContrato";
 import { regerarBoletosLocacao } from "@/lib/cobranca-locacao.functions";
 import {
@@ -1999,8 +2000,15 @@ function FormularioLocacao(props: FormularioProps) {
       imovelId = rImovel.data.imovel_id;
     }
 
+    // Desfaz o imóvel recém-criado pelo wizard. Passa pela mesma regra do servidor: se algum
+    // contrato tiver ficado vinculado, a exclusão é recusada (nunca deixa a locação com imóvel "—").
     const desfazerImovel = async () => {
-      if (imovelCriadoId) await supabase.from("imoveis").delete().eq("id", imovelCriadoId);
+      if (!imovelCriadoId) return;
+      try {
+        await excluirImovel({ data: { imovelId: imovelCriadoId } });
+      } catch {
+        // Imóvel permanece cadastrado sem locação; o erro principal já é exibido ao usuário.
+      }
     };
 
     // Campos do contrato comuns ao cadastro e à edição.
