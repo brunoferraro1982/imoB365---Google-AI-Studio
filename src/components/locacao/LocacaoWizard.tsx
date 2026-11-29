@@ -17,6 +17,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { isValidCPF, slugify, TIPO_LABEL } from "@/lib/format";
 import { consultarCreditoLocatario, type ConsultaCreditoView } from "@/lib/credito.functions";
+import { LeituraDocumentoIdentidade } from "@/components/locacao/LeituraDocumentoIdentidade";
 import { type ContratoParaOcupacao, idsImoveisOcupados } from "@/lib/locacaoDisponibilidade";
 
 // Colunas que ainda não estão em types.ts (a migração é aplicada pelo dono em
@@ -2854,6 +2855,14 @@ function ParteCampos({
     <div className="space-y-3">
       {secao === "principal" && (
         <>
+          <LeituraDocumentoIdentidade
+            onExtraidos={(campos) => {
+              // Preenche para revisão; nunca grava no banco. Só campos lidos com sucesso.
+              for (const [campo, valorLido] of Object.entries(campos)) {
+                onChange(campo as keyof ParteBaseForm, valorLido);
+              }
+            }}
+          />
           <Campo label="Nome completo" erro={erro("nome")}>
             <Input value={valor.nome} onChange={(e) => onChange("nome", e.target.value)} />
           </Campo>
