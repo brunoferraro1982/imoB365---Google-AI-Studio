@@ -6,7 +6,7 @@ import { ArrowLeft, Camera, ClipboardCheck, Printer, Trash2, X } from "lucide-re
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useConfirm } from "@/hooks/useConfirm";
-import { moduleGuard } from "@/lib/routeGuard";
+import { actionGuard } from "@/lib/routeGuard";
 import { comprimirImagem } from "@/lib/imageCompress";
 import { fmtDataBR } from "@/lib/locacaoDatas";
 import { Button } from "@/components/ui/button";
@@ -138,7 +138,7 @@ const cadastroSchema = z.object({
 });
 
 export const Route = createFileRoute("/app/locacao/vistorias/$id")({
-  beforeLoad: moduleGuard("financeiro"),
+  beforeLoad: actionGuard("imobiliario", "write"),
   head: () => ({ meta: [{ title: "Vistorias da locação — imob365" }] }),
   component: VistoriasLocacao,
 });
