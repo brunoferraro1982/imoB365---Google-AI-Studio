@@ -6,6 +6,15 @@ import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { gerarContratoLocacao } from "@/lib/locacaoContrato.functions";
 import type { Lacuna } from "@/lib/locacaoContrato";
+import { regerarBoletosLocacao } from "@/lib/cobranca-locacao.functions";
+import {
+  exigeConfirmacao,
+  planejarRecalculo,
+  quantidadeComBoleto,
+  type ItemRecalculo,
+  type ParcelaParaRecalculo,
+} from "@/lib/locacaoParcelasRecalculo";
+import { RecalculoParcelasDialog } from "@/components/locacao/RecalculoParcelasDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -1330,46 +1339,49 @@ async function criarParcelasLocacao(
 // Recalcula só as parcelas a vencer ao salvar a locação: pendentes, com vencimento hoje ou depois
 // e ainda sem cobrança no Asaas (uma cobrança já gerada tem valor fixo lá; mudá-la exige cancelar e gerar de novo).
 // Parcelas pagas, atrasadas ou já cobradas não são tocadas. Idempotente: só grava o que mudou.
-async function recalcularParcelasAVencer(
+async function planejarRecalculoContrato(
   contratoId: string,
   tenantId: string,
+  valorBase: number,
   encargos: EncargoItem[],
-): Promise<{ erro: string | null; atualizadas: number }> {
+): Promise<{ erro: string | null; itens: ItemRecalculo[] }> {
   const { data: parcelas, error } = await supabase
     .from("contrato_parcelas")
-    .select("id,valor,valor_base,encargos_incluidos,data_vencimento,asaas_payment_id")
+    .select("id,numero,valor,valor_base,encargos_incluidos,data_vencimento,status,asaas_payment_id")
     .eq("contrato_id", contratoId)
     .eq("tenant_id", tenantId)
     .eq("status", "pendente")
     .gte("data_vencimento", hojeLocalISO());
-  if (error) return { erro: error.message, atualizadas: 0 };
+  if (error) return { erro: error.message, itens: [] };
+  const itens = planejarRecalculo(
+    (parcelas ?? []) as ParcelaParaRecalculo[],
+    { valor_base: valorBase, encargos },
+    hojeLocalISO(),
+  );
+  return { erro: null, itens };
+}
 
-  let atualizadas = 0;
-  for (const p of parcelas ?? []) {
-    if (p.asaas_payment_id) continue;
-    // Parcela legada (valor_base nulo): o aluguel é o próprio valor gravado.
-    const base = p.valor_base ?? p.valor;
-    const composicao = calcularCobranca(Number(base), encargos);
-    const mudou =
-      Math.round(Number(p.valor) * 100) !== Math.round(composicao.valor_cobrado * 100) ||
-      Math.round(Number(p.encargos_incluidos) * 100) !==
-        Math.round(composicao.encargos_incluidos * 100);
-    if (!mudou) continue;
-    const { error: errUpd } = await supabase
+// Grava no banco só as parcelas a vencer SEM boleto emitido do plano confirmado.
+// Parcelas com boleto são tratadas no servidor (regerarBoletosLocacao).
+async function aplicarRecalculoSemBoleto(
+  tenantId: string,
+  itens: ItemRecalculo[],
+): Promise<string | null> {
+  for (const it of itens.filter((i) => !i.boleto)) {
+    const { error } = await supabase
       .from("contrato_parcelas")
       .update({
-        valor: composicao.valor_cobrado,
-        valor_base: composicao.valor_base,
-        encargos_incluidos: composicao.encargos_incluidos,
-        encargos_detalhe: composicao.detalhe,
+        valor: it.valor_novo,
+        valor_base: it.valor_base_novo,
+        encargos_incluidos: it.encargos_incluidos_novo,
+        encargos_detalhe: it.encargos_detalhe_novo,
       })
-      .eq("id", p.id)
+      .eq("id", it.id)
       .eq("tenant_id", tenantId)
       .eq("status", "pendente");
-    if (errUpd) return { erro: errUpd.message, atualizadas };
-    atualizadas++;
+    if (error) return error.message;
   }
-  return { erro: null, atualizadas };
+  return null;
 }
 
 // ---------- Componente público ----------
@@ -1681,6 +1693,8 @@ function FormularioLocacao(props: FormularioProps) {
   const [carregandoImoveis, setCarregandoImoveis] = useState(true);
   const [abaPartes, setAbaPartes] = useState("locador");
   const [saving, setSaving] = useState(false);
+  // Plano de recálculo aguardando confirmação do usuário (edição com parcelas a vencer alteradas).
+  const [recalculoPendente, setRecalculoPendente] = useState<ItemRecalculo[] | null>(null);
   const editando = modo === "editar";
   const contratoIdAtual = props.modo === "editar" ? props.contratoId : null;
 
@@ -1884,8 +1898,9 @@ function FormularioLocacao(props: FormularioProps) {
     );
   };
 
-  async function confirmar(e: FormEvent) {
-    e.preventDefault();
+  // planoConfirmado: plano de recálculo já confirmado pelo usuário na tela de confirmação.
+  async function confirmar(e: FormEvent | null, planoConfirmado?: ItemRecalculo[]) {
+    e?.preventDefault();
     if (!tenantId || !user) return toast.error("Sessão inválida. Entre novamente.");
 
     // Revalida o formulário inteiro antes de gravar.
@@ -1901,6 +1916,39 @@ function FormularioLocacao(props: FormularioProps) {
     }
     const v = rValores.data;
     const { locador, locatario } = rPartes.data;
+
+    const parcelasBase = {
+      valor: v.aluguel,
+      data_inicio: v.data_inicio,
+      dia_vencimento: v.dia_vencimento,
+      prazo_meses: v.prazo_meses,
+      encargos: encargosIncluidosDe({
+        valor_iptu: v.valor_iptu ?? null,
+        valor_condominio: v.valor_condominio ?? null,
+        valor_seguro: v.valor_seguro ?? null,
+        taxas: v.taxas,
+        encargos_na_cobranca: v.encargos_na_cobranca,
+      }),
+    };
+
+    // Edição: plano do recálculo das parcelas a vencer (novo aluguel + encargos incluídos).
+    // Qualquer mudança exige confirmação explícita antes de gravar; com boleto emitido, o
+    // boleto é cancelado e regerado no Asaas só depois desse "Confirmar".
+    let plano: ItemRecalculo[] = planoConfirmado ?? [];
+    if (editando && !planoConfirmado) {
+      const r = await planejarRecalculoContrato(
+        props.modo === "editar" ? props.contratoId : "",
+        tenantId,
+        parcelasBase.valor,
+        parcelasBase.encargos,
+      );
+      if (r.erro) return toast.error("Não foi possível verificar as parcelas a vencer: " + r.erro);
+      if (exigeConfirmacao(r.itens)) {
+        setRecalculoPendente(r.itens);
+        return;
+      }
+      plano = r.itens;
+    }
 
     setSaving(true);
 
@@ -1967,20 +2015,6 @@ function FormularioLocacao(props: FormularioProps) {
       indice_reajuste: v.indice_reajuste,
       ...comissaoDe(v.aluguel, v.comissao_retida, v.comissao_percentual),
     };
-    const parcelasBase = {
-      valor: v.aluguel,
-      data_inicio: v.data_inicio,
-      dia_vencimento: v.dia_vencimento,
-      prazo_meses: v.prazo_meses,
-      encargos: encargosIncluidosDe({
-        valor_iptu: v.valor_iptu ?? null,
-        valor_condominio: v.valor_condominio ?? null,
-        valor_seguro: v.valor_seguro ?? null,
-        taxas: v.taxas,
-        encargos_na_cobranca: v.encargos_na_cobranca,
-      }),
-    };
-
     if (modo === "novo") {
       const contratoPayload: ContratoInsertLocacao = {
         ...camposContrato,
@@ -2106,24 +2140,52 @@ function FormularioLocacao(props: FormularioProps) {
       );
     }
 
-    // Encargos marcados entram na cobrança das parcelas a vencer. Parcelas pagas não mudam.
-    const recalculo = await recalcularParcelasAVencer(
-      props.contratoId,
-      tenantId,
-      parcelasBase.encargos,
-    );
-    if (recalculo.erro) {
+    // Parcelas a vencer sem boleto: gravadas direto. Parcelas pagas/atrasadas não entram no plano.
+    const erroSemBoleto = await aplicarRecalculoSemBoleto(tenantId, plano);
+    if (erroSemBoleto) {
       setSaving(false);
       return toast.error(
         "A locação foi atualizada, mas não foi possível atualizar a cobrança das parcelas: " +
-          recalculo.erro,
+          erroSemBoleto,
       );
+    }
+
+    // Parcelas com boleto emitido: cancela no Asaas e emite outro com o novo valor (no servidor).
+    const comBoleto = plano.filter((i) => i.boleto);
+    if (comBoleto.length > 0) {
+      let falhas: string[] = [];
+      let regeradas = 0;
+      try {
+        const r = await regerarBoletosLocacao({
+          data: {
+            contratoId: props.contratoId,
+            itens: comBoleto.map((i) => ({
+              parcelaId: i.id,
+              valor_base: i.valor_base_novo,
+              encargos_incluidos: i.encargos_incluidos_novo,
+              valor_cobrado: i.valor_novo,
+              encargos_detalhe: i.encargos_detalhe_novo,
+            })),
+          },
+        });
+        regeradas = r.regeradas;
+        falhas = r.erros.map((e) => `parcela ${e.numero ?? "?"}: ${e.mensagem}`);
+      } catch (err) {
+        falhas = [err instanceof Error ? err.message : "falha ao regerar os boletos"];
+      }
+      if (falhas.length > 0) {
+        setSaving(false);
+        return toast.error(
+          `A locação foi atualizada, mas ${falhas.length} de ${comBoleto.length} boleto(s) não foram regerados (${regeradas} ok). ${falhas.join(" ")}`,
+          { duration: 20000 },
+        );
+      }
     }
 
     setSaving(false);
     toast.success(
-      recalculo.atualizadas > 0
-        ? `Locação atualizada (${recalculo.atualizadas} parcela(s) a vencer com a nova cobrança)`
+      plano.length > 0
+        ? `Locação atualizada (${plano.length} parcela(s) a vencer recalculada(s)${quantidadeComBoleto(plano) > 0 ? `, ${quantidadeComBoleto(plano)} com boleto regerado no Asaas` : ""})`
         : "Locação atualizada",
     );
     await gerarRascunhoContrato(props.contratoId);
@@ -2169,6 +2231,18 @@ function FormularioLocacao(props: FormularioProps) {
             : "Cadastre a locação aqui. O Jurídico usa estes dados para gerar o contrato."}
         </p>
       </header>
+
+      <RecalculoParcelasDialog
+        open={recalculoPendente !== null}
+        itens={recalculoPendente ?? []}
+        salvando={saving}
+        onCancelar={() => setRecalculoPendente(null)}
+        onConfirmar={() => {
+          const plano = recalculoPendente ?? [];
+          setRecalculoPendente(null);
+          void confirmar(null, plano);
+        }}
+      />
 
       <ol className="flex flex-wrap gap-2 text-sm">
         {STEPS.map((nome, i) => (

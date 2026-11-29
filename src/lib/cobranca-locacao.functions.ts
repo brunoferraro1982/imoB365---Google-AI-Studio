@@ -350,3 +350,211 @@ export const obterStatusAsaasLocacao = createServerFn({ method: "POST" })
     if (error) return { configurada: false };
     return { configurada: !!data?.ativo && !!data?.config?.api_key_enc };
   });
+
+// ─── Cancelar e regerar boletos após mudança de valor ─────────────────────
+//
+// Decisão do dono: quando o aluguel ou um encargo muda e a parcela pendente já tem
+// boleto emitido, o boleto antigo é cancelado no Asaas e outro é emitido com o novo
+// valor — só depois da confirmação explícita do usuário (feita na tela, antes de salvar).
+//
+// Regras de segurança:
+//   - Só cancela boleto com status PENDING no Asaas. Pago, vencido (OVERDUE) ou qualquer
+//     outro status não é cancelado aqui (exige decisão separada).
+//   - Falha no cancelamento: a parcela fica exatamente como estava.
+//   - Falha na nova emissão: o boleto antigo já foi cancelado; a parcela fica sem boleto,
+//     com o valor anterior, cobranca_status = 'cancelada', e a mensagem manda gerar de novo.
+//   - Falha ao gravar o novo boleto na parcela: o novo boleto é cancelado (compensação).
+
+export type ResultadoRegerarBoletos = {
+  regeradas: number;
+  erros: { parcelaId: string; numero: number | null; mensagem: string }[];
+};
+
+const itemRegerarBoleto = z
+  .object({
+    parcelaId: z.string().uuid(),
+    valor_base: z.number().nonnegative(),
+    encargos_incluidos: z.number().nonnegative(),
+    valor_cobrado: z.number().positive(),
+    encargos_detalhe: z
+      .array(z.object({ rotulo: z.string().max(200), valor: z.number().positive() }))
+      .max(30),
+  })
+  .refine(
+    (i) =>
+      Math.round(i.valor_base * 100) + Math.round(i.encargos_incluidos * 100) ===
+      Math.round(i.valor_cobrado * 100),
+    { message: "Composição do valor inconsistente (aluguel + encargos ≠ total)" },
+  );
+
+const regerarBoletosInput = z.object({
+  contratoId: z.string().uuid(),
+  itens: z.array(itemRegerarBoleto).min(1, "Nenhuma parcela para regerar").max(LIMITE_LOTE),
+});
+
+const LIMPAR_BOLETO = {
+  asaas_payment_id: null,
+  boleto_url: null,
+  linha_digitavel: null,
+  pix_copia_cola: null,
+  pix_qrcode_url: null,
+  cobranca_status: "cancelada",
+};
+
+export const regerarBoletosLocacao = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(regerarBoletosInput)
+  .handler(async ({ context, data }): Promise<ResultadoRegerarBoletos> => {
+    const { tenantId } = await resolverContexto(context.supabase, context.userId);
+    const db = context.supabase as any;
+    const resultado: ResultadoRegerarBoletos = { regeradas: 0, erros: [] };
+
+    const { data: parcelas, error } = await db
+      .from("contrato_parcelas")
+      .select("id,tenant_id,contrato_id,numero,valor,data_vencimento,status,asaas_payment_id")
+      .in(
+        "id",
+        data.itens.map((i) => i.parcelaId),
+      )
+      .eq("tenant_id", tenantId)
+      .eq("contrato_id", data.contratoId);
+    if (error) throw new Error("Não foi possível carregar as parcelas");
+    const porId = new Map<string, ParcelaCobranca>(
+      ((parcelas ?? []) as ParcelaCobranca[]).map((p) => [p.id, p]),
+    );
+
+    const { data: contrato } = await db
+      .from("contratos")
+      .select("id,numero")
+      .eq("id", data.contratoId)
+      .eq("tenant_id", tenantId)
+      .maybeSingle();
+    const { data: locatario } = await db
+      .from("contrato_partes")
+      .select("nome,documento,email,telefone")
+      .eq("contrato_id", data.contratoId)
+      .eq("tenant_id", tenantId)
+      .eq("papel", "locatario")
+      .limit(1)
+      .maybeSingle();
+
+    const client = await clienteAsaasOuErro(tenantId);
+    let customerId: string | null = null;
+    const numeroContrato = contrato?.numero ?? "s/n";
+
+    for (const item of data.itens) {
+      const parcela = porId.get(item.parcelaId);
+      const numero = parcela?.numero ?? null;
+      try {
+        if (!parcela || parcela.status !== "pendente" || !parcela.asaas_payment_id) {
+          throw new Error(
+            "A parcela não está pendente com boleto emitido. Nada foi alterado nela.",
+          );
+        }
+
+        // 1) Confere no Asaas: só cancela boleto ainda pendente.
+        const atual = await client.get<AsaasPayment>(`/payments/${parcela.asaas_payment_id}`);
+        if (atual.status !== "PENDING") {
+          throw new Error(
+            `O boleto está com status ${atual.status} no Asaas e não foi cancelado. Sincronize a cobrança antes de alterar a parcela.`,
+          );
+        }
+
+        // 2) Cancela o boleto antigo. Se falhar, a parcela continua como estava.
+        try {
+          await client.delete(`/payments/${parcela.asaas_payment_id}`);
+        } catch {
+          throw new Error(
+            "Não foi possível cancelar o boleto anterior no Asaas. A parcela foi mantida como estava.",
+          );
+        }
+
+        // 3) Emite o novo boleto com o valor atualizado.
+        let novo: AsaasPayment;
+        try {
+          if (!customerId) {
+            if (!locatario?.documento || !somenteDigitos(locatario.documento)) {
+              throw new Error("Cadastre o locatário com CPF/CNPJ nas partes do contrato.");
+            }
+            customerId = await garantirClienteAsaas(client, locatario);
+          }
+          novo = await client.post<AsaasPayment>("/payments", {
+            customer: customerId,
+            billingType: "UNDEFINED",
+            value: item.valor_cobrado,
+            dueDate: parcela.data_vencimento,
+            description: `Aluguel - contrato ${numeroContrato} - parcela ${parcela.numero}`,
+            externalReference: parcela.id,
+          });
+          if (!novo?.id) throw new Error("O Asaas não retornou a cobrança criada");
+        } catch (errEmissao) {
+          await db
+            .from("contrato_parcelas")
+            .update(LIMPAR_BOLETO)
+            .eq("id", parcela.id)
+            .eq("tenant_id", tenantId);
+          const motivo = errEmissao instanceof Error ? errEmissao.message : "falha desconhecida";
+          throw new Error(
+            `O boleto anterior foi cancelado no Asaas, mas o novo não foi emitido (${motivo}). A parcela ficou sem boleto, com o valor anterior: gere o boleto novamente.`,
+          );
+        }
+
+        // Campos auxiliares são best-effort (como na geração inicial).
+        const [linha, pix] = await Promise.all([
+          client
+            .get<AsaasIdentificationField>(`/payments/${novo.id}/identificationField`)
+            .catch(() => null),
+          client.get<AsaasPixQrCode>(`/payments/${novo.id}/pixQrCode`).catch(() => null),
+        ]);
+
+        // 4) Grava a parcela com o novo valor e o novo boleto.
+        const { error: updError } = await db
+          .from("contrato_parcelas")
+          .update({
+            valor: item.valor_cobrado,
+            valor_base: item.valor_base,
+            encargos_incluidos: item.encargos_incluidos,
+            encargos_detalhe: item.encargos_detalhe,
+            asaas_payment_id: novo.id,
+            boleto_url: novo.bankSlipUrl ?? null,
+            linha_digitavel: linha?.identificationField ?? null,
+            pix_copia_cola: pix?.payload ?? null,
+            pix_qrcode_url: pix?.encodedImage ? `data:image/png;base64,${pix.encodedImage}` : null,
+            cobranca_status: "gerada",
+          })
+          .eq("id", parcela.id)
+          .eq("tenant_id", tenantId);
+        if (updError) {
+          // Compensação: cancela o boleto novo para não deixar cobrança órfã no Asaas.
+          let novoCancelado = true;
+          try {
+            await client.delete(`/payments/${novo.id}`);
+          } catch {
+            novoCancelado = false;
+          }
+          if (!novoCancelado) {
+            throw new Error(
+              `Novo boleto criado no Asaas (id ${novo.id}), mas não foi possível salvá-lo na parcela nem cancelá-lo. Cancele-o manualmente no Asaas.`,
+            );
+          }
+          await db
+            .from("contrato_parcelas")
+            .update(LIMPAR_BOLETO)
+            .eq("id", parcela.id)
+            .eq("tenant_id", tenantId);
+          throw new Error(
+            "Não foi possível salvar o novo boleto na parcela. O novo boleto foi cancelado e a parcela ficou sem boleto, com o valor anterior: gere o boleto novamente.",
+          );
+        }
+        resultado.regeradas++;
+      } catch (err) {
+        resultado.erros.push({
+          parcelaId: item.parcelaId,
+          numero,
+          mensagem: err instanceof Error && err.message ? err.message : "Falha ao regerar o boleto",
+        });
+      }
+    }
+
+    return resultado;
+  });
