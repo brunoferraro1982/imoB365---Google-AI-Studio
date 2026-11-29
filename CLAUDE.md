@@ -970,6 +970,17 @@ Ajustes de navegação mobile do `portal.imob365.com.br` (doc de QA com prints),
 
 **App nativo (Capacitor) — passo a passo:** `npm run cap:add:android` (gera `android/`) → `npm run cap:sync` (build web + copia) → `npm run cap:open:android` (abre no Android Studio pra gerar o APK/assinar). iOS análogo (`cap:add:ios`/`cap:open:ios`, precisa de Mac + Xcode + conta Apple). Publicar nas lojas (Play Console US$25 única / App Store US$99/ano), keystore/assinatura e push nativo (FCM/APNs) são passos manuais fora do escopo do setup.
 
+### Exclusão de imóvel atômica (2026-11-29)
+
+Fecha a janela de corrida da exclusão de imóvel: antes, a server function checava os contratos e só depois apagava o imóvel, e uma locação criada entre os dois passos ficava com `imovel_id` nulo (FK `ON DELETE SET NULL`).
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `supabase/migrations/20261227100000_excluir_imovel_atomico.sql` | Função `public.excluir_imovel_se_sem_locacao(p_imovel_id uuid) RETURNS jsonb` (SECURITY INVOKER, `search_path=public`): `SELECT ... FOR UPDATE` no imóvel, checa contratos com status fora de `cancelado`/`encerrado` e apaga, tudo na mesma transação. EXECUTE só para `authenticated` e `service_role` |
+| `src/lib/imovelExclusao.functions.ts` | `excluirImovel` chama a RPC em vez de dois passos. Mensagem de bloqueio inalterada (`mensagemBloqueioExclusaoImovel`). Usado também no rollback do `LocacaoWizard` (mesma chamada, sem mudança) |
+
+Validado no dev: função e grants conferidos por SQL (authenticated/service_role com EXECUTE, anon e PUBLIC sem). Regra testada dentro de transação com rollback: sem contrato apaga; `ativo`, `rascunho` e `rescindido` bloqueiam; `encerrado` e `cancelado` não bloqueiam. Migração aplicada somente no dev. **Produção pendente**: aplicar a migração com backup, sob aprovação.
+
 ### 📋 Backlog (próximas versões)
 
 Consolidado por tema em 2026-07-20 (revisão de PO — deduplicado, sem Cloudflare no escopo).
