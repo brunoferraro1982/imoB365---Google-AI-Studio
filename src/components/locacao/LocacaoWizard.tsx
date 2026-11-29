@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { gerarContratoLocacao } from "@/lib/locacaoContrato.functions";
+import type { Lacuna } from "@/lib/locacaoContrato";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -1236,6 +1238,41 @@ async function criarParcelasLocacao(
 
 export type LocacaoWizardProps = { modo: "novo" } | { modo: "editar"; contratoId: string };
 
+// Gera o rascunho do contrato a partir do modelo de locação e avisa as variáveis que faltam.
+// Falha aqui não desfaz a locação (já salva): só informa que o rascunho não foi gerado.
+async function gerarRascunhoContrato(contratoId: string): Promise<void> {
+  try {
+    const r = await gerarContratoLocacao({ data: { contratoId } });
+    const lacunas: Lacuna[] = r.lacunas;
+    if (lacunas.length === 0) {
+      toast.success("Contrato de locação gerado como rascunho");
+      return;
+    }
+    const obrigatorias = lacunas.filter((l) => l.obrigatoria).map((l) => l.rotulo);
+    const outras = lacunas.filter((l) => !l.obrigatoria).map((l) => l.rotulo);
+    toast.warning(`Contrato gerado como rascunho com ${lacunas.length} campo(s) a preencher`, {
+      duration: 15000,
+      description: [
+        obrigatorias.length ? `Obrigatórios: ${obrigatorias.join(", ")}.` : "",
+        outras.length ? `Opcionais: ${outras.join(", ")}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      action: {
+        label: "Ver contrato",
+        onClick: () => {
+          window.location.href = `/app/contratos/${contratoId}/imprimir`;
+        },
+      },
+    });
+  } catch (err) {
+    toast.error(
+      "A locação foi salva, mas o contrato não foi gerado: " +
+        (err instanceof Error ? err.message : "erro desconhecido"),
+    );
+  }
+}
+
 export function LocacaoWizard(props: LocacaoWizardProps) {
   if (props.modo === "novo") {
     return <FormularioLocacao modo="novo" inicial={estadoInicial()} ids={{}} imovelAtual={null} />;
@@ -1837,6 +1874,7 @@ function FormularioLocacao(props: FormularioProps) {
 
       setSaving(false);
       toast.success("Locação cadastrada");
+      await gerarRascunhoContrato(contrato.id);
       navigate({ to: "/app/locacao" });
       return;
     }
@@ -1905,6 +1943,7 @@ function FormularioLocacao(props: FormularioProps) {
 
     setSaving(false);
     toast.success("Locação atualizada");
+    await gerarRascunhoContrato(props.contratoId);
     navigate({ to: "/app/locacao" });
   }
 
