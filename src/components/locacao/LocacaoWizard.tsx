@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
@@ -15,6 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { isValidCPF, slugify, TIPO_LABEL } from "@/lib/format";
+import { consultarCreditoLocatario, type ConsultaCreditoView } from "@/lib/credito.functions";
 import { type ContratoParaOcupacao, idsImoveisOcupados } from "@/lib/locacaoDisponibilidade";
 
 // Colunas que ainda não estão em types.ts (a migração é aplicada pelo dono em
@@ -2229,6 +2231,7 @@ function FormularioLocacao(props: FormularioProps) {
                   valor={form.locatario}
                   erros={erros}
                   onChange={setLocatario}
+                  consultaCredito={{ parteId: ids.locatario ?? null }}
                 />
               </TabsContent>
 
@@ -2672,6 +2675,80 @@ function FormularioLocacao(props: FormularioProps) {
   );
 }
 
+// Consulta de crédito do locatário (botão junto ao CPF). Exige consentimento
+// explícito do titular. Sem provedor configurado, o servidor responde com a
+// simulação, e a tela mostra o rótulo "Simulação".
+function ConsultaCreditoLocatario({ cpf, parteId }: { cpf: string; parteId: string | null }) {
+  const consultar = useServerFn(consultarCreditoLocatario);
+  const [consentimento, setConsentimento] = useState(false);
+  const [consultando, setConsultando] = useState(false);
+  const [resultado, setResultado] = useState<ConsultaCreditoView | null>(null);
+  const cpfDigitos = cpf.replace(/\D/g, "");
+  const cpfCompleto = cpfDigitos.length === 11;
+
+  async function executar() {
+    if (!consentimento) {
+      toast.error("Registre o consentimento do locatário antes de consultar.");
+      return;
+    }
+    setConsultando(true);
+    try {
+      const retorno = await consultar({
+        data: { cpf: cpfDigitos, consentimento: true, parteId },
+      });
+      setResultado(retorno);
+    } catch (err: any) {
+      toast.error(err?.message ?? "Não foi possível consultar o crédito.");
+    } finally {
+      setConsultando(false);
+    }
+  }
+
+  if (!cpfCompleto) return null;
+
+  return (
+    <div className="mt-2 space-y-2 rounded-md border border-border bg-muted/30 p-3">
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id="credito-consentimento"
+          checked={consentimento}
+          onCheckedChange={(v) => setConsentimento(v === true)}
+        />
+        <Label htmlFor="credito-consentimento" className="text-xs font-normal leading-snug">
+          O locatário autorizou a consulta de crédito com a finalidade de análise da locação (LGPD).
+        </Label>
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={executar} disabled={consultando}>
+        {consultando ? "Consultando…" : "Consultar crédito"}
+      </Button>
+
+      {resultado && (
+        <div className="space-y-1 rounded-md border border-border bg-background p-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={resultado.simulado ? "secondary" : "default"}>
+              {resultado.simulado ? "Simulação" : resultado.provedorNome}
+            </Badge>
+            {resultado.resultado.score !== null && (
+              <span className="font-medium">Score: {resultado.resultado.score}</span>
+            )}
+          </div>
+          <p>{resultado.resultado.resumo}</p>
+          {resultado.resultado.pendencias.map((p) => (
+            <p key={p} className="text-muted-foreground">
+              {p}
+            </p>
+          ))}
+          {resultado.simulado && (
+            <p className="text-muted-foreground">
+              Simulação derivada do CPF, sem consulta a bureau de crédito.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Campo({
   label,
   erro,
@@ -2742,6 +2819,7 @@ function ParteCampos({
   onChange,
   chavePixObrigatoria = false,
   secao = "principal",
+  consultaCredito,
 }: {
   valor: ParteBaseForm;
   erros: Record<string, string>;
@@ -2750,6 +2828,8 @@ function ParteCampos({
   chavePixObrigatoria?: boolean;
   // Cada aba de Partes mostra ou os dados da parte ou os dados do cônjuge.
   secao?: "principal" | "conjuge";
+  // Quando presente (aba Locatário), mostra o botão de consulta de crédito junto ao CPF.
+  consultaCredito?: { parteId: string | null };
 }) {
   const erro = (campo: string) => erros[`${prefixo}.${campo}`];
   const [buscandoCep, setBuscandoCep] = useState(false);
@@ -2809,6 +2889,9 @@ function ParteCampos({
               value={valor.documento}
               onChange={(e) => onChange("documento", e.target.value)}
             />
+            {consultaCredito && (
+              <ConsultaCreditoLocatario cpf={valor.documento} parteId={consultaCredito.parteId} />
+            )}
           </Campo>
           <div className="grid gap-2 sm:grid-cols-2">
             <Campo label="RG (número)" erro={erro("rg")}>
