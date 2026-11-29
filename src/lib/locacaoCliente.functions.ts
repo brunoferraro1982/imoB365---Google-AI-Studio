@@ -12,6 +12,12 @@ import {
   type ComprovanteMes,
   type ReciboLocacao,
 } from "@/lib/recibosLocacao.functions";
+import {
+  chaveLocador,
+  parteDoValor,
+  resolverParticipacao,
+  somarReais,
+} from "@/lib/participacaoLocadores";
 
 // Área do cliente (inquilino / proprietário) para contratos de LOCAÇÃO.
 //
@@ -178,12 +184,22 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
 
     const { data: locadores } = await supabaseAdmin
       .from("contrato_partes")
-      .select("nome,documento,email")
+      .select("nome,documento,email,percentual_participacao")
       .eq("contrato_id", contrato.id)
       .eq("tenant_id", contrato.tenant_id)
       .eq("papel", "locador");
     // O próprio locador (pelo e-mail confirmado da conta), não outros co-locadores.
     const eu = (locadores ?? []).find((l) => (l.email ?? "").toLowerCase() === email);
+    // Divisão entre co-locadores: só a parte deste locador é exibida. Sem divisão
+    // configurada, mostra o total do contrato com aviso (ver ComprovanteDocumento).
+    const ls = (locadores ?? []).map((l) => ({
+      chave: chaveLocador(l.nome, l.documento),
+      nome: l.nome,
+      percentual: l.percentual_participacao,
+    }));
+    const pesos = resolverParticipacao(ls);
+    const chaveEu = eu ? chaveLocador(eu.nome, eu.documento) : null;
+    const divisaoNaoConfigurada = ls.length > 1 && pesos === null;
 
     const [{ data: parcelas }, { data: imovel }] = await Promise.all([
       supabaseAdmin
@@ -212,14 +228,17 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
       pagamentos: 0,
     }));
     for (const p of parcelas ?? []) {
-      if (!p.data_pagamento) continue;
+      if (!p.data_pagamento || chaveEu === null) continue;
       const linha = meses[Number(p.data_pagamento.slice(5, 7)) - 1];
-      linha.recebido += Number(p.valor) || 0;
-      linha.encargos += encargosMes;
+      linha.recebido = somarReais(
+        linha.recebido,
+        parteDoValor(Number(p.valor) || 0, pesos, chaveEu),
+      );
+      linha.encargos = somarReais(linha.encargos, parteDoValor(encargosMes, pesos, chaveEu));
       linha.pagamentos += 1;
     }
-    const total_recebido = meses.reduce((s, m) => s + m.recebido, 0);
-    const total_encargos = meses.reduce((s, m) => s + m.encargos, 0);
+    const total_recebido = meses.reduce((s, m) => somarReais(s, m.recebido), 0);
+    const total_encargos = meses.reduce((s, m) => somarReais(s, m.encargos), 0);
     const contratos =
       total_recebido === 0 && total_encargos === 0
         ? []
@@ -232,6 +251,10 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
               total_recebido,
               total_encargos,
               total_liquido: total_recebido,
+              participacao_percentual: pesos && chaveEu ? (pesos.get(chaveEu) ?? 0) / 100 : null,
+              divisao_nao_configurada: divisaoNaoConfigurada,
+              // Visão do locador: não expõe os nomes dos co-locadores.
+              co_locadores: [],
             },
           ];
 

@@ -8,6 +8,12 @@ import {
   encargosInformativosDoContrato,
   type EncargoItem,
 } from "@/lib/locacaoEncargos";
+import {
+  chaveLocador,
+  parteDoValor,
+  resolverParticipacao,
+  somarReais,
+} from "@/lib/participacaoLocadores";
 
 // Recibos de aluguel e comprovante anual de rendimentos (locação).
 //
@@ -52,9 +58,14 @@ export type ComprovanteContrato = {
   numero: string | null;
   imovel: string | null;
   meses: ComprovanteMes[];
+  // Valores já são a parte deste locador. Se a divisão não estiver configurada
+  // (divisao_nao_configurada), mostram o total do contrato com aviso.
   total_recebido: number;
   total_encargos: number;
   total_liquido: number;
+  participacao_percentual: number | null; // null quando a divisão não está configurada
+  divisao_nao_configurada: boolean;
+  co_locadores: string[]; // nomes dos demais locadores do contrato (só na visão do gestor)
 };
 
 export type ComprovanteLocador = {
@@ -119,14 +130,6 @@ function enderecoDe(p: {
   const linha2 = [p.bairro, [p.cidade, p.uf].filter(Boolean).join("/")].filter(Boolean).join(" - ");
   const partes = [linha1, linha2, p.cep ? `CEP ${p.cep}` : ""].filter(Boolean);
   return partes.length > 0 ? partes.join(" · ") : null;
-}
-
-// Chave que identifica o mesmo locador entre contratos: documento (dígitos)
-// quando existe, senão o nome normalizado.
-function chaveLocador(nome: string, documento: string | null): string {
-  const d = (documento ?? "").replace(/\D/g, "");
-  if (d.length >= 11) return `doc:${d}`;
-  return `nome:${nome.trim().toLowerCase().replace(/\s+/g, " ")}`;
 }
 
 async function tenantDoUsuario(
@@ -272,19 +275,32 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
     // mesmo locador entre contratos diferentes.
     const { data: partesLocador } = await supabase
       .from("contrato_partes")
-      .select("contrato_id,nome,documento")
+      .select("contrato_id,nome,documento,percentual_participacao")
       .eq("tenant_id", tenantId)
       .eq("papel", "locador");
 
     const chavesPorContrato = new Map<string, Set<string>>();
+    const locadoresPorContrato = new Map<
+      string,
+      { chave: string; nome: string; percentual: number | null }[]
+    >();
     const infoPorChave = new Map<string, { nome: string; documento: string | null }>();
     for (const p of partesLocador ?? []) {
       const chave = chaveLocador(p.nome, p.documento);
       if (!chavesPorContrato.has(p.contrato_id)) chavesPorContrato.set(p.contrato_id, new Set());
       chavesPorContrato.get(p.contrato_id)!.add(chave);
+      if (!locadoresPorContrato.has(p.contrato_id)) locadoresPorContrato.set(p.contrato_id, []);
+      locadoresPorContrato
+        .get(p.contrato_id)!
+        .push({ chave, nome: p.nome, percentual: p.percentual_participacao });
       if (!infoPorChave.has(chave)) {
         infoPorChave.set(chave, { nome: p.nome, documento: p.documento });
       }
+    }
+    // Pesos (bps) de cada contrato, ou null quando a divisão não está configurada.
+    const pesosPorContrato = new Map<string, Map<string, number> | null>();
+    for (const [contratoId, ls] of locadoresPorContrato) {
+      pesosPorContrato.set(contratoId, resolverParticipacao(ls));
     }
 
     const chavesAlvo = chavesPorContrato.get(data.contratoId);
@@ -346,6 +362,10 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
       for (const contratoId of contratosPorChave.get(chave) ?? []) {
         const c = contratoPorId.get(contratoId);
         if (!c) continue;
+        const ls = locadoresPorContrato.get(contratoId) ?? [];
+        const pesos = pesosPorContrato.get(contratoId) ?? null;
+        const divisaoNaoConfigurada = ls.length > 1 && pesos === null;
+        const participacaoPercentual = pesos === null ? null : (pesos.get(chave) ?? 0) / 100;
         // Só encargos NÃO marcados são informativos. Os marcados já estão no valor recebido.
         const encargosMes = encargosInformativosDoContrato(c).reduce((s, e) => s + e.valor, 0);
         const meses: ComprovanteMes[] = Array.from({ length: 12 }, (_, i) => ({
@@ -358,12 +378,15 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
           if (!p.data_pagamento) continue;
           const mes = Number(p.data_pagamento.slice(5, 7));
           const linha = meses[mes - 1];
-          linha.recebido += Number(p.valor) || 0;
-          linha.encargos += encargosMes;
+          linha.recebido = somarReais(
+            linha.recebido,
+            parteDoValor(Number(p.valor) || 0, pesos, chave),
+          );
+          linha.encargos = somarReais(linha.encargos, parteDoValor(encargosMes, pesos, chave));
           linha.pagamentos += 1;
         }
-        const total_recebido = meses.reduce((s, m) => s + m.recebido, 0);
-        const total_encargos = meses.reduce((s, m) => s + m.encargos, 0);
+        const total_recebido = meses.reduce((s, m) => somarReais(s, m.recebido), 0);
+        const total_encargos = meses.reduce((s, m) => somarReais(s, m.encargos), 0);
         if (total_recebido === 0 && total_encargos === 0) continue;
         contratosDoLocador.push({
           contrato_id: contratoId,
@@ -375,6 +398,9 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
           // Encargos não são cobrados pelo sistema (não entram no recebido), então o
           // líquido é o recebido. Ver nota no topo deste arquivo.
           total_liquido: total_recebido,
+          participacao_percentual: participacaoPercentual,
+          divisao_nao_configurada: divisaoNaoConfigurada,
+          co_locadores: ls.filter((l) => l.chave !== chave).map((l) => l.nome),
         });
       }
 

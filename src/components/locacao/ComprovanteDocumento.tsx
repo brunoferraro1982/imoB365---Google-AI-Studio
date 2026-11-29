@@ -51,6 +51,18 @@ export function ComprovanteDocumento({ data }: { data: ComprovanteAnual }) {
                   Contrato {c.numero ?? c.contrato_id.slice(0, 8)}
                   {c.imovel ? ` · ${c.imovel}` : ""}
                 </h2>
+                {c.divisao_nao_configurada ? (
+                  <p className="mb-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800 print:border-gray-400 print:bg-white print:text-black">
+                    Valor do contrato — divisão entre co-locadores não configurada.
+                    {c.co_locadores.length > 0
+                      ? ` Demais locadores: ${c.co_locadores.join(", ")}.`
+                      : ""}
+                  </p>
+                ) : c.participacao_percentual !== null && c.participacao_percentual < 100 ? (
+                  <p className="mb-2 text-xs text-muted-foreground print:text-gray-600">
+                    Participação deste locador: {c.participacao_percentual}% do valor do contrato.
+                  </p>
+                ) : null}
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="border-b border-border text-xs uppercase text-muted-foreground print:text-gray-600">
