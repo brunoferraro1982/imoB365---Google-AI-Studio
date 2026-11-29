@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { formatBRL, slugify, FINALIDADE_LABEL, STATUS_LABEL, TIPO_LABEL } from "@/lib/format";
 import { useConfirm } from "@/hooks/useConfirm";
 import { excluirImovel } from "@/lib/imovelExclusao.functions";
+import { usePermission } from "@/hooks/usePermission";
 
 export const Route = createFileRoute("/app/imoveis/")({
   component: ImoveisList,
@@ -32,6 +33,8 @@ type Imovel = {
 function ImoveisList() {
   const [items, setItems] = useState<Imovel[]>([]);
   const { tenantId } = useAuth();
+  // Só admin e super_admin excluem imóvel (matriz RBAC: imobiliario/delete). Servidor e RLS checam de novo.
+  const podeExcluir = usePermission("imobiliario", "delete");
   const { confirmDialog, ConfirmDialog } = useConfirm();
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -279,14 +282,16 @@ function ImoveisList() {
                       >
                         <Copy className="h-4 w-4" />
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        title="Excluir"
-                        onClick={() => remove(i.id)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {podeExcluir && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          title="Excluir"
+                          onClick={() => remove(i.id)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
                     </div>
                   </td>
                 </tr>

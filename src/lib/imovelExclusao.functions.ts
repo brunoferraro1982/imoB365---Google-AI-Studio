@@ -27,17 +27,44 @@ const respostaRpc = z.object({
 // contratos e apaga. Um contrato inserido em paralelo espera o lock e, depois do commit,
 // a FK falha em vez de ficar com imovel_id nulo (FK ON DELETE SET NULL).
 //
-// - A função roda como SECURITY INVOKER: usa o JWT do usuário e a RLS. O tenant vem da
-//   própria linha do imóvel, nunca do cliente.
+// - Só `admin` do tenant do imóvel e `super_admin` excluem. Esta server function checa o papel
+//   antes (resposta amigável); a função SQL checa de novo (é a barreira real).
+// - A função é SECURITY DEFINER (migração 20261228100000): ela lê TODOS os contratos do imóvel,
+//   inclusive os que a RLS de leitura esconderia do chamador. Por isso ela autoriza o auth.uid()
+//   antes de qualquer leitura de contrato. O tenant vem da própria linha do imóvel, nunca do cliente.
 // - Regra de bloqueio: espelha `src/lib/imovelExclusao.ts` (só cancelado/encerrado são definitivos).
 export const excluirImovel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(excluirPayload)
   .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    const { data: imovel, error: errImovel } = await context.supabase
+      .from("imoveis")
+      .select("tenant_id")
+      .eq("id", data.imovelId)
+      .maybeSingle();
+    if (errImovel) throw new Error(errImovel.message);
+    if (!imovel) throw new Error("Imóvel não encontrado");
+
+    const [{ data: ehSuperAdmin }, { data: ehAdmin }] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
+      context.supabase.rpc("has_role_in_tenant", {
+        _user_id: context.userId,
+        _tenant_id: imovel.tenant_id,
+        _role: "admin",
+      }),
+    ]);
+    if (!ehSuperAdmin && !ehAdmin) {
+      throw new Error("Apenas administradores podem excluir imóveis.");
+    }
+
     const { data: resposta, error } = await context.supabase.rpc("excluir_imovel_se_sem_locacao", {
       p_imovel_id: data.imovelId,
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === "42501") throw new Error("Apenas administradores podem excluir imóveis.");
+      if (error.code === "P0002") throw new Error("Imóvel não encontrado");
+      throw new Error(error.message);
+    }
 
     const parsed = respostaRpc.safeParse(resposta);
     if (!parsed.success) throw new Error("Resposta inesperada ao excluir o imóvel");

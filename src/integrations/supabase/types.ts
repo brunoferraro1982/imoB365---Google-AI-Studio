@@ -7306,6 +7306,7 @@ export type Database = {
           mp_comissao_percentual: number | null;
           nome: string;
           onboarding_dismissed_at: string | null;
+          pagamento_pendencia_desde: string | null;
           payment_status: string;
           plan_code: string | null;
           plan_cycle: string | null;
@@ -7350,6 +7351,7 @@ export type Database = {
           mp_comissao_percentual?: number | null;
           nome: string;
           onboarding_dismissed_at?: string | null;
+          pagamento_pendencia_desde?: string | null;
           payment_status?: string;
           plan_code?: string | null;
           plan_cycle?: string | null;
@@ -7394,6 +7396,7 @@ export type Database = {
           mp_comissao_percentual?: number | null;
           nome?: string;
           onboarding_dismissed_at?: string | null;
+          pagamento_pendencia_desde?: string | null;
           payment_status?: string;
           plan_code?: string | null;
           plan_cycle?: string | null;
@@ -7793,6 +7796,14 @@ export type Database = {
       concluir_tarefa_cadencia: {
         Args: { _job: string; _resultado?: string };
         Returns: undefined;
+      };
+      contrato_situacao_criacao: {
+        Args: { _tenant_id: string };
+        Returns: {
+          situacao_modulo_contratos: boolean;
+          situacao_status: string;
+          situacao_trial_ends_at: string;
+        }[];
       };
       cron_expire_trials: {
         Args: never;
