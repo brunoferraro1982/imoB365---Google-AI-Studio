@@ -34,6 +34,27 @@ import { montarDimob, chaveMunicipio, type EntradaDimob } from "../src/lib/dimob
 import { ratear, calcularDimob, type ContratoDimob } from "../src/lib/dimobCalculo";
 import { calcularIntermediacoes, type ContratoVendaDimob } from "../src/lib/dimobIntermediacao";
 import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "../src/lib/dimobOpcoes";
+import {
+  buscarCodigoTom,
+  chaveMunicipio,
+  indexarTomMunicipios,
+  normalizarNomeMunicipio,
+  parsearAnexoTomHtml,
+  ufDoNomeArquivo,
+} from "../src/lib/dimobMunicipios";
+import {
+  cepGenerico,
+  parsearRespostaViaCep,
+  validarCepDoRegistro,
+  type ResultadoCep,
+} from "../src/lib/dimobCep";
+import {
+  consultarCepOficial,
+  consultarCepsUnicos,
+  limparCacheCep,
+  URL_VIACEP,
+} from "../src/lib/dimobCepConsulta";
+import { conferirLocalizacao } from "../src/lib/dimobConferencia";
 
 const DIMOB_FICTICIO_PATH = process.env.DIMOB_FICTICIO_PATH ?? "dimob-ficticio.txt";
 
@@ -1001,6 +1022,240 @@ const VENDA_OK: ContratoVendaDimob = {
   console.log(
     "ok opções do R04: data (início x assinatura), comissão (todas x pagas), sítio (R x U)",
   );
+}
+
+// ============================================================================
+// TOM (tabela oficial de municípios) e CEP (base oficial). Dados fictícios.
+// ============================================================================
+
+// --- 8) parser do Anexo A (HTML de 3 linhas, entidades, cabeçalho, duplicado, código inválido)
+{
+  const html = `<HTML><BODY><TABLE>
+<TR><TH>Município</TH><TH>Código</TH></TR>
+<TR><TD>Município</TD><TD>Código</TD></TR>
+<TR><TD class="x">Adamantina</TD><TD>6101</TD></TR>
+<TR><TD>Ol&iacute;mpia &amp; Filhos</TD><TD align="right">6202</TD></TR>
+<TR><TD>S&atilde;o Jo&#227;o da Serra</TD><TD>6303</TD></TR>
+<TR><TD>Adamantina</TD><TD>6101</TD></TR>
+<TR><TD>Sem Código</TD><TD>12</TD></TR>
+</TABLE></BODY></HTML>`;
+  const r = parsearAnexoTomHtml(html, "sp");
+  assert.deepEqual(
+    r.municipios.map((m) => [m.uf, m.nome, m.codigo]),
+    [
+      ["SP", "ADAMANTINA", "6101"],
+      ["SP", "OLIMPIA & FILHOS", "6202"],
+      ["SP", "SAO JOAO DA SERRA", "6303"],
+    ],
+    "3 municípios, entidades decodificadas, cabeçalho ignorado",
+  );
+  assert.deepEqual(r.duplicados, ["ADAMANTINA/SP"], "repetido no arquivo é reportado");
+  assert.equal(r.ignoradas, 1, "código com 2 dígitos é descartado e contado");
+  console.log("ok parser do Anexo A (3 linhas, entidades, cabeçalho, duplicado)");
+}
+
+// --- 9) normalização, nome do arquivo, lookup TOM
+{
+  assert.equal(normalizarNomeMunicipio("  São José do Rio Preto "), "SAO JOSE DO RIO PRETO");
+  assert.equal(normalizarNomeMunicipio("Ilha Solteira &amp; Cia"), "ILHA SOLTEIRA & CIA");
+  assert.equal(chaveMunicipio("Praia Grande", "sp"), "PRAIA GRANDE/SP");
+  assert.equal(ufDoNomeArquivo("SP.htm"), "SP");
+  assert.equal(ufDoNomeArquivo("/pasta/rj.HTM"), "RJ");
+  assert.equal(ufDoNomeArquivo("tabela.htm"), null);
+  const tom = indexarTomMunicipios(
+    parsearAnexoTomHtml("<tr><td>Adamantina</td><td>6101</td></tr>", "SP").municipios,
+  );
+  assert.equal(buscarCodigoTom(tom, "  adamantina ", "sp"), "6101", "lookup ignora caixa/espaço");
+  assert.equal(buscarCodigoTom(tom, "Inexistente", "SP"), undefined);
+  assert.equal(buscarCodigoTom(tom, "Adamantina", "RJ"), undefined, "UF diferente não casa");
+  assert.equal(buscarCodigoTom(tom, "", "SP"), undefined);
+  console.log("ok normalização de nome, nome do arquivo e lookup de TOM");
+}
+
+// --- 10) regras de CEP (resposta do ViaCEP injetada, sem rede)
+{
+  assert.equal(cepGenerico("00000000"), true);
+  assert.equal(cepGenerico("12345000"), true, "terminado em 000 é genérico");
+  assert.equal(cepGenerico("12345678"), false);
+  assert.deepEqual(parsearRespostaViaCep({ erro: true }), { status: "inexistente" });
+  const ok = parsearRespostaViaCep({
+    cep: "11122-233",
+    logradouro: "Rua das Flores",
+    bairro: "Centro",
+    localidade: "Praia Grande",
+    uf: "sp",
+  });
+  assert.equal(ok.status, "encontrado");
+  if (ok.status === "encontrado") {
+    assert.equal(ok.endereco.cep, "11122233");
+    assert.equal(ok.endereco.uf, "SP");
+  }
+  assert.equal(parsearRespostaViaCep(null).status, "indisponivel");
+
+  const achado: ResultadoCep = {
+    status: "encontrado",
+    endereco: {
+      cep: "11122233",
+      logradouro: "Rua X",
+      bairro: "B",
+      cidade: "Praia Grande",
+      uf: "SP",
+    },
+  };
+  const base = { cidade: "PRAIA GRANDE", uf: "SP" };
+  assert.deepEqual(validarCepDoRegistro({ cep: "11122233", ...base, resultado: achado }), []);
+  assert.match(validarCepDoRegistro({ cep: null, ...base, resultado: null })[0], /ausente/);
+  assert.match(validarCepDoRegistro({ cep: "1112", ...base, resultado: achado })[0], /8 dígitos/);
+  assert.match(
+    validarCepDoRegistro({ cep: "12345000", ...base, resultado: achado })[0],
+    /genérico/,
+    "genérico bloqueia mesmo com resultado",
+  );
+  assert.match(
+    validarCepDoRegistro({ cep: "11122233", ...base, resultado: { status: "inexistente" } })[0],
+    /inexistente/,
+  );
+  assert.match(
+    validarCepDoRegistro({
+      cep: "11122233",
+      ...base,
+      resultado: { status: "indisponivel", motivo: "HTTP 500" },
+    })[0],
+    /não foi possível consultar/,
+  );
+  const semLogradouro: ResultadoCep = {
+    status: "encontrado",
+    endereco: { cep: "11122233", logradouro: "", bairro: "", cidade: "Praia Grande", uf: "SP" },
+  };
+  assert.match(
+    validarCepDoRegistro({ cep: "11122233", ...base, resultado: semLogradouro })[0],
+    /não tem logradouro na base oficial/,
+  );
+  const outroMunicipio: ResultadoCep = {
+    status: "encontrado",
+    endereco: { cep: "11122233", logradouro: "Rua Y", bairro: "", cidade: "Santos", uf: "SP" },
+  };
+  assert.match(
+    validarCepDoRegistro({ cep: "11122233", ...base, resultado: outroMunicipio })[0],
+    /pertence a Santos\/SP/,
+    "CEP de outro município é recusado",
+  );
+  console.log("ok regras de CEP (genérico, inexistente, indisponível, sem logradouro, município)");
+}
+
+// --- 11) consulta oficial (fetch injetado): URL, cache, timeout não cacheado, HTTP de erro
+{
+  limparCacheCep();
+  const chamadas: string[] = [];
+  const fetchOk = (async (url: string) => {
+    chamadas.push(String(url));
+    return new Response(
+      JSON.stringify({
+        cep: "22233344",
+        logradouro: "Av Z",
+        bairro: "",
+        localidade: "Santos",
+        uf: "SP",
+      }),
+      { status: 200 },
+    );
+  }) as unknown as typeof fetch;
+  const r1 = await consultarCepOficial("22233344", { fetchImpl: fetchOk });
+  const r2 = await consultarCepOficial("22233344", { fetchImpl: fetchOk });
+  assert.equal(r1.status, "encontrado");
+  assert.deepEqual(r1, r2);
+  assert.equal(chamadas.length, 1, "segunda chamada vem do cache");
+  assert.equal(chamadas[0], `${URL_VIACEP}/22233344/json/`);
+
+  const fetchTimeout = (async () => {
+    const e = new Error("abortado");
+    e.name = "AbortError";
+    throw e;
+  }) as unknown as typeof fetch;
+  const t = await consultarCepOficial("33344455", { fetchImpl: fetchTimeout });
+  assert.deepEqual(t, { status: "indisponivel", motivo: "tempo esgotado" });
+  let novasChamadas = 0;
+  const fetchDepois = (async () => {
+    novasChamadas++;
+    return new Response(JSON.stringify({ erro: true }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const apos = await consultarCepOficial("33344455", { fetchImpl: fetchDepois });
+  assert.equal(apos.status, "inexistente", "indisponível não fica em cache");
+  assert.equal(novasChamadas, 1);
+
+  const fetch500 = (async () => new Response("", { status: 500 })) as unknown as typeof fetch;
+  const h = await consultarCepOficial("44455566", { fetchImpl: fetch500 });
+  assert.deepEqual(h, { status: "indisponivel", motivo: "HTTP 500" });
+
+  const mapa = await consultarCepsUnicos(["22233344", "22233344"], { fetchImpl: fetchOk });
+  assert.equal(mapa.size, 1, "CEPs repetidos são consultados uma vez");
+  limparCacheCep();
+  console.log("ok consulta oficial de CEP (URL, cache, timeout, HTTP 500)");
+}
+
+// --- 12) conferência de localização (TOM + CEP), pura
+{
+  const tom = indexarTomMunicipios([
+    { uf: "SP", nome: "PRAIA GRANDE", codigo: "5678" },
+    { uf: "SP", nome: "SANTOS", codigo: "9012" },
+    { uf: "SP", nome: "ZERO", codigo: "0000" },
+  ]);
+  const consultas = new Map<string, ResultadoCep>([
+    [
+      "11122233",
+      {
+        status: "encontrado",
+        endereco: {
+          cep: "11122233",
+          logradouro: "Rua X",
+          bairro: "",
+          cidade: "Praia Grande",
+          uf: "SP",
+        },
+      },
+    ],
+  ]);
+  assert.deepEqual(
+    conferirLocalizacao(
+      {
+        origem: "Contrato LOC-1",
+        cep: "11122233",
+        cidade: "Praia Grande",
+        uf: "SP",
+        resultado: null,
+      },
+      tom,
+      consultas,
+    ),
+    [],
+    "item ok não gera erro",
+  );
+  const trocado = conferirLocalizacao(
+    { origem: "Declarante", cep: "11122233", cidade: "Santos", uf: "SP", resultado: null },
+    tom,
+    consultas,
+  );
+  assert.equal(trocado.length, 1);
+  assert.match(trocado[0], /^Declarante: CEP 11122233 pertence a Praia Grande\/SP/);
+  const semTom = conferirLocalizacao(
+    { origem: "Imóvel X", cep: "11122233", cidade: "Inexistente", uf: "SP", resultado: null },
+    tom,
+    consultas,
+  );
+  assert.ok(semTom.some((e) => /código TOM de Inexistente\/SP não encontrado/.test(e)));
+  const tomZero = conferirLocalizacao(
+    { origem: "Imóvel Z", cep: "11122233", cidade: "Zero", uf: "SP", resultado: null },
+    tom,
+    consultas,
+  );
+  assert.ok(tomZero.some((e) => /é zero/.test(e)));
+  const genericoErro = conferirLocalizacao(
+    { origem: "Imóvel G", cep: "11122000", cidade: "Santos", uf: "SP", resultado: null },
+    tom,
+    consultas,
+  );
+  assert.ok(genericoErro.some((e) => /genérico/.test(e)));
+  console.log("ok conferência de localização (município trocado, TOM ausente, zero, genérico)");
 }
 
 writeFileSync(DIMOB_FICTICIO_PATH, res.texto, { encoding: "latin1" });

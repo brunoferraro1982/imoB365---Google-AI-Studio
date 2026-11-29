@@ -2380,6 +2380,24 @@ export type Database = {
           },
         ];
       };
+      dimob_municipios: {
+        Row: {
+          codigo: string;
+          nome: string;
+          uf: string;
+        };
+        Insert: {
+          codigo: string;
+          nome: string;
+          uf: string;
+        };
+        Update: {
+          codigo?: string;
+          nome?: string;
+          uf?: string;
+        };
+        Relationships: [];
+      };
       elearning_aulas: {
         Row: {
           arquivo_url: string | null;
@@ -7275,6 +7293,7 @@ export type Database = {
           dimob_complemento: string | null;
           dimob_cpf_responsavel: string | null;
           dimob_logradouro: string | null;
+          dimob_municipio_nome: string | null;
           dimob_nome_empresarial: string | null;
           dimob_numero: string | null;
           dimob_tom_municipios: Json;
@@ -7318,6 +7337,7 @@ export type Database = {
           dimob_complemento?: string | null;
           dimob_cpf_responsavel?: string | null;
           dimob_logradouro?: string | null;
+          dimob_municipio_nome?: string | null;
           dimob_nome_empresarial?: string | null;
           dimob_numero?: string | null;
           dimob_tom_municipios?: Json;
@@ -7361,6 +7381,7 @@ export type Database = {
           dimob_complemento?: string | null;
           dimob_cpf_responsavel?: string | null;
           dimob_logradouro?: string | null;
+          dimob_municipio_nome?: string | null;
           dimob_nome_empresarial?: string | null;
           dimob_numero?: string | null;
           dimob_tom_municipios?: Json;
