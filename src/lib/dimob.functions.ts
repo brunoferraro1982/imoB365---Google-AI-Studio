@@ -7,6 +7,7 @@ import { montarDimob, type DeclaranteDimob, type ResultadoDimob } from "@/lib/di
 import type { ContratoDimob } from "@/lib/dimobCalculo";
 import type { ContratoVendaDimob } from "@/lib/dimobIntermediacao";
 import { somenteDigitos } from "@/lib/dimobLeiaute";
+import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "@/lib/dimobOpcoes";
 
 // Gerador do arquivo DIMOB. Regras:
 // - tenant_id sempre derivado do perfil do usuário autenticado (nunca do cliente).
@@ -22,6 +23,25 @@ const uf = z
   .toUpperCase()
   .regex(/^[A-Z]{2}$/, "UF deve ter 2 letras");
 const codigoTom = z.string().regex(/^\d{4}$/, "Código TOM deve ter 4 dígitos");
+
+// Opções de execução: todas opcionais. Campo ausente usa o padrão (OPCOES_DIMOB_PADRAO).
+const opcoesSchema = z
+  .object({
+    dataR04: z.enum(["inicio", "assinatura"]).optional(),
+    comissaoR04: z.enum(["todas", "pagas"]).optional(),
+    tipoSitioR04: z.enum(["rural", "urbano"]).optional(),
+  })
+  .optional()
+  .nullable();
+
+/** Mescla as opções recebidas com o padrão. */
+function resolverOpcoes(recebidas: z.infer<typeof opcoesSchema>): OpcoesDimob {
+  return {
+    dataR04: recebidas?.dataR04 ?? OPCOES_DIMOB_PADRAO.dataR04,
+    comissaoR04: recebidas?.comissaoR04 ?? OPCOES_DIMOB_PADRAO.comissaoR04,
+    tipoSitioR04: recebidas?.tipoSitioR04 ?? OPCOES_DIMOB_PADRAO.tipoSitioR04,
+  };
+}
 
 const declaranteSchema = z.object({
   cnpj: z.string().refine((v) => somenteDigitos(v).length === 14, "CNPJ deve ter 14 dígitos"),
@@ -121,6 +141,7 @@ export const gerarDimob = createServerFn({ method: "POST" })
         ano: anoSchema,
         modo: modoSchema,
         reciboRetificadora: z.string().max(40).optional().nullable(),
+        opcoes: opcoesSchema,
       })
       .parse(input),
   )
@@ -128,6 +149,7 @@ export const gerarDimob = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const tenantId = await tenantDoUsuario(supabase, userId);
     const ano = data.ano;
+    const opcoes = resolverOpcoes(data.opcoes);
 
     const { data: tenant } = await supabase
       .from("tenants")
@@ -159,6 +181,8 @@ export const gerarDimob = createServerFn({ method: "POST" })
 
     // R04 (intermediação de venda): contratos de venda concluídos. Sem data_inicio entram só
     // para bloquear o arquivo, porque sem data não há como saber se são do ano.
+    // Prefiltro pela data_inicio. Se a data de assinatura virar coluna, este prefiltro
+    // precisa considerar a data escolhida na opção, senão contratos do ano ficam de fora.
     const { data: vendasRaw } = await supabase
       .from("contratos")
       .select("id,numero,status,data_inicio,valor,comissao_valor,imovel_id")
@@ -196,6 +220,7 @@ export const gerarDimob = createServerFn({ method: "POST" })
         tomMunicipios,
         contratos: [],
         vendas: [],
+        opcoes,
       });
     }
 
@@ -238,7 +263,7 @@ export const gerarDimob = createServerFn({ method: "POST" })
             .in("papel", ["comprador", "vendedor"]),
           supabase
             .from("comissoes")
-            .select("contrato_id,valor,status")
+            .select("contrato_id,valor,status,data_pagamento")
             .in("contrato_id", vendaIds)
             .eq("tenant_id", tenantId)
             .in("status", ["a_pagar", "paga"]),
@@ -338,7 +363,11 @@ export const gerarDimob = createServerFn({ method: "POST" })
         valor: v.valor === null ? null : Number(v.valor),
         comissoes: comissoesVenda
           .filter((c) => c.contrato_id === v.id)
-          .map((c) => Number(c.valor) || 0),
+          .map((c) => ({
+            valor: Number(c.valor) || 0,
+            status: c.status,
+            data_pagamento: c.data_pagamento,
+          })),
         comissao_valor: v.comissao_valor === null ? null : Number(v.comissao_valor),
         imovel: im
           ? {
@@ -362,5 +391,6 @@ export const gerarDimob = createServerFn({ method: "POST" })
       contratos: contratosDimob,
       vendas: vendasDimob,
       reciboRetificadora: data.reciboRetificadora?.trim() ? data.reciboRetificadora.trim() : null,
+      opcoes,
     });
   });

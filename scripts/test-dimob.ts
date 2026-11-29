@@ -33,6 +33,7 @@ import {
 import { montarDimob, chaveMunicipio, type EntradaDimob } from "../src/lib/dimobArquivo";
 import { ratear, calcularDimob, type ContratoDimob } from "../src/lib/dimobCalculo";
 import { calcularIntermediacoes, type ContratoVendaDimob } from "../src/lib/dimobIntermediacao";
+import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "../src/lib/dimobOpcoes";
 
 const DIMOB_FICTICIO_PATH = process.env.DIMOB_FICTICIO_PATH ?? "dimob-ficticio.txt";
 
@@ -684,7 +685,7 @@ const VENDA_OK: ContratoVendaDimob = {
   status: "ativo",
   data_inicio: "2025-03-15",
   valor: 500000,
-  comissoes: [25000],
+  comissoes: [{ valor: 25000, status: "paga", data_pagamento: "2025-03-20" }],
   comissao_valor: null,
   imovel: {
     endereco: "RUA DAS PALMEIRAS, 200 - JARDIM",
@@ -867,6 +868,139 @@ const VENDA_OK: ContratoVendaDimob = {
   );
   assert.ok(full.linhas.every((x) => x.linha.length === DIMOB_TAMANHOS[x.tipo]));
   console.log("ok R04 intermediação de venda: 323 posições, bloqueio, rateio e arquivo completo");
+}
+
+// 7f) Opções de execução do R04. Padrão = comportamento original; cada opção muda o arquivo.
+{
+  const base = { ano: ANO, modo: "bruto" as const, declarante, tomMunicipios: tom, contratos: [] };
+  const r04 = (texto: string) => texto.split("\r\n").find((l) => l.startsWith("R04")) ?? "";
+  const com = (o: Partial<OpcoesDimob>): OpcoesDimob => ({ ...OPCOES_DIMOB_PADRAO, ...o });
+
+  // Sem opções = padrão explícito: arquivo idêntico, byte a byte.
+  const semOpcoes = montarDimob({ ...base, vendas: [VENDA_OK] });
+  const padraoExplicito = montarDimob({ ...base, vendas: [VENDA_OK], opcoes: OPCOES_DIMOB_PADRAO });
+  assert.equal(semOpcoes.texto, padraoExplicito.texto, "padrão explícito = sem opções");
+
+  // 7f-1) Data do R04: início (padrão) x assinatura.
+  const comAssinatura = {
+    ...VENDA_OK,
+    id: "v-10",
+    numero: "VND010",
+    data_assinatura: "2025-03-20",
+  };
+  const dataInicio = montarDimob({ ...base, vendas: [comAssinatura] });
+  const dataAss = montarDimob({
+    ...base,
+    vendas: [comAssinatura],
+    opcoes: com({ dataR04: "assinatura" }),
+  });
+  assert.deepEqual(dataAss.erros, [], dataAss.erros.join(" | "));
+  assert.equal(r04(dataInicio.texto).slice(182, 190), "15032025", "padrão: data de início");
+  assert.equal(r04(dataAss.texto).slice(182, 190), "20032025", "assinatura: data de assinatura");
+  assert.notEqual(dataInicio.texto, dataAss.texto, "opção de data muda o arquivo");
+  assert.equal(r04(dataAss.texto).length, 323, "tamanho do R04 não muda");
+
+  // Assinatura no ano errado sai do arquivo sem erro (o ano passa a ser o da assinatura).
+  const assOutroAno = montarDimob({
+    ...base,
+    vendas: [{ ...comAssinatura, id: "v-11", numero: "VND011", data_assinatura: "2024-12-30" }],
+    opcoes: com({ dataR04: "assinatura" }),
+  });
+  assert.deepEqual(assOutroAno.erros, [], assOutroAno.erros.join(" | "));
+  assert.equal(assOutroAno.linhas.filter((x) => x.tipo === "R04").length, 0);
+
+  // Sem data de assinatura cadastrada: bloqueia por contrato com a mensagem oficial da tela.
+  const semAss = montarDimob({
+    ...base,
+    vendas: [VENDA_OK],
+    opcoes: com({ dataR04: "assinatura" }),
+  });
+  assert.ok(
+    semAss.erros.some(
+      (e) =>
+        e.includes("Contrato VND001") &&
+        e.includes("não disponível: contrato sem data de assinatura cadastrada"),
+    ),
+    semAss.erros.join(" | "),
+  );
+  assert.equal(semAss.linhas.filter((x) => x.tipo === "R04").length, 0, "não gera R04 sem a data");
+
+  // 7f-2) Comissão: todas (padrão) x somente pagas no ano.
+  const mistas = {
+    ...VENDA_OK,
+    id: "v-12",
+    numero: "VND012",
+    comissoes: [
+      { valor: 20000, status: "paga", data_pagamento: "2025-04-10" },
+      { valor: 5000, status: "a_pagar", data_pagamento: null },
+      { valor: 3000, status: "paga", data_pagamento: "2024-12-20" },
+    ],
+  };
+  const todas = montarDimob({ ...base, vendas: [mistas] });
+  const pagas = montarDimob({ ...base, vendas: [mistas], opcoes: com({ comissaoR04: "pagas" }) });
+  assert.equal(r04(todas.texto).slice(204, 218), "00000002800000", "padrão soma a_pagar + paga");
+  assert.equal(r04(pagas.texto).slice(204, 218), "00000002000000", "pagas: só paga em 2025");
+  assert.notEqual(todas.texto, pagas.texto, "opção de comissão muda o arquivo");
+  assert.equal(todas.intermediacao.comissao, 2800000);
+  assert.equal(pagas.intermediacao.comissao, 2000000);
+
+  // Pagas no ano, mas nenhuma paga: comissão 0,00 com aviso (não bloqueia).
+  const nadaPago = montarDimob({
+    ...base,
+    vendas: [
+      {
+        ...VENDA_OK,
+        id: "v-13",
+        numero: "VND013",
+        comissoes: [{ valor: 5000, status: "a_pagar", data_pagamento: null }],
+      },
+    ],
+    opcoes: com({ comissaoR04: "pagas" }),
+  });
+  assert.deepEqual(nadaPago.erros, [], nadaPago.erros.join(" | "));
+  assert.equal(r04(nadaPago.texto).slice(204, 218), "00000000000000");
+  assert.ok(nadaPago.avisos.some((a) => a.includes("nenhuma comissão paga em 2025")));
+
+  // Sem nenhuma comissão registrada: continua bloqueando, nos dois modos.
+  const semComissao = {
+    ...VENDA_OK,
+    id: "v-14",
+    numero: "VND014",
+    comissoes: [],
+    comissao_valor: 100,
+  };
+  const bloqPagas = montarDimob({
+    ...base,
+    vendas: [semComissao],
+    opcoes: com({ comissaoR04: "pagas" }),
+  });
+  assert.ok(
+    bloqPagas.erros.some(
+      (e) => e.includes("Contrato VND014") && e.includes("comissão não registrada"),
+    ),
+  );
+
+  // 7f-3) Sítio, chácara e fazenda: rural (padrão) x urbano. Apartamento não muda.
+  for (const tipo of ["sitio", "chacara", "fazenda"]) {
+    const imovelRural = { ...VENDA_OK.imovel!, tipo };
+    const rural = montarDimob({
+      ...base,
+      vendas: [{ ...VENDA_OK, id: "v-15", numero: "VND015", imovel: imovelRural }],
+    });
+    const urbano = montarDimob({
+      ...base,
+      vendas: [{ ...VENDA_OK, id: "v-15", numero: "VND015", imovel: imovelRural }],
+      opcoes: com({ tipoSitioR04: "urbano" }),
+    });
+    assert.equal(r04(rural.texto).slice(218, 219), "R", `${tipo} padrão = R`);
+    assert.equal(r04(urbano.texto).slice(218, 219), "U", `${tipo} urbano = U`);
+    assert.notEqual(rural.texto, urbano.texto, `${tipo}: opção muda o arquivo`);
+  }
+  const apto = montarDimob({ ...base, vendas: [VENDA_OK], opcoes: com({ tipoSitioR04: "rural" }) });
+  assert.equal(r04(apto.texto).slice(218, 219), "U", "apartamento continua U");
+  console.log(
+    "ok opções do R04: data (início x assinatura), comissão (todas x pagas), sítio (R x U)",
+  );
 }
 
 writeFileSync(DIMOB_FICTICIO_PATH, res.texto, { encoding: "latin1" });
