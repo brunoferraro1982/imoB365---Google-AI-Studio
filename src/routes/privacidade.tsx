@@ -26,7 +26,7 @@ function PrivacidadePage() {
       <main className="mx-auto max-w-3xl px-6 py-16">
         <h1 className="mb-2 text-4xl font-bold tracking-tight">Política de Privacidade</h1>
         <p className="mb-10 text-sm text-muted-foreground">
-          Última atualização: 21 de maio de 2026
+          Última atualização: 29 de novembro de 2026
         </p>
 
         <div className="space-y-8 text-foreground/90">
@@ -110,7 +110,36 @@ function PrivacidadePage() {
           </section>
 
           <section>
-            <h2 className="mb-3 text-2xl font-semibold">8. Contato</h2>
+            <h2 className="mb-3 text-2xl font-semibold">
+              8. Leitura automática de documentos (CNH e RG)
+            </h2>
+            <p>
+              Ao usar a função {'"Ler documento"'} no cadastro de locação, a imagem enviada é
+              processada pelo serviço de inteligência artificial do Google (Gemini), um provedor
+              externo. O objetivo é apenas extrair os dados visíveis do documento (nome, CPF, RG,
+              órgão emissor, data de nascimento, filiação e endereço) para preencher o formulário.
+            </p>
+            <p className="mt-2">
+              A função só é executada com o seu consentimento explícito, exigido a cada envio. A
+              imagem não é armazenada pelo imob365 após a leitura. Os dados extraídos só são
+              gravados se você revisar e salvar o cadastro.
+            </p>
+            <p className="mt-2">
+              Base legal: consentimento do titular (LGPD, art. 7º, I) e execução de contrato (art.
+              7º, V).
+            </p>
+            <p className="mt-2">
+              Encarregado pelo tratamento de dados: Bruno Ferraro. Para exercer seus direitos ou
+              tirar dúvidas, fale com o encarregado pelo canal de contato em{" "}
+              <a className="text-primary underline" href="/contato">
+                /contato
+              </a>
+              .
+            </p>
+          </section>
+
+          <section>
+            <h2 className="mb-3 text-2xl font-semibold">9. Contato</h2>
             <p>
               Para exercer seus direitos ou esclarecer dúvidas, contate nosso Encarregado pelo
               Tratamento de Dados (DPO) pelo e-mail{" "}
