@@ -38,6 +38,8 @@ export type AlertasLocacao = {
   recebimentos: {
     atrasadas: { quantidade: number; valor: number; contratos: number };
     aReceberMes: { quantidade: number; valor: number };
+    /** Parcelas em aberto com vencimento exatamente hoje (usado pelo briefing do dia). */
+    venceHoje: { quantidade: number; valor: number };
   };
   repasses: { pendentes: number; atrasados: number };
   reajustes: { atrasados: number; em60: number };
@@ -49,7 +51,7 @@ export type AlertasLocacao = {
 
 const PAGINA = 1000;
 
-function hojeSaoPaulo(): string {
+export function hojeSaoPaulo(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",
@@ -102,154 +104,166 @@ export const obterAlertasLocacao = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<AlertasLocacao> => {
     const { supabase, userId } = context;
     const tenantId = await resolverTenant(supabase, userId);
-
-    const hoje = hojeSaoPaulo();
-    const limite60 = addDias(hoje, 60);
-    const inicioMes = `${hoje.slice(0, 7)}-01`;
-    const fimMes = addDias(addMeses(inicioMes, 1), -1);
-    const mesAnterior = inicioMes;
-
-    const contratos = await lerTodas((de, ate) =>
-      supabase
-        .from("contratos")
-        .select("id,status,data_inicio,data_fim")
-        .eq("tenant_id", tenantId)
-        .eq("tipo", "locacao")
-        .order("id")
-        .range(de, ate),
-    );
-    const contratoPorId = new Map(contratos.map((c) => [c.id, c]));
-
-    // Parcelas em aberto de contratos de locação (filtro por contrato feito em memória).
-    const parcelas = (
-      await lerTodas((de, ate) =>
-        supabase
-          .from("contrato_parcelas")
-          .select("id,contrato_id,valor,data_vencimento,status")
-          .eq("tenant_id", tenantId)
-          .in("status", ["pendente", "atrasado"])
-          .order("id")
-          .range(de, ate),
-      )
-    ).filter((p) => contratoPorId.has(p.contrato_id));
-
-    const parcelasAtrasadas = parcelas.filter((p) => p.data_vencimento < hoje);
-    const parcelasNoMes = parcelas.filter(
-      (p) => p.data_vencimento >= hoje && p.data_vencimento <= fimMes,
-    );
-    const somaValor = (lista: { valor: number }[]) =>
-      Math.round(lista.reduce((acc, p) => acc + Number(p.valor || 0), 0) * 100) / 100;
-
-    const repasses = await lerTodas((de, ate) =>
-      supabase
-        .from("locacao_repasses")
-        .select("id,status,mes_referencia")
-        .eq("tenant_id", tenantId)
-        .neq("status", "repassado")
-        .order("id")
-        .range(de, ate),
-    );
-
-    const reajustes = await lerTodas((de, ate) =>
-      supabase
-        .from("locacao_reajustes")
-        .select("id,contrato_id,proximo_reajuste")
-        .eq("tenant_id", tenantId)
-        .order("id")
-        .range(de, ate),
-    );
-    const reajustePorContrato = new Map(reajustes.map((r) => [r.contrato_id, r]));
-
-    const garantias = await lerTodas((de, ate) =>
-      supabase
-        .from("locacao_garantias")
-        .select("id,tipo,vencimento")
-        .eq("tenant_id", tenantId)
-        .eq("ativo", true)
-        .order("id")
-        .range(de, ate),
-    );
-
-    const ids = {
-      atrasadas: new Set<string>(),
-      aReceberMes: new Set<string>(),
-      reajusteAtrasado: new Set<string>(),
-      reajuste60: new Set<string>(),
-      renovacaoVencida: new Set<string>(),
-      venc60: new Set<string>(),
-    };
-
-    for (const p of parcelasAtrasadas) ids.atrasadas.add(p.contrato_id);
-    for (const p of parcelasNoMes) ids.aReceberMes.add(p.contrato_id);
-
-    let reajustesAtrasados = 0;
-    let reajustes60 = 0;
-    let renovacoesVencidas = 0;
-    let renovacoes60 = 0;
-
-    for (const c of contratos) {
-      if (c.status !== "ativo") continue;
-
-      // Reajuste: linha de locacao_reajustes; sem ela, aniversário do contrato (só para "em 60 dias").
-      const linha = reajustePorContrato.get(c.id);
-      if (linha?.proximo_reajuste) {
-        if (linha.proximo_reajuste < hoje) {
-          reajustesAtrasados++;
-          ids.reajusteAtrasado.add(c.id);
-        } else if (linha.proximo_reajuste <= limite60) {
-          reajustes60++;
-          ids.reajuste60.add(c.id);
-        }
-      } else {
-        const aniversario = proximoAniversario(c.data_inicio, hoje);
-        if (aniversario && aniversario <= limite60) {
-          reajustes60++;
-          ids.reajuste60.add(c.id);
-        }
-      }
-
-      // Renovação: data_fim do contrato ativo.
-      if (c.data_fim) {
-        if (c.data_fim < hoje) {
-          renovacoesVencidas++;
-          ids.renovacaoVencida.add(c.id);
-        } else if (c.data_fim <= limite60) {
-          renovacoes60++;
-          ids.venc60.add(c.id);
-        }
-      }
-    }
-
-    const porTipo: Record<string, number> = {};
-    let garantiasVencidas = 0;
-    for (const g of garantias) {
-      porTipo[g.tipo] = (porTipo[g.tipo] ?? 0) + 1;
-      if (g.vencimento && g.vencimento < hoje) garantiasVencidas++;
-    }
-
-    const repassesAtrasados = repasses.filter((r) => r.mes_referencia < mesAnterior).length;
-
-    return {
-      hoje,
-      recebimentos: {
-        atrasadas: {
-          quantidade: parcelasAtrasadas.length,
-          valor: somaValor(parcelasAtrasadas),
-          contratos: ids.atrasadas.size,
-        },
-        aReceberMes: { quantidade: parcelasNoMes.length, valor: somaValor(parcelasNoMes) },
-      },
-      repasses: { pendentes: repasses.length, atrasados: repassesAtrasados },
-      reajustes: { atrasados: reajustesAtrasados, em60: reajustes60 },
-      renovacoes: { vencidas: renovacoesVencidas, em60: renovacoes60 },
-      garantias: { ativas: garantias.length, vencidas: garantiasVencidas, porTipo },
-      contratosPorFiltro: {
-        atrasadas: [...ids.atrasadas],
-        aReceberMes: [...ids.aReceberMes],
-        reajusteAtrasado: [...ids.reajusteAtrasado],
-        reajuste60: [...ids.reajuste60],
-        renovacaoVencida: [...ids.renovacaoVencida],
-        venc60: [...ids.venc60],
-      },
-    };
+    return calcularAlertasLocacao(supabase, tenantId);
   });
+
+/**
+ * Calcula os alertas de locação de um tenant já autorizado.
+ * Não checa permissão: quem chama deve ter validado antes (ver obterAlertasLocacao).
+ */
+export async function calcularAlertasLocacao(
+  supabase: SupabaseClient<Database>,
+  tenantId: string,
+): Promise<AlertasLocacao> {
+  const hoje = hojeSaoPaulo();
+  const limite60 = addDias(hoje, 60);
+  const inicioMes = `${hoje.slice(0, 7)}-01`;
+  const fimMes = addDias(addMeses(inicioMes, 1), -1);
+  const mesAnterior = inicioMes;
+
+  const contratos = await lerTodas((de, ate) =>
+    supabase
+      .from("contratos")
+      .select("id,status,data_inicio,data_fim")
+      .eq("tenant_id", tenantId)
+      .eq("tipo", "locacao")
+      .order("id")
+      .range(de, ate),
+  );
+  const contratoPorId = new Map(contratos.map((c) => [c.id, c]));
+
+  // Parcelas em aberto de contratos de locação (filtro por contrato feito em memória).
+  const parcelas = (
+    await lerTodas((de, ate) =>
+      supabase
+        .from("contrato_parcelas")
+        .select("id,contrato_id,valor,data_vencimento,status")
+        .eq("tenant_id", tenantId)
+        .in("status", ["pendente", "atrasado"])
+        .order("id")
+        .range(de, ate),
+    )
+  ).filter((p) => contratoPorId.has(p.contrato_id));
+
+  const parcelasAtrasadas = parcelas.filter((p) => p.data_vencimento < hoje);
+  const parcelasNoMes = parcelas.filter(
+    (p) => p.data_vencimento >= hoje && p.data_vencimento <= fimMes,
+  );
+  const parcelasHoje = parcelas.filter((p) => p.data_vencimento === hoje);
+  const somaValor = (lista: { valor: number }[]) =>
+    Math.round(lista.reduce((acc, p) => acc + Number(p.valor || 0), 0) * 100) / 100;
+
+  const repasses = await lerTodas((de, ate) =>
+    supabase
+      .from("locacao_repasses")
+      .select("id,status,mes_referencia")
+      .eq("tenant_id", tenantId)
+      .neq("status", "repassado")
+      .order("id")
+      .range(de, ate),
+  );
+
+  const reajustes = await lerTodas((de, ate) =>
+    supabase
+      .from("locacao_reajustes")
+      .select("id,contrato_id,proximo_reajuste")
+      .eq("tenant_id", tenantId)
+      .order("id")
+      .range(de, ate),
+  );
+  const reajustePorContrato = new Map(reajustes.map((r) => [r.contrato_id, r]));
+
+  const garantias = await lerTodas((de, ate) =>
+    supabase
+      .from("locacao_garantias")
+      .select("id,tipo,vencimento")
+      .eq("tenant_id", tenantId)
+      .eq("ativo", true)
+      .order("id")
+      .range(de, ate),
+  );
+
+  const ids = {
+    atrasadas: new Set<string>(),
+    aReceberMes: new Set<string>(),
+    reajusteAtrasado: new Set<string>(),
+    reajuste60: new Set<string>(),
+    renovacaoVencida: new Set<string>(),
+    venc60: new Set<string>(),
+  };
+
+  for (const p of parcelasAtrasadas) ids.atrasadas.add(p.contrato_id);
+  for (const p of parcelasNoMes) ids.aReceberMes.add(p.contrato_id);
+
+  let reajustesAtrasados = 0;
+  let reajustes60 = 0;
+  let renovacoesVencidas = 0;
+  let renovacoes60 = 0;
+
+  for (const c of contratos) {
+    if (c.status !== "ativo") continue;
+
+    // Reajuste: linha de locacao_reajustes; sem ela, aniversário do contrato (só para "em 60 dias").
+    const linha = reajustePorContrato.get(c.id);
+    if (linha?.proximo_reajuste) {
+      if (linha.proximo_reajuste < hoje) {
+        reajustesAtrasados++;
+        ids.reajusteAtrasado.add(c.id);
+      } else if (linha.proximo_reajuste <= limite60) {
+        reajustes60++;
+        ids.reajuste60.add(c.id);
+      }
+    } else {
+      const aniversario = proximoAniversario(c.data_inicio, hoje);
+      if (aniversario && aniversario <= limite60) {
+        reajustes60++;
+        ids.reajuste60.add(c.id);
+      }
+    }
+
+    // Renovação: data_fim do contrato ativo.
+    if (c.data_fim) {
+      if (c.data_fim < hoje) {
+        renovacoesVencidas++;
+        ids.renovacaoVencida.add(c.id);
+      } else if (c.data_fim <= limite60) {
+        renovacoes60++;
+        ids.venc60.add(c.id);
+      }
+    }
+  }
+
+  const porTipo: Record<string, number> = {};
+  let garantiasVencidas = 0;
+  for (const g of garantias) {
+    porTipo[g.tipo] = (porTipo[g.tipo] ?? 0) + 1;
+    if (g.vencimento && g.vencimento < hoje) garantiasVencidas++;
+  }
+
+  const repassesAtrasados = repasses.filter((r) => r.mes_referencia < mesAnterior).length;
+
+  return {
+    hoje,
+    recebimentos: {
+      atrasadas: {
+        quantidade: parcelasAtrasadas.length,
+        valor: somaValor(parcelasAtrasadas),
+        contratos: ids.atrasadas.size,
+      },
+      aReceberMes: { quantidade: parcelasNoMes.length, valor: somaValor(parcelasNoMes) },
+      venceHoje: { quantidade: parcelasHoje.length, valor: somaValor(parcelasHoje) },
+    },
+    repasses: { pendentes: repasses.length, atrasados: repassesAtrasados },
+    reajustes: { atrasados: reajustesAtrasados, em60: reajustes60 },
+    renovacoes: { vencidas: renovacoesVencidas, em60: renovacoes60 },
+    garantias: { ativas: garantias.length, vencidas: garantiasVencidas, porTipo },
+    contratosPorFiltro: {
+      atrasadas: [...ids.atrasadas],
+      aReceberMes: [...ids.aReceberMes],
+      reajusteAtrasado: [...ids.reajusteAtrasado],
+      reajuste60: [...ids.reajuste60],
+      renovacaoVencida: [...ids.renovacaoVencida],
+      venc60: [...ids.venc60],
+    },
+  };
+}
