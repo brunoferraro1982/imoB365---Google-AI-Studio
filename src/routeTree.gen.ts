@@ -82,6 +82,7 @@ import { Route as ApiSitemapDotxmlRouteImport } from './routes/api/sitemap[.]xml
 import { Route as AjudaNotaFiscalRouteImport } from './routes/ajuda.nota-fiscal'
 import { Route as AjudaFacebookInstagramRouteImport } from './routes/ajuda.facebook-instagram'
 import { Route as AjudaDocusignRouteImport } from './routes/ajuda.docusign'
+import { Route as AjudaDimobRouteImport } from './routes/ajuda.dimob'
 import { Route as AjudaCanvaRouteImport } from './routes/ajuda.canva'
 import { Route as AdminVitrineParceirosRouteImport } from './routes/admin.vitrine-parceiros'
 import { Route as AdminTenantsRouteImport } from './routes/admin.tenants'
@@ -96,6 +97,7 @@ import { Route as AdminGoogleAdsRouteImport } from './routes/admin.google-ads'
 import { Route as AdminFlagsRouteImport } from './routes/admin.flags'
 import { Route as AdminFaturamentoRouteImport } from './routes/admin.faturamento'
 import { Route as AdminEmailsRouteImport } from './routes/admin.emails'
+import { Route as AdminDimobMunicipiosRouteImport } from './routes/admin.dimob-municipios'
 import { Route as AdminConstrutorasRouteImport } from './routes/admin.construtoras'
 import { Route as AdminBlogRouteImport } from './routes/admin.blog'
 import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
@@ -230,6 +232,7 @@ import { Route as ApiPublicCronStatusCleanupRouteImport } from './routes/api.pub
 import { Route as ApiPublicCronStatusCheckRouteImport } from './routes/api.public.cron.status-check'
 import { Route as ApiPublicCronSnapshotRouteImport } from './routes/api/public/cron.snapshot'
 import { Route as ApiPublicCronReguaCobrancaRouteImport } from './routes/api.public.cron.regua-cobranca'
+import { Route as ApiPublicCronPlanosInadimplenciaRouteImport } from './routes/api.public.cron.planos-inadimplencia'
 import { Route as ApiPublicCronInadimplenciaRouteImport } from './routes/api.public.cron.inadimplencia'
 import { Route as ApiPublicCronGerarRepassesRouteImport } from './routes/api.public.cron.gerar-repasses'
 import { Route as ApiPublicCronGerarCobrancasMercadopagoRouteImport } from './routes/api.public.cron.gerar-cobrancas-mercadopago'
@@ -617,6 +620,11 @@ const AjudaDocusignRoute = AjudaDocusignRouteImport.update({
   path: '/ajuda/docusign',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AjudaDimobRoute = AjudaDimobRouteImport.update({
+  id: '/ajuda/dimob',
+  path: '/ajuda/dimob',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AjudaCanvaRoute = AjudaCanvaRouteImport.update({
   id: '/ajuda/canva',
   path: '/ajuda/canva',
@@ -685,6 +693,11 @@ const AdminFaturamentoRoute = AdminFaturamentoRouteImport.update({
 const AdminEmailsRoute = AdminEmailsRouteImport.update({
   id: '/emails',
   path: '/emails',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDimobMunicipiosRoute = AdminDimobMunicipiosRouteImport.update({
+  id: '/dimob-municipios',
+  path: '/dimob-municipios',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminConstrutorasRoute = AdminConstrutorasRouteImport.update({
@@ -1401,6 +1414,12 @@ const ApiPublicCronReguaCobrancaRoute =
     path: '/api/public/cron/regua-cobranca',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronPlanosInadimplenciaRoute =
+  ApiPublicCronPlanosInadimplenciaRouteImport.update({
+    id: '/api/public/cron/planos-inadimplencia',
+    path: '/api/public/cron/planos-inadimplencia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronInadimplenciaRoute =
   ApiPublicCronInadimplenciaRouteImport.update({
     id: '/api/public/cron/inadimplencia',
@@ -1558,6 +1577,7 @@ export interface FileRoutesByFullPath {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/construtoras': typeof AdminConstrutorasRoute
+  '/admin/dimob-municipios': typeof AdminDimobMunicipiosRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/faturamento': typeof AdminFaturamentoRoute
   '/admin/flags': typeof AdminFlagsRoute
@@ -1572,6 +1592,7 @@ export interface FileRoutesByFullPath {
   '/admin/tenants': typeof AdminTenantsRoute
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
+  '/ajuda/dimob': typeof AjudaDimobRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -1711,6 +1732,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -1798,6 +1820,7 @@ export interface FileRoutesByTo {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/construtoras': typeof AdminConstrutorasRoute
+  '/admin/dimob-municipios': typeof AdminDimobMunicipiosRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/faturamento': typeof AdminFaturamentoRoute
   '/admin/flags': typeof AdminFlagsRoute
@@ -1812,6 +1835,7 @@ export interface FileRoutesByTo {
   '/admin/tenants': typeof AdminTenantsRoute
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
+  '/ajuda/dimob': typeof AjudaDimobRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -1948,6 +1972,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -2039,6 +2064,7 @@ export interface FileRoutesById {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/construtoras': typeof AdminConstrutorasRoute
+  '/admin/dimob-municipios': typeof AdminDimobMunicipiosRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/faturamento': typeof AdminFaturamentoRoute
   '/admin/flags': typeof AdminFlagsRoute
@@ -2053,6 +2079,7 @@ export interface FileRoutesById {
   '/admin/tenants': typeof AdminTenantsRoute
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
+  '/ajuda/dimob': typeof AjudaDimobRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -2192,6 +2219,7 @@ export interface FileRoutesById {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -2284,6 +2312,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/blog'
     | '/admin/construtoras'
+    | '/admin/dimob-municipios'
     | '/admin/emails'
     | '/admin/faturamento'
     | '/admin/flags'
@@ -2298,6 +2327,7 @@ export interface FileRouteTypes {
     | '/admin/tenants'
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
+    | '/ajuda/dimob'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -2437,6 +2467,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -2524,6 +2555,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/blog'
     | '/admin/construtoras'
+    | '/admin/dimob-municipios'
     | '/admin/emails'
     | '/admin/faturamento'
     | '/admin/flags'
@@ -2538,6 +2570,7 @@ export interface FileRouteTypes {
     | '/admin/tenants'
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
+    | '/ajuda/dimob'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -2674,6 +2707,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -2764,6 +2798,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/blog'
     | '/admin/construtoras'
+    | '/admin/dimob-municipios'
     | '/admin/emails'
     | '/admin/faturamento'
     | '/admin/flags'
@@ -2778,6 +2813,7 @@ export interface FileRouteTypes {
     | '/admin/tenants'
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
+    | '/ajuda/dimob'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -2917,6 +2953,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -3006,6 +3043,7 @@ export interface RootRouteChildren {
   StatusRoute: typeof StatusRoute
   TermosRoute: typeof TermosRoute
   AjudaCanvaRoute: typeof AjudaCanvaRoute
+  AjudaDimobRoute: typeof AjudaDimobRoute
   AjudaDocusignRoute: typeof AjudaDocusignRoute
   AjudaFacebookInstagramRoute: typeof AjudaFacebookInstagramRoute
   AjudaNotaFiscalRoute: typeof AjudaNotaFiscalRoute
@@ -3042,6 +3080,7 @@ export interface RootRouteChildren {
   ApiPublicCronGerarCobrancasMercadopagoRoute: typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   ApiPublicCronGerarRepassesRoute: typeof ApiPublicCronGerarRepassesRoute
   ApiPublicCronInadimplenciaRoute: typeof ApiPublicCronInadimplenciaRoute
+  ApiPublicCronPlanosInadimplenciaRoute: typeof ApiPublicCronPlanosInadimplenciaRoute
   ApiPublicCronReguaCobrancaRoute: typeof ApiPublicCronReguaCobrancaRoute
   ApiPublicCronSnapshotRoute: typeof ApiPublicCronSnapshotRoute
   ApiPublicCronStatusCheckRoute: typeof ApiPublicCronStatusCheckRoute
@@ -3586,6 +3625,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AjudaDocusignRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ajuda/dimob': {
+      id: '/ajuda/dimob'
+      path: '/ajuda/dimob'
+      fullPath: '/ajuda/dimob'
+      preLoaderRoute: typeof AjudaDimobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ajuda/canva': {
       id: '/ajuda/canva'
       path: '/ajuda/canva'
@@ -3682,6 +3728,13 @@ declare module '@tanstack/react-router' {
       path: '/emails'
       fullPath: '/admin/emails'
       preLoaderRoute: typeof AdminEmailsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/dimob-municipios': {
+      id: '/admin/dimob-municipios'
+      path: '/dimob-municipios'
+      fullPath: '/admin/dimob-municipios'
+      preLoaderRoute: typeof AdminDimobMunicipiosRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/construtoras': {
@@ -4622,6 +4675,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronReguaCobrancaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/planos-inadimplencia': {
+      id: '/api/public/cron/planos-inadimplencia'
+      path: '/api/public/cron/planos-inadimplencia'
+      fullPath: '/api/public/cron/planos-inadimplencia'
+      preLoaderRoute: typeof ApiPublicCronPlanosInadimplenciaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/inadimplencia': {
       id: '/api/public/cron/inadimplencia'
       path: '/api/public/cron/inadimplencia'
@@ -4769,6 +4829,7 @@ interface AdminRouteChildren {
   AdminAuditoriaRoute: typeof AdminAuditoriaRoute
   AdminBlogRoute: typeof AdminBlogRoute
   AdminConstrutorasRoute: typeof AdminConstrutorasRoute
+  AdminDimobMunicipiosRoute: typeof AdminDimobMunicipiosRoute
   AdminEmailsRoute: typeof AdminEmailsRoute
   AdminFaturamentoRoute: typeof AdminFaturamentoRoute
   AdminFlagsRoute: typeof AdminFlagsRoute
@@ -4794,6 +4855,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditoriaRoute: AdminAuditoriaRoute,
   AdminBlogRoute: AdminBlogRoute,
   AdminConstrutorasRoute: AdminConstrutorasRoute,
+  AdminDimobMunicipiosRoute: AdminDimobMunicipiosRoute,
   AdminEmailsRoute: AdminEmailsRoute,
   AdminFaturamentoRoute: AdminFaturamentoRoute,
   AdminFlagsRoute: AdminFlagsRoute,
@@ -5153,6 +5215,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatusRoute: StatusRoute,
   TermosRoute: TermosRoute,
   AjudaCanvaRoute: AjudaCanvaRoute,
+  AjudaDimobRoute: AjudaDimobRoute,
   AjudaDocusignRoute: AjudaDocusignRoute,
   AjudaFacebookInstagramRoute: AjudaFacebookInstagramRoute,
   AjudaNotaFiscalRoute: AjudaNotaFiscalRoute,
@@ -5190,6 +5253,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronGerarCobrancasMercadopagoRoute,
   ApiPublicCronGerarRepassesRoute: ApiPublicCronGerarRepassesRoute,
   ApiPublicCronInadimplenciaRoute: ApiPublicCronInadimplenciaRoute,
+  ApiPublicCronPlanosInadimplenciaRoute: ApiPublicCronPlanosInadimplenciaRoute,
   ApiPublicCronReguaCobrancaRoute: ApiPublicCronReguaCobrancaRoute,
   ApiPublicCronSnapshotRoute: ApiPublicCronSnapshotRoute,
   ApiPublicCronStatusCheckRoute: ApiPublicCronStatusCheckRoute,

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { gerarContratoLocacao } from "@/lib/locacaoContrato.functions";
+import { criarImovelELocacao } from "@/lib/locacaoCriacao.functions";
+import { MSG_EDICAO_IMOVEL_NOVO_BLOQUEADO, podeCadastrarImovelNovo } from "@/lib/locacaoImovelModo";
 import type { Lacuna } from "@/lib/locacaoContrato";
 import { regerarBoletosLocacao } from "@/lib/cobranca-locacao.functions";
 import {
@@ -46,7 +48,6 @@ type ContratoParteInsert = Database["public"]["Tables"]["contrato_partes"]["Inse
 type ContratoParteUpdate = Database["public"]["Tables"]["contrato_partes"]["Update"];
 type ContratoLinha = Database["public"]["Tables"]["contratos"]["Row"];
 type ParteLinha = Database["public"]["Tables"]["contrato_partes"]["Row"];
-type ImovelInsertGerado = Database["public"]["Tables"]["imoveis"]["Insert"];
 
 export type TaxaAdicional = { descricao: string; valor: number };
 
@@ -1302,9 +1303,46 @@ async function sincronizarGarantia(
   return error?.message ?? null;
 }
 
-// Gera as parcelas de aluguel a partir do número informado (1 na criação; o próximo na edição).
-// Só cria os números que ainda não existem; nunca apaga nem recria parcelas já gravadas.
+// Linhas das parcelas de aluguel a partir do número inicial (função pura, sem I/O).
 // valor (cobrado) = valor_base (aluguel) + encargos incluídos. Ver calcularCobranca em locacaoEncargos.ts.
+type LinhaParcela = {
+  numero: number;
+  valor: number;
+  valor_base: number;
+  encargos_incluidos: number;
+  encargos_detalhe: ReturnType<typeof calcularCobranca>["detalhe"];
+  data_vencimento: string;
+};
+
+function montarLinhasParcelas(
+  dados: {
+    valor: number;
+    data_inicio: string;
+    dia_vencimento: number;
+    prazo_meses: number;
+    encargos: EncargoItem[];
+  },
+  numeroInicial: number,
+): LinhaParcela[] {
+  if (numeroInicial > dados.prazo_meses) return [];
+  const vencimentos = vencimentosParcelas(
+    dados.data_inicio,
+    dados.dia_vencimento,
+    dados.prazo_meses,
+  ).slice(numeroInicial - 1);
+  const composicao = calcularCobranca(dados.valor, dados.encargos);
+  return vencimentos.map((data_vencimento, i) => ({
+    numero: numeroInicial + i,
+    valor: composicao.valor_cobrado,
+    valor_base: composicao.valor_base,
+    encargos_incluidos: composicao.encargos_incluidos,
+    encargos_detalhe: composicao.detalhe,
+    data_vencimento,
+  }));
+}
+
+// Gera as parcelas de aluguel a partir do número informado (o próximo na edição).
+// Só cria os números que ainda não existem; nunca apaga nem recria parcelas já gravadas.
 async function criarParcelasLocacao(
   contratoId: string,
   tenantId: string,
@@ -1317,27 +1355,15 @@ async function criarParcelasLocacao(
   },
   numeroInicial: number,
 ): Promise<string | null> {
-  if (numeroInicial > dados.prazo_meses) return null;
-  const vencimentos = vencimentosParcelas(
-    dados.data_inicio,
-    dados.dia_vencimento,
-    dados.prazo_meses,
-  ).slice(numeroInicial - 1);
-  const composicao = calcularCobranca(dados.valor, dados.encargos);
-  const linhas: Database["public"]["Tables"]["contrato_parcelas"]["Insert"][] = vencimentos.map(
-    (data_vencimento, i) => ({
+  const linhas: Database["public"]["Tables"]["contrato_parcelas"]["Insert"][] =
+    montarLinhasParcelas(dados, numeroInicial).map((l) => ({
+      ...l,
       tenant_id: tenantId,
       contrato_id: contratoId,
-      numero: numeroInicial + i,
       tipo: "parcela",
       status: "pendente",
-      valor: composicao.valor_cobrado,
-      valor_base: composicao.valor_base,
-      encargos_incluidos: composicao.encargos_incluidos,
-      encargos_detalhe: composicao.detalhe,
-      data_vencimento,
-    }),
-  );
+    }));
+  if (linhas.length === 0) return null;
   const { error } = await supabase.from("contrato_parcelas").insert(linhas);
   return error?.message ?? null;
 }
@@ -1702,6 +1728,8 @@ function FormularioLocacao(props: FormularioProps) {
   // Plano de recálculo aguardando confirmação do usuário (edição com parcelas a vencer alteradas).
   const [recalculoPendente, setRecalculoPendente] = useState<ItemRecalculo[] | null>(null);
   const editando = modo === "editar";
+  // Imóvel novo só existe na criação; na edição a etapa Imóvel só troca por imóvel existente.
+  const imovelNovoVisivel = podeCadastrarImovelNovo(modo) && form.imovel_modo === "novo";
   const contratoIdAtual = props.modo === "editar" ? props.contratoId : null;
 
   useEffect(() => {
@@ -1958,51 +1986,6 @@ function FormularioLocacao(props: FormularioProps) {
 
     setSaving(true);
 
-    // Imóvel novo é gravado primeiro; se o contrato falhar, ele é removido.
-    let imovelCriadoId: string | null = null;
-    let imovelId: string;
-    if (rImovel.data.modo === "novo") {
-      const n = rImovel.data.novo_imovel;
-      const titulo = `${TIPO_LABEL[n.tipo]} – ${n.logradouro}, ${n.numero} – ${n.bairro}`;
-      const imovelPayload: ImovelInsertGerado = {
-        tenant_id: tenantId,
-        created_by: user.id,
-        titulo,
-        slug: `${slugify(titulo)}-${Date.now().toString(36)}`,
-        tipo: n.tipo,
-        finalidade: "aluguel",
-        status: "ativo",
-        publicado: false,
-        endereco_logradouro: n.logradouro,
-        endereco_numero: n.numero,
-        endereco_complemento: n.complemento || null,
-        endereco_bairro: n.bairro,
-        endereco_cidade: n.cidade,
-        endereco_uf: n.uf.toUpperCase(),
-        endereco_cep: n.cep || null,
-        quartos: n.quartos === "" ? null : Number(n.quartos),
-        banheiros: n.banheiros === "" ? null : Number(n.banheiros),
-        caracteristicas: caracteristicasDe(n),
-      };
-      const { data: imovelNovo, error: errImovel } = await supabase
-        .from("imoveis")
-        .insert(imovelPayload)
-        .select("id")
-        .single();
-      if (errImovel || !imovelNovo) {
-        setSaving(false);
-        return toast.error("Não foi possível cadastrar o imóvel: " + (errImovel?.message ?? ""));
-      }
-      imovelCriadoId = imovelNovo.id;
-      imovelId = imovelNovo.id;
-    } else {
-      imovelId = rImovel.data.imovel_id;
-    }
-
-    const desfazerImovel = async () => {
-      if (imovelCriadoId) await supabase.from("imoveis").delete().eq("id", imovelCriadoId);
-    };
-
     // Campos do contrato comuns ao cadastro e à edição.
     const camposContrato = {
       valor: v.aluguel,
@@ -2022,68 +2005,84 @@ function FormularioLocacao(props: FormularioProps) {
       indice_reajuste: v.indice_reajuste,
       ...comissaoDe(v.aluguel, v.comissao_retida, v.comissao_percentual),
     };
+    // Edição não cadastra imóvel novo: só troca para um imóvel já existente.
+    if (rImovel.data.modo === "novo" && !podeCadastrarImovelNovo(modo)) {
+      setSaving(false);
+      return toast.error(MSG_EDICAO_IMOVEL_NOVO_BLOQUEADO);
+    }
+
     if (modo === "novo") {
-      const contratoPayload: ContratoInsertLocacao = {
-        ...camposContrato,
-        tenant_id: tenantId,
-        tipo: "locacao",
-        status: "rascunho",
-        imovel_id: imovelId,
-        created_by: user.id,
-      };
+      // Criação atômica: imóvel (se novo), locação, partes, garantia e parcelas gravados numa
+      // única transação no servidor. Se qualquer etapa falhar, nada é gravado (sem imóvel órfão).
+      const imovelNovo =
+        rImovel.data.modo === "novo"
+          ? (() => {
+              const n = rImovel.data.novo_imovel;
+              const titulo = `${TIPO_LABEL[n.tipo]} – ${n.logradouro}, ${n.numero} – ${n.bairro}`;
+              return {
+                titulo,
+                slug: `${slugify(titulo)}-${Date.now().toString(36)}`,
+                tipo: n.tipo,
+                endereco_logradouro: n.logradouro,
+                endereco_numero: n.numero,
+                endereco_complemento: n.complemento || null,
+                endereco_bairro: n.bairro,
+                endereco_cidade: n.cidade,
+                endereco_uf: n.uf.toUpperCase(),
+                endereco_cep: n.cep || null,
+                quartos: n.quartos === "" ? null : Number(n.quartos),
+                banheiros: n.banheiros === "" ? null : Number(n.banheiros),
+                caracteristicas: caracteristicasDe(n),
+              };
+            })()
+          : undefined;
 
-      const { data: contrato, error } = await supabase
-        .from("contratos")
-        // Cast restrito: o insert gerado rejeita as colunas de locação ainda ausentes em types.ts.
-        .insert(contratoPayload as ContratoInsertGerado)
-        .select("id")
-        .single();
-      if (error || !contrato) {
-        await desfazerImovel();
+      const garantiaPayload =
+        v.garantia.tipo === "nenhuma"
+          ? null
+          : { tipo: v.garantia.tipo, ...dadosGarantia(v.garantia) };
+
+      try {
+        const { contratoId } = await criarImovelELocacao({
+          data: {
+            tenantId,
+            imovel: imovelNovo,
+            imovelId: rImovel.data.modo === "existente" ? rImovel.data.imovel_id : undefined,
+            contrato: camposContrato,
+            partes: [
+              { papel: "locador", ...dadosParte(locador) },
+              ...(locador.representado
+                ? [{ papel: "procurador" as const, ...dadosProcurador(locador.procurador) }]
+                : []),
+              { papel: "locatario", ...dadosLocatario(locatario) },
+            ],
+            garantia: garantiaPayload,
+            parcelas: montarLinhasParcelas(parcelasBase, 1),
+          },
+        });
+
         setSaving(false);
-        return toast.error(error?.message ?? "Erro ao criar locação");
-      }
-
-      const base = { tenant_id: tenantId, contrato_id: contrato.id };
-      const partes: ParteInsertCompleta[] = [
-        { ...base, papel: "locador", ...dadosParte(locador) },
-        ...(locador.representado
-          ? [{ ...base, papel: "procurador" as const, ...dadosProcurador(locador.procurador) }]
-          : []),
-        { ...base, papel: "locatario", ...dadosLocatario(locatario) },
-      ];
-
-      const { error: errPartes } = await supabase
-        .from("contrato_partes")
-        // Cast restrito: data_nascimento e creci ainda não estão em types.ts.
-        .insert(partes as ContratoParteInsert[]);
-      if (errPartes) {
-        // Sem as partes a locação fica incompleta: desfaz o contrato e o imóvel recém-criado.
-        await supabase.from("contratos").delete().eq("id", contrato.id);
-        await desfazerImovel();
+        toast.success("Locação cadastrada");
+        await gerarRascunhoContrato(contratoId);
+        navigate({ to: "/app/locacao" });
+      } catch (err) {
         setSaving(false);
-        return toast.error("Não foi possível salvar as partes: " + errPartes.message);
-      }
-
-      // Garantia e parcelas: se falhar, desfaz a locação inteira (contrato e partes caem em cascata).
-      const erroComplementos =
-        (await sincronizarGarantia(contrato.id, tenantId, v.garantia, undefined)) ??
-        (await criarParcelasLocacao(contrato.id, tenantId, parcelasBase, 1));
-      if (erroComplementos) {
-        await supabase.from("contratos").delete().eq("id", contrato.id);
-        await desfazerImovel();
-        setSaving(false);
-        return toast.error(
-          "Não foi possível salvar a garantia ou as parcelas: " + erroComplementos,
+        toast.error(
+          "Não foi possível cadastrar a locação: " +
+            (err instanceof Error ? err.message : "erro desconhecido") +
+            ". Nada foi gravado.",
         );
       }
-
-      setSaving(false);
-      toast.success("Locação cadastrada");
-      await gerarRascunhoContrato(contrato.id);
-      navigate({ to: "/app/locacao" });
       return;
     }
+
+    // Edição: só troca para imóvel já cadastrado (cadastro de imóvel novo não existe nesta tela).
+    const escolhaImovel = rImovel.data;
+    if (escolhaImovel.modo !== "existente") {
+      setSaving(false);
+      return toast.error(MSG_EDICAO_IMOVEL_NOVO_BLOQUEADO);
+    }
+    const imovelId = escolhaImovel.imovel_id;
 
     // Edição: atualiza o contrato existente e sincroniza as partes.
     const contratoUpdate: ContratoUpdateLocacao = { ...camposContrato, imovel_id: imovelId };
@@ -2094,7 +2093,6 @@ function FormularioLocacao(props: FormularioProps) {
       .eq("id", props.contratoId)
       .eq("tenant_id", tenantId);
     if (errContrato) {
-      await desfazerImovel();
       setSaving(false);
       return toast.error("Não foi possível salvar a locação: " + errContrato.message);
     }
@@ -2271,7 +2269,7 @@ function FormularioLocacao(props: FormularioProps) {
         {etapa === 0 && (
           <section className="space-y-4">
             <h2 className="text-base font-semibold">1. Imóvel</h2>
-            {form.imovel_modo === "novo" && (
+            {imovelNovoVisivel && (
               <div>
                 <Button
                   type="button"
@@ -2285,7 +2283,7 @@ function FormularioLocacao(props: FormularioProps) {
               </div>
             )}
 
-            {form.imovel_modo === "existente" ? (
+            {!imovelNovoVisivel ? (
               <div className="space-y-1">
                 <Label>Imóvel</Label>
                 <div className="flex flex-wrap items-center gap-3">
@@ -2308,20 +2306,23 @@ function FormularioLocacao(props: FormularioProps) {
                       </option>
                     ))}
                   </select>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0"
-                    onClick={() => set("imovel_modo", "novo")}
-                  >
-                    Cadastrar novo imóvel
-                  </Button>
+                  {podeCadastrarImovelNovo(modo) && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0"
+                      onClick={() => set("imovel_modo", "novo")}
+                    >
+                      Cadastrar novo imóvel
+                    </Button>
+                  )}
                 </div>
                 {!carregandoImoveis && imoveis.length === 0 && !imovelAtual && (
                   <p className="text-xs text-muted-foreground">
-                    Nenhum imóvel disponível para locação. Cadastre um novo imóvel ou ajuste em
-                    Imóveis.
+                    {podeCadastrarImovelNovo(modo)
+                      ? "Nenhum imóvel disponível para locação. Cadastre um novo imóvel ou ajuste em Imóveis."
+                      : "Nenhum imóvel disponível para locação. Cadastre o imóvel em Imóveis."}
                   </p>
                 )}
                 {erros["imovel_id"] && (

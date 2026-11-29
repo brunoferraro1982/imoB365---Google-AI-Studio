@@ -1,6 +1,5 @@
 // Monta o arquivo DIMOB completo (header, R01, R02..., T9) a partir dos dados de negócio.
-// Módulo puro, sem I/O. Leiaute conforme especificação interna, pendente de conferência
-// com o programa oficial.
+// Módulo puro, sem I/O. Leiaute oficial do PGD DIMOB 2.9 (ver dimobLeiaute.ts).
 //
 // Nada do declarante é inventado: se faltar qualquer dado obrigatório do cadastro do
 // tenant (CNPJ, nome, endereço, UF, código TOM, CPF do responsável) ou o código TOM de um
@@ -15,6 +14,7 @@ import {
   registroHeader,
   registroR01,
   registroR02,
+  registroR04,
   registroT9,
   somenteDigitos,
   type ContextoDimob,
@@ -27,6 +27,13 @@ import {
   type ContratoDimob,
   type ModoRendimento,
 } from "@/lib/dimobCalculo";
+import {
+  calcularIntermediacoes,
+  type ContratoVendaDimob,
+  type VendaNaoConcluidaDimob,
+} from "@/lib/dimobIntermediacao";
+import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "@/lib/dimobOpcoes";
+import { chaveMunicipio } from "@/lib/dimobMunicipios";
 
 export type DeclaranteDimob = {
   cnpj: string | null;
@@ -41,19 +48,8 @@ export type DeclaranteDimob = {
   codigoMunicipio: string | null;
 };
 
-/** Chave canônica de município: sem acento, caixa alta, "CIDADE/UF". */
-export function chaveMunicipio(
-  cidade: string | null | undefined,
-  uf: string | null | undefined,
-): string {
-  const c = (cidade ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toUpperCase();
-  return `${c}/${(uf ?? "").trim().toUpperCase()}`;
-}
+// Chave canônica "CIDADE/UF" vem do módulo de municípios (fonte única de normalização).
+export { chaveMunicipio };
 
 export type EntradaDimob = {
   ano: number;
@@ -62,6 +58,14 @@ export type EntradaDimob = {
   /** chaveMunicipio -> código TOM de 4 dígitos. */
   tomMunicipios: Record<string, string>;
   contratos: ContratoDimob[];
+  /** Contratos de venda (R04, intermediação). Opcional: sem eles só sai R02. */
+  vendas?: ContratoVendaDimob[];
+  /** Contratos de venda que não entram no R04 (rascunho, cancelado...): só listados na prévia. */
+  vendasNaoConcluidas?: VendaNaoConcluidaDimob[];
+  /** Recibo de 12 dígitos da declaração original. Só existe com retificadora. */
+  reciboRetificadora?: string | null;
+  /** Opções de execução. Sem elas vale o padrão (comportamento original). */
+  opcoes?: OpcoesDimob;
 };
 
 export type LinhaPrevia = {
@@ -77,11 +81,23 @@ export type ResultadoDimob = {
   avisos: string[];
   linhas: RegistroDimob[];
   texto: string;
-  totais: { rendimento: number; comissao: number; imposto: number; registros: number };
+  /** Totais: `comissao` é só a de locação; `comissaoVenda` vem do R04; `comissaoTotal` soma os dois. */
+  totais: {
+    rendimento: number;
+    comissao: number;
+    comissaoVenda: number;
+    comissaoTotal: number;
+    imposto: number;
+    registros: number;
+  };
   porImovel: { contratoId: string; titulo: string; rendimento: number; comissao: number }[];
   porLocador: LinhaPrevia[];
   /** Municípios dos imóveis com movimentação, para o usuário cadastrar o código TOM. */
   municipios: { chave: string; cidade: string; uf: string; codigoTom: string | null }[];
+  /** Resumo dos R04 (intermediação de venda) incluídos no arquivo. */
+  intermediacao: { quantidade: number; valorVenda: number; comissao: number };
+  /** Contratos de venda fora do R04, com o motivo (conferência, não erro). */
+  vendasIgnoradas: { rotulo: string; motivo: string }[];
 };
 
 function enderecoDeclarante(d: DeclaranteDimob, erros: string[]): string {
@@ -96,6 +112,7 @@ function enderecoDeclarante(d: DeclaranteDimob, erros: string[]): string {
 export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
   const ctx: ContextoDimob = novoContexto();
   const { declarante: d, ano } = entrada;
+  const opcoes = entrada.opcoes ?? OPCOES_DIMOB_PADRAO;
 
   // Pré-requisitos do declarante: bloqueiam o arquivo, nunca são inventados.
   const faltando: string[] = [];
@@ -115,7 +132,13 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     ctx.erros.push("CPF do responsável com dígito verificador inválido");
   }
 
+  const recibo = entrada.reciboRetificadora?.replace(/\D/g, "") ?? "";
+  if (entrada.reciboRetificadora && recibo.length !== 12) {
+    ctx.erros.push("Recibo da declaração original deve ter 12 dígitos (retificadora)");
+  }
+
   const dadosR01: DadosR01 = {
+    reciboRetificadora: recibo.length === 12 ? recibo : null,
     cnpjDeclarante: d.cnpj ?? "",
     ano,
     nomeEmpresarial: d.nomeEmpresarial ?? "",
@@ -139,13 +162,17 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     string,
     { chave: string; cidade: string; uf: string; codigoTom: string | null }
   >();
-  for (const c of entrada.contratos) {
-    const chave = chaveMunicipio(c.imovel.cidade, c.imovel.uf);
+  const imoveisDeTodos = [
+    ...entrada.contratos.map((c) => c.imovel),
+    ...(entrada.vendas ?? []).map((v) => v.imovel).filter((x) => x !== null),
+  ];
+  for (const im of imoveisDeTodos) {
+    const chave = chaveMunicipio(im.cidade, im.uf);
     if (!chave || chave === "/" || municipiosMap.has(chave)) continue;
     municipiosMap.set(chave, {
       chave,
-      cidade: c.imovel.cidade ?? "",
-      uf: c.imovel.uf ?? "",
+      cidade: im.cidade ?? "",
+      uf: im.uf ?? "",
       codigoTom: entrada.tomMunicipios[chave] ?? null,
     });
   }
@@ -227,11 +254,28 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     totaisPorLocador.set(docKey, pl);
   }
 
+  // R04 — intermediação de venda (sequencial próprio, reinicia em 1). Não usa o modo de rendimento.
+  const inter = calcularIntermediacoes({
+    ano,
+    cnpjDeclarante: d.cnpj ?? "",
+    contratos: entrada.vendas ?? [],
+    naoConcluidos: entrada.vendasNaoConcluidas ?? [],
+    codigoTomDe: (cidade, uf) => entrada.tomMunicipios[chaveMunicipio(cidade, uf)],
+    opcoes,
+  });
+  ctx.erros.push(...inter.erros);
+  ctx.avisos.push(...inter.avisos);
+  for (const reg of inter.registros) {
+    registros.push({ tipo: "R04", linha: registroR04(reg, ctx) });
+  }
+
   registros.push({ tipo: "T9", linha: registroT9() });
   const { texto, linhas } = montarArquivoDimob(registros, ctx);
 
   const totaisGerais = somarTotais(calc.combinacoes);
-  const avisos = [...ctx.avisos, DIMOB_LEIAUTE_AVISO];
+  const comissaoVenda = inter.registros.reduce((s, r) => s + r.valorComissao, 0);
+  // Avisos iguais (ex.: transliteração em vários registros) aparecem uma vez só.
+  const avisos = [...new Set([...ctx.avisos, DIMOB_LEIAUTE_AVISO])];
 
   return {
     erros: ctx.erros,
@@ -241,11 +285,19 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     totais: {
       rendimento: totaisGerais.rendimento,
       comissao: totaisGerais.comissao,
+      comissaoVenda,
+      comissaoTotal: totaisGerais.comissao + comissaoVenda,
       imposto: 0,
       registros: linhas.length,
     },
     porImovel: [...totaisPorImovel.entries()].map(([contratoId, v]) => ({ contratoId, ...v })),
     porLocador: [...totaisPorLocador.values()].map((l) => ({ ...l, imposto: 0 })),
     municipios: [...municipiosMap.values()],
+    intermediacao: {
+      quantidade: inter.registros.length,
+      valorVenda: inter.registros.reduce((s, r) => s + r.valorVenda, 0),
+      comissao: comissaoVenda,
+    },
+    vendasIgnoradas: inter.ignorados,
   };
 }

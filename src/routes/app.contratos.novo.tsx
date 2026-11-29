@@ -1,6 +1,9 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { ContratoForm } from "@/components/contratos/ContratoForm";
+import { AvisoCriacaoContratoBloqueada } from "@/components/contratos/AvisoCriacaoContratoBloqueada";
+import { useAuth } from "@/hooks/useAuth";
+import { useBloqueioCriacaoContrato } from "@/hooks/useBloqueioCriacaoContrato";
 
 export const Route = createFileRoute("/app/contratos/novo")({
   validateSearch: (search: Record<string, unknown>): { tipo?: string } => ({
@@ -16,6 +19,8 @@ export const Route = createFileRoute("/app/contratos/novo")({
 });
 
 function NovoContrato() {
+  const { tenantId } = useAuth();
+  const bloqueio = useBloqueioCriacaoContrato(tenantId);
   return (
     <div className="mesh-brand-claro min-h-full p-4 md:p-8">
       <Link
@@ -29,7 +34,9 @@ function NovoContrato() {
           Novo contrato
         </h1>
       </header>
-      <ContratoForm />
+      {bloqueio.motivo && <AvisoCriacaoContratoBloqueada motivo={bloqueio.motivo} />}
+      {/* Formulário só é montado com a criação liberada (o servidor revalida ao salvar). */}
+      {!bloqueio.bloqueado && !bloqueio.carregando && <ContratoForm />}
     </div>
   );
 }

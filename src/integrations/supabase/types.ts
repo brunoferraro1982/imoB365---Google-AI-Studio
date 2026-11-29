@@ -6,31 +6,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.5";
   };
-  graphql_public: {
-    Tables: {
-      [_ in never]: never;
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json;
-          operationName?: string;
-          query?: string;
-          variables?: Json;
-        };
-        Returns: Json;
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
   public: {
     Tables: {
       ai_knowledge_base: {
@@ -2379,6 +2354,24 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      dimob_municipios: {
+        Row: {
+          codigo: string;
+          nome: string;
+          uf: string;
+        };
+        Insert: {
+          codigo: string;
+          nome: string;
+          uf: string;
+        };
+        Update: {
+          codigo?: string;
+          nome?: string;
+          uf?: string;
+        };
+        Relationships: [];
       };
       elearning_aulas: {
         Row: {
@@ -7275,6 +7268,7 @@ export type Database = {
           dimob_complemento: string | null;
           dimob_cpf_responsavel: string | null;
           dimob_logradouro: string | null;
+          dimob_municipio_nome: string | null;
           dimob_nome_empresarial: string | null;
           dimob_numero: string | null;
           dimob_tom_municipios: Json;
@@ -7287,6 +7281,7 @@ export type Database = {
           mp_comissao_percentual: number | null;
           nome: string;
           onboarding_dismissed_at: string | null;
+          pagamento_pendencia_desde: string | null;
           payment_status: string;
           plan_code: string | null;
           plan_cycle: string | null;
@@ -7318,6 +7313,7 @@ export type Database = {
           dimob_complemento?: string | null;
           dimob_cpf_responsavel?: string | null;
           dimob_logradouro?: string | null;
+          dimob_municipio_nome?: string | null;
           dimob_nome_empresarial?: string | null;
           dimob_numero?: string | null;
           dimob_tom_municipios?: Json;
@@ -7330,6 +7326,7 @@ export type Database = {
           mp_comissao_percentual?: number | null;
           nome: string;
           onboarding_dismissed_at?: string | null;
+          pagamento_pendencia_desde?: string | null;
           payment_status?: string;
           plan_code?: string | null;
           plan_cycle?: string | null;
@@ -7361,6 +7358,7 @@ export type Database = {
           dimob_complemento?: string | null;
           dimob_cpf_responsavel?: string | null;
           dimob_logradouro?: string | null;
+          dimob_municipio_nome?: string | null;
           dimob_nome_empresarial?: string | null;
           dimob_numero?: string | null;
           dimob_tom_municipios?: Json;
@@ -7373,6 +7371,7 @@ export type Database = {
           mp_comissao_percentual?: number | null;
           nome?: string;
           onboarding_dismissed_at?: string | null;
+          pagamento_pendencia_desde?: string | null;
           payment_status?: string;
           plan_code?: string | null;
           plan_cycle?: string | null;
@@ -7768,10 +7767,38 @@ export type Database = {
       };
       assign_lead_round_robin: { Args: { _tenant_id: string }; Returns: string };
       auth_tenant_id: { Args: never; Returns: string };
+      broker_pode_editar_locacao: {
+        Args: { p_contrato_id: string; p_tenant_id: string };
+        Returns: boolean;
+      };
       compute_lead_matches: { Args: { _lead_id: string }; Returns: number };
       concluir_tarefa_cadencia: {
         Args: { _job: string; _resultado?: string };
         Returns: undefined;
+      };
+      contrato_situacao_criacao: {
+        Args: { _tenant_id: string };
+        Returns: {
+          situacao_modulo_contratos: boolean;
+          situacao_status: string;
+          situacao_trial_ends_at: string;
+        }[];
+      };
+      corretor_do_usuario_no_tenant: {
+        Args: { p_corretor_id: string; p_tenant_id: string };
+        Returns: boolean;
+      };
+      criar_imovel_e_locacao: {
+        Args: {
+          p_contrato?: Json;
+          p_garantia?: Json;
+          p_imovel?: Json;
+          p_imovel_id?: string;
+          p_parcelas?: Json;
+          p_partes?: Json;
+          p_tenant_id?: string;
+        };
+        Returns: Json;
       };
       cron_expire_trials: {
         Args: never;
@@ -7797,6 +7824,10 @@ export type Database = {
       enqueue_webhook: {
         Args: { _evento: string; _payload: Json; _tenant_id: string };
         Returns: undefined;
+      };
+      excluir_imovel_se_sem_locacao: {
+        Args: { p_imovel_id: string };
+        Returns: Json;
       };
       garantir_funil_padrao: { Args: { _tenant: string }; Returns: string };
       has_role: {
@@ -8215,9 +8246,6 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: ["super_admin", "admin", "broker", "juridico", "financeiro", "atendente"],

@@ -10,6 +10,7 @@ import {
   Palette,
   FileSignature,
   Receipt,
+  FileText,
   ArrowRight,
   Search,
   ListChecks,
@@ -146,6 +147,17 @@ const ARTIGOS = [
       "Emite direto de qualquer comissão, com consulta de status até a nota sair autorizada.",
     ],
     href: "/ajuda/nota-fiscal",
+    linkLabel: "Ver guia completo, passo a passo",
+  },
+  {
+    icon: FileText,
+    title: "Como gerar a DIMOB (declaração de locação)",
+    steps: [
+      "Declaração anual à Receita Federal de intermediação e locação de imóveis, até o último dia útil de fevereiro do ano seguinte.",
+      "Cadastre o declarante, confira locações e vendas e gere a prévia com os totais antes de baixar o TXT.",
+      "Importe o arquivo no programa oficial DIMOB, marque a declaração de veracidade e transmita pelo Receitanet.",
+    ],
+    href: "/ajuda/dimob",
     linkLabel: "Ver guia completo, passo a passo",
   },
 ];

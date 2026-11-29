@@ -970,6 +970,29 @@ Ajustes de navegação mobile do `portal.imob365.com.br` (doc de QA com prints),
 
 **App nativo (Capacitor) — passo a passo:** `npm run cap:add:android` (gera `android/`) → `npm run cap:sync` (build web + copia) → `npm run cap:open:android` (abre no Android Studio pra gerar o APK/assinar). iOS análogo (`cap:add:ios`/`cap:open:ios`, precisa de Mac + Xcode + conta Apple). Publicar nas lojas (Play Console US$25 única / App Store US$99/ano), keystore/assinatura e push nativo (FCM/APNs) são passos manuais fora do escopo do setup.
 
+### Exclusão de imóvel atômica (2026-11-29)
+
+Fecha a janela de corrida da exclusão de imóvel: antes, a server function checava os contratos e só depois apagava o imóvel, e uma locação criada entre os dois passos ficava com `imovel_id` nulo (FK `ON DELETE SET NULL`).
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `supabase/migrations/20261227100000_excluir_imovel_atomico.sql` | Função `public.excluir_imovel_se_sem_locacao(p_imovel_id uuid) RETURNS jsonb` (SECURITY INVOKER, `search_path=public`): `SELECT ... FOR UPDATE` no imóvel, checa contratos com status fora de `cancelado`/`encerrado` e apaga, tudo na mesma transação. EXECUTE só para `authenticated` e `service_role` |
+| `src/lib/imovelExclusao.functions.ts` | `excluirImovel` chama a RPC em vez de dois passos. Mensagem de bloqueio inalterada (`mensagemBloqueioExclusaoImovel`). Usado também no rollback do `LocacaoWizard` (mesma chamada, sem mudança) |
+
+Validado no dev: função e grants conferidos por SQL (authenticated/service_role com EXECUTE, anon e PUBLIC sem). Regra testada dentro de transação com rollback: sem contrato apaga; `ativo`, `rascunho` e `rescindido` bloqueiam; `encerrado` e `cancelado` não bloqueiam. Migração aplicada somente no dev. **Produção pendente**: aplicar a migração com backup, sob aprovação.
+
+### 🔒 Planos: bloqueio de criação de contrato + rebaixamento por inadimplência (2026-11-29)
+
+Decisões do dono. Leitura e edição de contratos existentes seguem liberadas em qualquer caso.
+
+| Regra | Onde | Detalhe |
+| :--- | :--- | :--- |
+| Criação de contrato bloqueada sem o módulo de contratos (`juridico` em `tenant_modules`) ou com trial expirado | `src/lib/planosContratos.ts` (regra única em TS), `criarContrato` e `obterBloqueioCriacaoContrato` em `contratos.functions.ts`, UI em `/app/contratos`, `/app/contratos/novo`, `/app/locacao` e `/app/locacao/novo` | Mensagem: "Seu plano não inclui novos contratos. Faça upgrade para criar contratos." Barreira real no banco: trigger `tg_bloqueia_criacao_contrato_sem_modulo` (BEFORE INSERT em `contratos`), necessária porque o wizard de locação grava direto pelo client |
+| Plano pago em atraso/cancelado há mais de 7 dias rebaixa para Free | `src/lib/planosInadimplencia.ts` (`DIAS_GRACA_INADIMPLENCIA = 7`, constante única), rota `/api/public/cron/planos-inadimplencia` | Candidatos: `payment_status` em `paused`/`cancelled`. Início da contagem: `tenants.pagamento_pendencia_desde`, mantido pela trigger `tg_marca_pendencia_pagamento`. Idempotente (UPDATE condicionado a plano/status lidos). Grava `audit_log` (`plano.rebaixado_inadimplencia`) e enfileira e-mail aos admins pelo mesmo `enqueue_email` do cron de trial |
+| Migration | `20261228120000_planos_contratos_inadimplencia.sql` | Coluna `pagamento_pendencia_desde`, RPC `contrato_situacao_criacao` (membro do tenant ou super_admin, GRANT explícito) e as triggers acima |
+
+**Pendente antes de produção**: aplicar a migration manualmente na VPS (SSH + psql); agendar o job pg_cron `planos-inadimplencia-diario` apontando para a URL de produção (o SQL está no cabeçalho da rota, não agendado em dev para não disparar a rota de produção).
+
 ### 📋 Backlog (próximas versões)
 
 Consolidado por tema em 2026-07-20 (revisão de PO — deduplicado, sem Cloudflare no escopo).

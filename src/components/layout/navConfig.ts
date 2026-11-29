@@ -56,6 +56,7 @@ import {
   IdCard,
   Briefcase,
   Search,
+  MapPin,
   type LucideIcon,
 } from "lucide-react";
 import { canAccessModule, isModuleEnabled, type AppModule } from "@/lib/permissions";
@@ -256,6 +257,7 @@ export const adminNav: Item[] = [
   { to: "/admin/construtoras", label: "Construtoras", icon: Factory },
   { to: "/admin/importar-imoveis", label: "Assistente de importação", icon: Sparkles },
   { to: "/admin/vitrine-parceiros", label: "Vitrine de Parceiros", icon: GalleryHorizontalEnd },
+  { to: "/admin/dimob-municipios", label: "Municípios DIMOB", icon: MapPin },
   { to: "/admin/google-ads", label: "Google Ads", icon: Target },
   { to: "/admin/atendimento", label: "Central de Atendimento", icon: Headset },
   { to: "/admin/atendimento/painel", label: "Painel de Atendimento", icon: BarChart3 },
@@ -294,6 +296,7 @@ export const adminGroups: AdminGroup[] = [
       "/admin/construtoras",
       "/admin/importar-imoveis",
       "/admin/vitrine-parceiros",
+      "/admin/dimob-municipios",
     ),
   },
   {

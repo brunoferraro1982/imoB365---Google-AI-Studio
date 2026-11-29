@@ -1,8 +1,8 @@
 // Gerador do arquivo DIMOB (TXT posicional). Módulo puro, sem I/O.
 //
-// LEIAUTE CONFORME ESPECIFICAÇÃO INTERNA, PENDENTE DE CONFERÊNCIA COM O PROGRAMA OFICIAL.
-// Os tamanhos e posições abaixo seguem a especificação de trabalho do produto; antes de
-// qualquer envio à Receita o arquivo deve ser conferido no programa oficial.
+// LEIAUTE OFICIAL: extraído da ajuda do programa PGD DIMOB 2.9 da Receita Federal. Ele
+// prevalece sobre qualquer especificação interna anterior. Antes de qualquer envio o arquivo
+// ainda deve ser conferido no programa oficial.
 //
 // Regras do arquivo:
 // - Linhas de tamanho fixo, sem delimitadores, terminadas em CRLF, ISO-8859-1 (só ASCII).
@@ -11,22 +11,29 @@
 // - Valores em centavos (14 dígitos). Datas DDMMAAAA (sem data = 00000000).
 // - CPF/CNPJ (X): só dígitos, à esquerda, completado com espaços até 14.
 //
-// Nada é transliterado em silêncio: caractere fora do ASCII básico vira erro listado.
+// Texto (X) com acento/cedilha é transliterado para ASCII automaticamente (BOQUEIRÃO ->
+// BOQUEIRAO) e gera um aviso. Caractere sem equivalente em ASCII continua virando erro listado.
 
-export const DIMOB_LEIAUTE_AVISO =
-  "Leiaute conforme especificação interna, pendente de conferência com o programa oficial.";
+export const DIMOB_LEIAUTE_AVISO = "Leiaute conforme o PGD DIMOB 2.9 (ajuda oficial da Receita).";
 
 export const DIMOB_TEXTO_CONFERENCIA =
-  "Confira o arquivo no programa oficial da Receita antes de qualquer envio. Este sistema não transmite a declaração.";
+  "Arquivo validado no PGD DIMOB 2.9. Importe no programa, marque a veracidade e transmita pelo Receitanet. A transmissão é feita pelo responsável, com certificado digital.";
 
 export const DIMOB_TAMANHOS = {
   header: 374,
   R01: 270,
-  R02: 779,
-  R03: 226,
-  R04: 300,
+  R02: 799,
+  R03: 249,
+  R04: 323,
   T9: 102,
 } as const;
+
+/** Ano-calendário aceito pelo leiaute oficial (faixa de validação do gerador). */
+export const DIMOB_ANO_MINIMO = 2015;
+export const DIMOB_ANO_MAXIMO = 2026;
+
+/** Data mínima aceita para contrato de locação (ano). */
+export const DIMOB_ANO_MINIMO_CONTRATO = 1950;
 
 /** Acumula erros de validação sem interromper a montagem (todos são listados). */
 export type ContextoDimob = { erros: string[]; avisos: string[] };
@@ -41,6 +48,62 @@ export function somenteDigitos(valor: string | null | undefined): string {
 
 export function ehAsciiBasico(texto: string): boolean {
   return /^[\x20-\x7E]*$/.test(texto);
+}
+
+/** Equivalências ASCII para símbolos que a decomposição Unicode não resolve sozinha. */
+const EQUIVALENTES_ASCII: Record<string, string> = {
+  Ø: "O",
+  ø: "o",
+  Đ: "D",
+  đ: "d",
+  Ł: "L",
+  ł: "l",
+  Æ: "AE",
+  æ: "ae",
+  Œ: "OE",
+  œ: "oe",
+  ß: "SS",
+  Ð: "D",
+  ð: "d",
+  Þ: "TH",
+  þ: "th",
+  ª: "A",
+  º: "O",
+  "–": "-",
+  "—": "-",
+  "‘": "'",
+  "’": "'",
+  "‚": "'",
+  "“": '"',
+  "”": '"',
+  "„": '"',
+  "…": "...",
+  "\u00A0": " ",
+};
+
+/**
+ * Transliteração para ASCII básico: decompõe (NFD), remove as marcas combinantes (acento,
+ * til, cedilha) e aplica as equivalências. Ex.: "BOQUEIRÃO" -> "BOQUEIRAO", "MENDONÇA" ->
+ * "MENDONCA". Caracteres sem equivalente (ex.: emoji, CJK, €) permanecem e são bloqueados
+ * por campoX. Não altera caixa: quem chama decide.
+ */
+export function transliterarAscii(texto: string): string {
+  let saida = "";
+  for (const ch of texto.normalize("NFD")) {
+    if (/\p{M}/u.test(ch)) continue;
+    saida += EQUIVALENTES_ASCII[ch] ?? ch;
+  }
+  return saida;
+}
+
+/** Aviso padrão (um só, deduplicado no arquivo) para campos transliterados. */
+export const AVISO_TRANSLITERACAO =
+  "Acentos e cedilhas foram convertidos para o padrão ASCII do arquivo (ex.: BOQUEIRÃO vira BOQUEIRAO, AÇÃO vira ACAO). Confira os nomes e endereços na prévia.";
+
+/** True quando a transliteração muda o texto (há acento, cedilha ou símbolo convertido). */
+export function precisaTransliterar(texto: string | null | undefined): boolean {
+  const original = texto ?? "";
+  return transliterarAscii(original).toUpperCase() !== original.toUpperCase();
 }
 
 // ---------------------------------------------------------------------------
@@ -85,9 +148,14 @@ export function campoX(
   rotulo: string,
   ctx: ContextoDimob,
 ): string {
-  const s = (valor ?? "").toUpperCase();
+  const original = valor ?? "";
+  if (precisaTransliterar(original)) ctx.avisos.push(AVISO_TRANSLITERACAO);
+  const s = transliterarAscii(original).toUpperCase();
   if (!ehAsciiBasico(s)) {
-    ctx.erros.push(`${rotulo}: caracteres fora do ASCII básico (use letras sem acento): "${s}"`);
+    const sem = [...new Set([...s].filter((ch) => !/^[\x20-\x7E]$/.test(ch)))].join(" ");
+    ctx.erros.push(
+      `${rotulo}: caracteres sem equivalente em ASCII básico (${sem}): "${original.toUpperCase()}"`,
+    );
   }
   if (s.length > tamanho) {
     ctx.erros.push(`${rotulo}: excede ${tamanho} caracteres ("${s}")`);
@@ -135,6 +203,7 @@ export function campoData(
   rotulo: string,
   ctx: ContextoDimob,
   anoExigido?: number,
+  faixa?: { min: number; max: number },
 ): string {
   if (!iso) return "00000000";
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
@@ -154,15 +223,23 @@ export function campoData(
   if (anoExigido !== undefined && Number(a) !== anoExigido) {
     ctx.erros.push(`${rotulo}: data ${iso} fora do ano-calendário ${anoExigido}`);
   }
+  if (faixa && (Number(a) < faixa.min || Number(a) > faixa.max)) {
+    ctx.erros.push(`${rotulo}: data ${iso} fora do intervalo ${faixa.min}-${faixa.max}`);
+  }
   return `${d}${mes}${a}`;
 }
 
-/** CPF/CNPJ (14 X): dígitos, DV obrigatório válido, à esquerda, espaços até 14. */
+/**
+ * CPF/CNPJ (14 X): dígitos, DV obrigatório válido, à esquerda, espaços até 14.
+ * `aceitaNDP`: locatário não domiciliado no país é informado como "NDP" (leiaute R02).
+ */
 export function campoDocumento(
   valor: string | null | undefined,
   rotulo: string,
   ctx: ContextoDimob,
+  aceitaNDP = false,
 ): string {
+  if (aceitaNDP && (valor ?? "").trim().toUpperCase() === "NDP") return "NDP".padEnd(14, " ");
   const d = somenteDigitos(valor);
   if (d.length === 11) {
     if (!cpfValido(d)) ctx.erros.push(`${rotulo}: CPF com dígito verificador inválido (${d})`);
@@ -173,6 +250,43 @@ export function campoDocumento(
     return "".padEnd(14, " ");
   }
   return d.padEnd(14, " ");
+}
+
+/** UF (2 X): duas letras maiúsculas. */
+export function campoUF(
+  valor: string | null | undefined,
+  rotulo: string,
+  ctx: ContextoDimob,
+): string {
+  const s = (valor ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(s)) {
+    ctx.erros.push(`${rotulo}: UF deve ter 2 letras ("${valor ?? ""}")`);
+    return "  ";
+  }
+  return s;
+}
+
+/** Código do município (4 N) da tabela RFB/SIAFI (Anexo A do leiaute), não é IBGE. */
+export function campoTom(
+  valor: string | null | undefined,
+  rotulo: string,
+  ctx: ContextoDimob,
+): string {
+  const s = valor ?? "";
+  if (!/^\d{4}$/.test(s)) {
+    ctx.erros.push(`${rotulo}: código do município deve ter 4 dígitos ("${s}")`);
+    return "0000";
+  }
+  return s;
+}
+
+/** Ano-calendário do arquivo: deve estar entre DIMOB_ANO_MINIMO e DIMOB_ANO_MAXIMO. */
+export function validarAnoCalendario(ano: number, rotulo: string, ctx: ContextoDimob): void {
+  if (!Number.isInteger(ano) || ano < DIMOB_ANO_MINIMO || ano > DIMOB_ANO_MAXIMO) {
+    ctx.erros.push(
+      `${rotulo}: ano-calendário ${ano} fora do intervalo ${DIMOB_ANO_MINIMO}-${DIMOB_ANO_MAXIMO}`,
+    );
+  }
 }
 
 /** Monta a linha concatenando as partes e confere o tamanho exato do registro. */
@@ -207,27 +321,34 @@ export type DadosR01 = {
   endereco: string;
   uf: string;
   codigoMunicipio: string;
-  retificadora?: boolean;
+  /** Recibo da declaração original (12 dígitos). Presente = retificadora. O arquivo leva 10 dígitos. */
+  reciboRetificadora?: string | null;
 };
 
-/** R01 — identificação do declarante (1 por arquivo). Situação normal (00). */
+/** R01 — identificação do declarante (1 por arquivo). Situação normal (00). 270 caracteres. */
 export function registroR01(d: DadosR01, ctx: ContextoDimob): string {
+  validarAnoCalendario(d.ano, "R01", ctx);
   const linha = montarLinha(
     "R01",
     [
       "R01",
       campoN(somenteDigitos(d.cnpjDeclarante), 14, "R01 CNPJ declarante", ctx),
       campoN(d.ano, 4, "R01 ano-calendário", ctx),
-      d.retificadora ? "1" : "0",
-      campoN(0, 10, "R01 nº recibo", ctx),
+      d.reciboRetificadora ? "1" : "0",
+      campoN(
+        d.reciboRetificadora ? d.reciboRetificadora.slice(0, 10) : 0,
+        10,
+        "R01 nº recibo",
+        ctx,
+      ),
       "0",
       "00000000",
       "00",
       campoX(d.nomeEmpresarial, 60, "R01 nome empresarial", ctx),
       campoN(somenteDigitos(d.cpfResponsavel), 11, "R01 CPF responsável", ctx),
       campoX(d.endereco, 120, "R01 endereço", ctx),
-      campoX(d.uf, 2, "R01 UF", ctx),
-      campoN(d.codigoMunicipio, 4, "R01 código município TOM", ctx),
+      campoUF(d.uf, "R01 UF", ctx),
+      campoTom(d.codigoMunicipio, "R01 código município", ctx),
       espacos(20),
       espacos(10),
     ],
@@ -258,12 +379,17 @@ export type DadosR02 = {
   uf: string;
 };
 
-/** R02 — rendimentos de locação por contrato/combinação de partes. 779 caracteres. */
+/**
+ * R02 — rendimentos de locação por contrato/combinação de partes. 799 caracteres.
+ * Meses: início do mês m (1..12) = aluguel 191+(m-1)*42, comissão +14, imposto +28.
+ */
 export function registroR02(d: DadosR02, ctx: ContextoDimob): string {
   const sq = String(d.sequencial);
+  const rotR = `R02 seq ${sq}`;
+  validarAnoCalendario(d.ano, rotR, ctx);
   const meses: string[] = [];
   for (let m = 0; m < 12; m++) {
-    const rot = (campo: string) => `R02 seq ${sq} ${campo} mês ${m + 1}`;
+    const rot = (campo: string) => `${rotR} ${campo} mês ${m + 1}`;
     const trio =
       campoValor(d.rendimento[m] ?? 0, rot("rendimento"), ctx) +
       campoValor(d.comissao[m] ?? 0, rot("comissão"), ctx) +
@@ -271,9 +397,8 @@ export function registroR02(d: DadosR02, ctx: ContextoDimob): string {
     meses.push(trio);
   }
   if (d.tipoImovel !== "U" && d.tipoImovel !== "R") {
-    ctx.erros.push(`R02 seq ${sq}: tipo de imóvel deve ser U ou R`);
+    ctx.erros.push(`${rotR}: tipo de imóvel deve ser U ou R`);
   }
-  const rotR = `R02 seq ${sq}`;
   const linha = montarLinha(
     "R02",
     [
@@ -283,16 +408,20 @@ export function registroR02(d: DadosR02, ctx: ContextoDimob): string {
       campoN(d.sequencial, 7, `${rotR} sequencial`, ctx),
       campoDocumento(d.locadorDoc, `${rotR} CPF/CNPJ locador`, ctx),
       campoX(d.locadorNome, 60, `${rotR} nome locador`, ctx),
-      campoDocumento(d.locatarioDoc, `${rotR} CPF/CNPJ locatário`, ctx),
+      campoDocumento(d.locatarioDoc, `${rotR} CPF/CNPJ locatário`, ctx, true),
       campoX(d.locatarioNome, 60, `${rotR} nome locatário`, ctx),
       campoX(d.contratoNumero, 6, `${rotR} nº contrato`, ctx),
-      campoData(d.dataContrato, `${rotR} data contrato`, ctx),
+      campoData(d.dataContrato, `${rotR} data contrato`, ctx, undefined, {
+        min: DIMOB_ANO_MINIMO_CONTRATO,
+        max: d.ano,
+      }),
       ...meses,
       d.tipoImovel,
       campoX(d.enderecoImovel, 60, `${rotR} endereço imóvel`, ctx),
       campoN(somenteDigitos(d.cep), 8, `${rotR} CEP`, ctx),
-      campoN(d.codigoMunicipio, 4, `${rotR} código município TOM`, ctx),
-      campoX(d.uf, 2, `${rotR} UF`, ctx),
+      campoTom(d.codigoMunicipio, `${rotR} código município`, ctx),
+      espacos(20),
+      campoUF(d.uf, `${rotR} UF`, ctx),
       espacos(10),
     ],
     DIMOB_TAMANHOS.R02,
@@ -318,9 +447,20 @@ export type DadosR03 = {
   uf: string;
 };
 
-/** R03 — venda própria/loteamento/incorporação. Só no ano da assinatura. 226 caracteres. */
+/** R03 — venda própria/loteamento/incorporação. Só no ano da assinatura. 249 caracteres. */
 export function registroR03(d: DadosR03, ctx: ContextoDimob): string {
   const rotR = `R03 seq ${d.sequencial}`;
+  validarAnoCalendario(d.ano, rotR, ctx);
+  if (d.tipoImovel !== "U" && d.tipoImovel !== "R") {
+    ctx.erros.push(`${rotR}: tipo de imóvel deve ser U ou R`);
+  }
+  // Regra do leiaute: valor da operação = 0 exige valor pago > 0, e vice-versa.
+  if (d.valorOperacao === 0 && !(d.valorPagoNoAno > 0)) {
+    ctx.erros.push(`${rotR}: valor da operação zerado exige valor pago no ano maior que zero`);
+  }
+  if (d.valorPagoNoAno === 0 && !(d.valorOperacao > 0)) {
+    ctx.erros.push(`${rotR}: valor pago no ano zerado exige valor da operação maior que zero`);
+  }
   const linha = montarLinha(
     "R03",
     [
@@ -337,9 +477,10 @@ export function registroR03(d: DadosR03, ctx: ContextoDimob): string {
       d.tipoImovel,
       campoX(d.endereco, 60, `${rotR} endereço`, ctx),
       campoN(somenteDigitos(d.cep), 8, `${rotR} CEP`, ctx),
-      campoN(d.codigoMunicipio, 4, `${rotR} código município TOM`, ctx),
-      campoX(d.uf, 2, `${rotR} UF`, ctx),
-      espacos(7),
+      campoTom(d.codigoMunicipio, `${rotR} código município`, ctx),
+      espacos(20),
+      campoUF(d.uf, `${rotR} UF`, ctx),
+      espacos(10),
     ],
     DIMOB_TAMANHOS.R03,
     ctx,
@@ -366,9 +507,20 @@ export type DadosR04 = {
   uf: string;
 };
 
-/** R04 — intermediação de venda. Só no ano da assinatura/escritura. 300 caracteres. */
+/** R04 — intermediação de venda. Só no ano da assinatura/escritura. 323 caracteres. */
 export function registroR04(d: DadosR04, ctx: ContextoDimob): string {
   const rotR = `R04 seq ${d.sequencial}`;
+  validarAnoCalendario(d.ano, rotR, ctx);
+  if (d.tipoImovel !== "U" && d.tipoImovel !== "R") {
+    ctx.erros.push(`${rotR}: tipo de imóvel deve ser U ou R`);
+  }
+  // Regra do leiaute: valor da venda = 0 exige comissão > 0, e vice-versa.
+  if (d.valorVenda === 0 && !(d.valorComissao > 0)) {
+    ctx.erros.push(`${rotR}: valor da venda zerado exige valor da comissão maior que zero`);
+  }
+  if (d.valorComissao === 0 && !(d.valorVenda > 0)) {
+    ctx.erros.push(`${rotR}: valor da comissão zerado exige valor da venda maior que zero`);
+  }
   const linha = montarLinha(
     "R04",
     [
@@ -387,9 +539,10 @@ export function registroR04(d: DadosR04, ctx: ContextoDimob): string {
       d.tipoImovel,
       campoX(d.endereco, 60, `${rotR} endereço`, ctx),
       campoN(somenteDigitos(d.cep), 8, `${rotR} CEP`, ctx),
-      campoN(d.codigoMunicipio, 4, `${rotR} código município TOM`, ctx),
-      campoX(d.uf, 2, `${rotR} UF`, ctx),
-      espacos(7),
+      campoTom(d.codigoMunicipio, `${rotR} código município`, ctx),
+      espacos(20),
+      campoUF(d.uf, `${rotR} UF`, ctx),
+      espacos(10),
     ],
     DIMOB_TAMANHOS.R04,
     ctx,

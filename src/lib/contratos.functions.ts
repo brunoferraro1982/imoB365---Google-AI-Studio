@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { ETAPAS_CHECKLIST } from "@/lib/checklistContratos";
+import { motivoBloqueioCriacaoContrato } from "@/lib/planosContratos";
 
 // CLM Sprint 10 — Regras de Negócio: hoje contrato é gravado 100% direto do
 // client (ContratoForm.tsx), sem Zod, sem bloqueio nenhum — dá pra ativar um
@@ -111,11 +112,44 @@ export type ResultadoChecklist =
   | { status: "nao_aplicado" }
   | { status: "erro"; erro: string };
 
+// Consulta se a criação de contrato está bloqueada para o tenant (plano sem o módulo
+// de contratos, ou trial expirado). Leitura apenas — usada pela UI e pelo servidor.
+export const obterBloqueioCriacaoContrato = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ tenant_id: z.string().uuid() }))
+  .handler(async ({ context, data }): Promise<{ motivo: string | null }> => {
+    return { motivo: await motivoBloqueioDoTenant(context.supabase, data.tenant_id) };
+  });
+
+// Lê a situação do tenant pela RPC contrato_situacao_criacao (valida o vínculo do
+// usuário com o tenant no banco) e aplica a regra de planosContratos.ts.
+async function motivoBloqueioDoTenant(
+  sb: SupabaseClient<Database>,
+  tenantId: string,
+): Promise<string | null> {
+  const { data: linhas, error } = await sb.rpc("contrato_situacao_criacao", {
+    _tenant_id: tenantId,
+  });
+  if (error) throw new Error(error.message);
+  const linha = (linhas ?? [])[0];
+  if (!linha) return "Tenant não encontrado.";
+  return motivoBloqueioCriacaoContrato({
+    status: linha.situacao_status,
+    trialEndsAt: linha.situacao_trial_ends_at ?? null,
+    moduloContratos: linha.situacao_modulo_contratos,
+  });
+}
+
 export const criarContrato = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(criarContratoPayload)
   .handler(async ({ context, data }) => {
     const { checklist_template_id, cliente, modelo_ids, ...dados } = data;
+    // Bloqueio no servidor ANTES de gravar: plano sem contratos ou trial expirado.
+    // A trigger tg_bloqueia_criacao_contrato_sem_modulo no banco é a barreira final.
+    const motivo = await motivoBloqueioDoTenant(context.supabase, dados.tenant_id);
+    if (motivo) throw new Error(motivo);
+
     const { data: contrato, error } = await context.supabase
       .from("contratos")
       .insert({ ...dados, created_by: context.userId })
