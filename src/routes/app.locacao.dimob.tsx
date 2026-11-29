@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -344,6 +345,13 @@ function DimobPage() {
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">DIMOB — Declaração de Locação</h1>
         <p className="text-sm text-muted-foreground">{DIMOB_LEIAUTE_AVISO}</p>
+        <Link
+          to="/ajuda/dimob"
+          target="_blank"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+        >
+          <ExternalLink className="h-3.5 w-3.5" /> Guia completo: como gerar e transmitir a DIMOB
+        </Link>
         <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
           {DIMOB_TEXTO_CONFERENCIA}
         </p>

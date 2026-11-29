@@ -82,6 +82,7 @@ import { Route as ApiSitemapDotxmlRouteImport } from './routes/api/sitemap[.]xml
 import { Route as AjudaNotaFiscalRouteImport } from './routes/ajuda.nota-fiscal'
 import { Route as AjudaFacebookInstagramRouteImport } from './routes/ajuda.facebook-instagram'
 import { Route as AjudaDocusignRouteImport } from './routes/ajuda.docusign'
+import { Route as AjudaDimobRouteImport } from './routes/ajuda.dimob'
 import { Route as AjudaCanvaRouteImport } from './routes/ajuda.canva'
 import { Route as AdminVitrineParceirosRouteImport } from './routes/admin.vitrine-parceiros'
 import { Route as AdminTenantsRouteImport } from './routes/admin.tenants'
@@ -617,6 +618,11 @@ const AjudaFacebookInstagramRoute = AjudaFacebookInstagramRouteImport.update({
 const AjudaDocusignRoute = AjudaDocusignRouteImport.update({
   id: '/ajuda/docusign',
   path: '/ajuda/docusign',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AjudaDimobRoute = AjudaDimobRouteImport.update({
+  id: '/ajuda/dimob',
+  path: '/ajuda/dimob',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AjudaCanvaRoute = AjudaCanvaRouteImport.update({
@@ -1586,6 +1592,7 @@ export interface FileRoutesByFullPath {
   '/admin/tenants': typeof AdminTenantsRoute
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
+  '/ajuda/dimob': typeof AjudaDimobRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -1828,6 +1835,7 @@ export interface FileRoutesByTo {
   '/admin/tenants': typeof AdminTenantsRoute
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
+  '/ajuda/dimob': typeof AjudaDimobRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -2071,6 +2079,7 @@ export interface FileRoutesById {
   '/admin/tenants': typeof AdminTenantsRoute
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
+  '/ajuda/dimob': typeof AjudaDimobRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -2318,6 +2327,7 @@ export interface FileRouteTypes {
     | '/admin/tenants'
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
+    | '/ajuda/dimob'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -2560,6 +2570,7 @@ export interface FileRouteTypes {
     | '/admin/tenants'
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
+    | '/ajuda/dimob'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -2802,6 +2813,7 @@ export interface FileRouteTypes {
     | '/admin/tenants'
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
+    | '/ajuda/dimob'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -3031,6 +3043,7 @@ export interface RootRouteChildren {
   StatusRoute: typeof StatusRoute
   TermosRoute: typeof TermosRoute
   AjudaCanvaRoute: typeof AjudaCanvaRoute
+  AjudaDimobRoute: typeof AjudaDimobRoute
   AjudaDocusignRoute: typeof AjudaDocusignRoute
   AjudaFacebookInstagramRoute: typeof AjudaFacebookInstagramRoute
   AjudaNotaFiscalRoute: typeof AjudaNotaFiscalRoute
@@ -3610,6 +3623,13 @@ declare module '@tanstack/react-router' {
       path: '/ajuda/docusign'
       fullPath: '/ajuda/docusign'
       preLoaderRoute: typeof AjudaDocusignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ajuda/dimob': {
+      id: '/ajuda/dimob'
+      path: '/ajuda/dimob'
+      fullPath: '/ajuda/dimob'
+      preLoaderRoute: typeof AjudaDimobRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ajuda/canva': {
@@ -5195,6 +5215,7 @@ const rootRouteChildren: RootRouteChildren = {
   StatusRoute: StatusRoute,
   TermosRoute: TermosRoute,
   AjudaCanvaRoute: AjudaCanvaRoute,
+  AjudaDimobRoute: AjudaDimobRoute,
   AjudaDocusignRoute: AjudaDocusignRoute,
   AjudaFacebookInstagramRoute: AjudaFacebookInstagramRoute,
   AjudaNotaFiscalRoute: AjudaNotaFiscalRoute,
