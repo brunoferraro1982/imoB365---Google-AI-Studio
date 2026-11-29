@@ -79,12 +79,17 @@ async function exigirGestor(supabase: any, userId: string, tenantId: string) {
 }
 
 // Quem pode disparar consulta (custa e expõe dado pessoal): admin, broker
-// (quem conduz a locação) e financeiro.
+// (quem conduz a locação), financeiro e super_admin.
 async function exigirQuemConsulta(supabase: any, userId: string, tenantId: string) {
   const papeis = await Promise.all(
     ["admin", "broker", "financeiro"].map((r) => temPapel(supabase, userId, tenantId, r)),
   );
-  if (!papeis.some(Boolean)) {
+  // super_admin (plataforma) também pode consultar, como nos demais módulos.
+  const { data: superAdmin } = await supabase.rpc("has_role", {
+    _user_id: userId,
+    _role: "super_admin",
+  });
+  if (!papeis.some(Boolean) && !superAdmin) {
     throw new Error("Seu perfil não tem permissão para consultar crédito");
   }
 }
