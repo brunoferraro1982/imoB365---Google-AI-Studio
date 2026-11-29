@@ -4,8 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import {
+  deduzirEncargosDoContrato,
   detalheEncargosParcela,
   encargosInformativosDoContrato,
+  liquidoDoLocador,
   type EncargoItem,
 } from "@/lib/locacaoEncargos";
 import {
@@ -38,6 +40,9 @@ export type ReciboLocacao = {
   valor_pago: number; // total cobrado na parcela: valor_aluguel + soma de encargos_incluidos
   valor_aluguel: number;
   encargos_incluidos: Encargo[];
+  // Dedução opcional (contratos.deduzir_encargos_do_locador). Desligada: líquido = valor_pago.
+  deduzir_encargos: boolean;
+  valor_liquido_locador: number;
   data_pagamento: string;
   forma_pagamento: string;
   locador: { nome: string; documento: string | null; endereco: string | null };
@@ -49,8 +54,10 @@ export type ReciboLocacao = {
 export type ComprovanteMes = {
   mes: number; // 1..12
   recebido: number;
-  encargos: number;
+  encargos: number; // informativo: encargos NÃO incluídos na cobrança
   pagamentos: number;
+  encargos_pagos: number; // encargos incluídos pagos (descontados só se deduzir_encargos)
+  liquido: number;
 };
 
 export type ComprovanteContrato = {
@@ -63,6 +70,8 @@ export type ComprovanteContrato = {
   total_recebido: number;
   total_encargos: number;
   total_liquido: number;
+  deduzir_encargos: boolean;
+  total_encargos_pagos: number;
   participacao_percentual: number | null; // null quando a divisão não está configurada
   divisao_nao_configurada: boolean;
   co_locadores: string[]; // nomes dos demais locadores do contrato (só na visão do gestor)
@@ -183,7 +192,7 @@ export async function montarReciboParcela(
   const { data: contrato } = await supabase
     .from("contratos")
     .select(
-      "id,numero,tipo,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca",
+      "id,numero,tipo,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca,deduzir_encargos_do_locador",
     )
     .eq("id", parcela.contrato_id)
     .eq("tenant_id", tenantId)
@@ -235,6 +244,9 @@ export async function montarReciboParcela(
       ? Number(parcela.valor_base)
       : Math.round((valorCobrado - encargosParcela.reduce((s, e) => s + e.valor, 0)) * 100) / 100;
 
+  const deduzir = deduzirEncargosDoContrato(contrato.deduzir_encargos_do_locador);
+  const encargosPagos = encargosParcela.reduce((s, e) => s + e.valor, 0);
+
   return {
     numero: `${numeroContrato}-${String(parcela.numero).padStart(3, "0")}`,
     emitido_em: hojeISO(),
@@ -242,6 +254,8 @@ export async function montarReciboParcela(
     valor_pago: valorCobrado,
     valor_aluguel: valorAluguel,
     encargos_incluidos: encargosParcela,
+    deduzir_encargos: deduzir,
+    valor_liquido_locador: liquidoDoLocador(valorCobrado, encargosPagos, deduzir),
     data_pagamento: parcela.data_pagamento,
     forma_pagamento: formaPagamentoDe(parcela.asaas_payment_id),
     locador: {
@@ -324,14 +338,14 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
       supabase
         .from("contratos")
         .select(
-          "id,numero,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca,tipo",
+          "id,numero,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca,deduzir_encargos_do_locador,tipo",
         )
         .in("id", todosContratoIds)
         .eq("tenant_id", tenantId)
         .eq("tipo", "locacao"),
       supabase
         .from("contrato_parcelas")
-        .select("contrato_id,valor,data_pagamento,status")
+        .select("contrato_id,valor,encargos_incluidos,data_pagamento,status")
         .in("contrato_id", todosContratoIds)
         .eq("tenant_id", tenantId)
         .eq("status", "pago")
@@ -368,11 +382,14 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
         const participacaoPercentual = pesos === null ? null : (pesos.get(chave) ?? 0) / 100;
         // Só encargos NÃO marcados são informativos. Os marcados já estão no valor recebido.
         const encargosMes = encargosInformativosDoContrato(c).reduce((s, e) => s + e.valor, 0);
+        const deduzir = deduzirEncargosDoContrato(c.deduzir_encargos_do_locador);
         const meses: ComprovanteMes[] = Array.from({ length: 12 }, (_, i) => ({
           mes: i + 1,
           recebido: 0,
           encargos: 0,
           pagamentos: 0,
+          encargos_pagos: 0,
+          liquido: 0,
         }));
         for (const p of (parcelas ?? []).filter((x) => x.contrato_id === contratoId)) {
           if (!p.data_pagamento) continue;
@@ -383,10 +400,18 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
             parteDoValor(Number(p.valor) || 0, pesos, chave),
           );
           linha.encargos = somarReais(linha.encargos, parteDoValor(encargosMes, pesos, chave));
+          linha.encargos_pagos = somarReais(
+            linha.encargos_pagos,
+            parteDoValor(Number(p.encargos_incluidos) || 0, pesos, chave),
+          );
           linha.pagamentos += 1;
+        }
+        for (const linha of meses) {
+          linha.liquido = liquidoDoLocador(linha.recebido, linha.encargos_pagos, deduzir);
         }
         const total_recebido = meses.reduce((s, m) => somarReais(s, m.recebido), 0);
         const total_encargos = meses.reduce((s, m) => somarReais(s, m.encargos), 0);
+        const total_encargos_pagos = meses.reduce((s, m) => somarReais(s, m.encargos_pagos), 0);
         if (total_recebido === 0 && total_encargos === 0) continue;
         contratosDoLocador.push({
           contrato_id: contratoId,
@@ -395,9 +420,10 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
           meses,
           total_recebido,
           total_encargos,
-          // Encargos não são cobrados pelo sistema (não entram no recebido), então o
-          // líquido é o recebido. Ver nota no topo deste arquivo.
-          total_liquido: total_recebido,
+          // Líquido = recebido bruto menos encargos incluídos pagos, só se deduzir_encargos.
+          total_liquido: liquidoDoLocador(total_recebido, total_encargos_pagos, deduzir),
+          deduzir_encargos: deduzir,
+          total_encargos_pagos,
           participacao_percentual: participacaoPercentual,
           divisao_nao_configurada: divisaoNaoConfigurada,
           co_locadores: ls.filter((l) => l.chave !== chave).map((l) => l.nome),
@@ -406,13 +432,14 @@ export const getComprovanteAnual = createServerFn({ method: "POST" })
 
       const total_recebido = contratosDoLocador.reduce((s, c) => s + c.total_recebido, 0);
       const total_encargos = contratosDoLocador.reduce((s, c) => s + c.total_encargos, 0);
+      const total_liquido = contratosDoLocador.reduce((s, c) => somarReais(s, c.total_liquido), 0);
       locadores.push({
         nome: info.nome,
         documento: mascararDocumento(info.documento),
         contratos: contratosDoLocador,
         total_recebido,
         total_encargos,
-        total_liquido: total_recebido,
+        total_liquido,
       });
     }
 

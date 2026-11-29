@@ -518,6 +518,7 @@ const stepValoresSchema = z
     valor_seguro: valorMoedaOpcionalSchema,
     taxas: z.array(taxaAdicionalSchema).max(MAX_TAXAS, `Máximo de ${MAX_TAXAS} taxas`),
     encargos_na_cobranca: encargosNaCobrancaSchema,
+    deduzir_encargos_locador: z.boolean().optional(),
     dia_vencimento: z
       .number({ invalid_type_error: "Informe o dia de vencimento" })
       .int()
@@ -643,6 +644,8 @@ type LocacaoForm = {
   valor_seguro: string;
   // Flags dos encargos fixos (IPTU, condomínio, seguro) incluídos na cobrança.
   encargos_na_cobranca: { valor_iptu: boolean; valor_condominio: boolean; valor_seguro: boolean };
+  // Opcional, padrão desligado: deduz os encargos incluídos do valor recebido pelo locador.
+  deduzir_encargos_locador: boolean;
   taxas: TaxaForm[];
   dia_vencimento: string;
   data_inicio: string;
@@ -744,6 +747,7 @@ function estadoInicial(): LocacaoForm {
     valor_condominio: "",
     valor_seguro: "",
     encargos_na_cobranca: { valor_iptu: false, valor_condominio: false, valor_seguro: false },
+    deduzir_encargos_locador: false,
     taxas: [],
     dia_vencimento: "10",
     data_inicio: hojeISO(),
@@ -805,6 +809,7 @@ function paraEntrada(f: LocacaoForm) {
       incluir_na_cobranca: t.incluir,
     })),
     encargos_na_cobranca: f.encargos_na_cobranca,
+    deduzir_encargos_locador: f.deduzir_encargos_locador,
     dia_vencimento: Number(f.dia_vencimento),
     data_inicio: f.data_inicio,
     prazo_meses: Number(f.prazo_meses),
@@ -1182,6 +1187,7 @@ function formularioDeContrato(
     dia_vencimento: String(c.dia_vencimento ?? 10),
     data_inicio: c.data_inicio ?? hojeISO(),
     prazo_meses: c.numero_parcelas != null ? String(c.numero_parcelas) : "",
+    deduzir_encargos_locador: c.deduzir_encargos_do_locador === true,
     renovacao_automatica: c.renovacao_automatica,
     taxa_administracao_percentual:
       c.taxa_administracao_percentual != null
@@ -2005,6 +2011,7 @@ function FormularioLocacao(props: FormularioProps) {
       valor_seguro: v.valor_seguro ?? null,
       taxas_adicionais: v.taxas,
       encargos_na_cobranca: flagsEncargos(v.encargos_na_cobranca),
+      deduzir_encargos_do_locador: v.deduzir_encargos_locador === true,
       dia_vencimento: v.dia_vencimento,
       data_inicio: v.data_inicio,
       data_fim: somarMeses(v.data_inicio, v.prazo_meses),
@@ -2613,6 +2620,30 @@ function FormularioLocacao(props: FormularioProps) {
                 checked={form.encargos_na_cobranca.valor_seguro}
                 onChange={(m) => alterarEncargoCobranca("valor_seguro", m)}
               />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="flex items-start gap-3 rounded-md border p-3 text-sm">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={form.deduzir_encargos_locador}
+                  onCheckedChange={(m) =>
+                    setForm((f) => ({ ...f, deduzir_encargos_locador: m === true }))
+                  }
+                />
+                <span>
+                  <span className="block font-medium">
+                    Deduzir encargos marcados do valor recebido pelo locador
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Desligado (padrão): os encargos marcados aparecem só como informação no recibo e
+                    no comprovante do locador, que recebe o valor total cobrado. Ligado: esses
+                    encargos aparecem como descontos do valor recebido pelo locador (ex.: quando ele
+                    repassa o IPTU ou o condomínio). Não altera parcelas, boletos nem repasses já
+                    gerados.
+                  </span>
+                </span>
+              </label>
             </div>
 
             <Campo label="Dia de vencimento (1 a 28)" erro={erros["dia_vencimento"]}>

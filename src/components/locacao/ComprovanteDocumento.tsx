@@ -68,8 +68,19 @@ export function ComprovanteDocumento({ data }: { data: ComprovanteAnual }) {
                     <thead className="border-b border-border text-xs uppercase text-muted-foreground print:text-gray-600">
                       <tr>
                         <th className="py-2 text-left">Mês</th>
-                        <th className="py-2 text-right">Recebido (aluguel + encargos incluídos)</th>
-                        <th className="py-2 text-right">Encargos (informativo)</th>
+                        <th className="py-2 text-right">
+                          {c.deduzir_encargos
+                            ? "Recebido bruto (aluguel + encargos incluídos)"
+                            : "Recebido (aluguel + encargos incluídos)"}
+                        </th>
+                        {c.deduzir_encargos ? (
+                          <>
+                            <th className="py-2 text-right">Encargos pagos (descontados)</th>
+                            <th className="py-2 text-right">Líquido do locador</th>
+                          </>
+                        ) : (
+                          <th className="py-2 text-right">Encargos (informativo)</th>
+                        )}
                         <th className="py-2 text-right">Pagamentos</th>
                       </tr>
                     </thead>
@@ -80,16 +91,36 @@ export function ComprovanteDocumento({ data }: { data: ComprovanteAnual }) {
                           <td className="py-1.5 text-right">
                             {m.recebido > 0 ? formatBRL(m.recebido) : "—"}
                           </td>
-                          <td className="py-1.5 text-right">
-                            {m.encargos > 0 ? formatBRL(m.encargos) : "—"}
-                          </td>
+                          {c.deduzir_encargos ? (
+                            <>
+                              <td className="py-1.5 text-right">
+                                {m.encargos_pagos > 0 ? `− ${formatBRL(m.encargos_pagos)}` : "—"}
+                              </td>
+                              <td className="py-1.5 text-right">
+                                {m.recebido > 0 ? formatBRL(m.liquido) : "—"}
+                              </td>
+                            </>
+                          ) : (
+                            <td className="py-1.5 text-right">
+                              {m.encargos > 0 ? formatBRL(m.encargos) : "—"}
+                            </td>
+                          )}
                           <td className="py-1.5 text-right">{m.pagamentos || "—"}</td>
                         </tr>
                       ))}
                       <tr className="font-semibold">
                         <td className="py-2">Total do contrato</td>
                         <td className="py-2 text-right">{formatBRL(c.total_recebido)}</td>
-                        <td className="py-2 text-right">{formatBRL(c.total_encargos)}</td>
+                        {c.deduzir_encargos ? (
+                          <>
+                            <td className="py-2 text-right">
+                              {`− ${formatBRL(c.total_encargos_pagos)}`}
+                            </td>
+                            <td className="py-2 text-right">{formatBRL(c.total_liquido)}</td>
+                          </>
+                        ) : (
+                          <td className="py-2 text-right">{formatBRL(c.total_encargos)}</td>
+                        )}
                         <td className="py-2 text-right">
                           {c.meses.reduce((s, m) => s + m.pagamentos, 0)}
                         </td>
@@ -105,15 +136,21 @@ export function ComprovanteDocumento({ data }: { data: ComprovanteAnual }) {
             <footer className="mt-4 grid gap-2 rounded-lg border border-border p-4 print:border-gray-400 sm:grid-cols-3">
               <div>
                 <p className="text-xs uppercase text-muted-foreground print:text-gray-600">
-                  Total recebido
+                  Total recebido{loc.contratos.some((c) => c.deduzir_encargos) ? " (bruto)" : ""}
                 </p>
                 <p className="text-lg font-bold">{formatBRL(loc.total_recebido)}</p>
               </div>
               <div>
                 <p className="text-xs uppercase text-muted-foreground print:text-gray-600">
-                  Total de encargos (informativo)
+                  {loc.contratos.some((c) => c.deduzir_encargos)
+                    ? "Encargos pagos (descontados)"
+                    : "Total de encargos (informativo)"}
                 </p>
-                <p className="text-lg font-bold">{formatBRL(loc.total_encargos)}</p>
+                <p className="text-lg font-bold">
+                  {loc.contratos.some((c) => c.deduzir_encargos)
+                    ? formatBRL(loc.contratos.reduce((s, c) => s + c.total_encargos_pagos, 0))
+                    : formatBRL(loc.total_encargos)}
+                </p>
               </div>
               <div>
                 <p className="text-xs uppercase text-muted-foreground print:text-gray-600">
@@ -127,9 +164,13 @@ export function ComprovanteDocumento({ data }: { data: ComprovanteAnual }) {
           <p className="mt-6 text-xs text-muted-foreground print:text-gray-600">
             Demonstrativo informativo gerado pela plataforma imob365 a partir dos pagamentos
             registrados. Não substitui o informe oficial de rendimentos. O valor recebido inclui os
-            encargos marcados como "incluídos na cobrança do aluguel". Os demais encargos
-            (condomínio, IPTU, seguro e taxas) são os previstos no contrato, apenas informativos, e
-            não integram o valor recebido. Confira os valores com seu contador.
+            encargos marcados como "incluídos na cobrança do aluguel".
+            {loc.contratos.some((c) => c.deduzir_encargos)
+              ? " Esses encargos foram descontados do valor recebido pelo locador, conforme o contrato."
+              : ""}{" "}
+            Os demais encargos (condomínio, IPTU, seguro e taxas) são os previstos no contrato,
+            apenas informativos, e não integram o valor recebido. Confira os valores com seu
+            contador.
           </p>
         </article>
       ))}
