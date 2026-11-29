@@ -21,6 +21,13 @@ import { isValidCPF, slugify, TIPO_LABEL } from "@/lib/format";
 import { consultarCreditoLocatario, type ConsultaCreditoView } from "@/lib/credito.functions";
 import { LeituraDocumentoIdentidade } from "@/components/locacao/LeituraDocumentoIdentidade";
 import { type ContratoParaOcupacao, idsImoveisOcupados } from "@/lib/locacaoDisponibilidade";
+import {
+  calcularCobranca,
+  encargosIncluidosDoContrato,
+  flagsEncargos,
+  type EncargoItem,
+  type EncargosNaCobranca,
+} from "@/lib/locacaoEncargos";
 
 // Colunas que ainda não estão em types.ts (a migração é aplicada pelo dono em
 // separado). Estende o Insert/Update gerados; o cast restrito fica só nos pontos de gravação.
@@ -477,7 +484,16 @@ const taxaAdicionalSchema = z.object({
     })
     .positive("O valor da taxa deve ser maior que zero")
     .max(LIMITE_VALOR, "Valor acima do limite"),
+  incluir_na_cobranca: z.boolean().optional(),
 });
+
+const encargosNaCobrancaSchema = z
+  .object({
+    valor_iptu: z.boolean().optional(),
+    valor_condominio: z.boolean().optional(),
+    valor_seguro: z.boolean().optional(),
+  })
+  .optional();
 
 const stepValoresSchema = z
   .object({
@@ -492,6 +508,7 @@ const stepValoresSchema = z
     valor_condominio: valorMoedaOpcionalSchema,
     valor_seguro: valorMoedaOpcionalSchema,
     taxas: z.array(taxaAdicionalSchema).max(MAX_TAXAS, `Máximo de ${MAX_TAXAS} taxas`),
+    encargos_na_cobranca: encargosNaCobrancaSchema,
     dia_vencimento: z
       .number({ invalid_type_error: "Informe o dia de vencimento" })
       .int()
@@ -602,7 +619,8 @@ type NovoImovelForm = {
 };
 
 // Valores monetários ficam como texto digitado ("1.500,50"); viram número só ao validar/salvar.
-type TaxaForm = { id: string; descricao: string; valor: string };
+// incluir: o encargo entra na cobrança mensal do aluguel (checkbox "Incluir na cobrança do aluguel").
+type TaxaForm = { id: string; descricao: string; valor: string; incluir: boolean };
 
 type LocacaoForm = {
   imovel_modo: "existente" | "novo";
@@ -614,6 +632,8 @@ type LocacaoForm = {
   valor_iptu: string;
   valor_condominio: string;
   valor_seguro: string;
+  // Flags dos encargos fixos (IPTU, condomínio, seguro) incluídos na cobrança.
+  encargos_na_cobranca: { valor_iptu: boolean; valor_condominio: boolean; valor_seguro: boolean };
   taxas: TaxaForm[];
   dia_vencimento: string;
   data_inicio: string;
@@ -700,7 +720,7 @@ const novoImovelVazio = (): NovoImovelForm => ({
 let sequenciaTaxa = 0;
 function novaTaxaVazia(): TaxaForm {
   sequenciaTaxa += 1;
-  return { id: `taxa-${sequenciaTaxa}`, descricao: "", valor: "" };
+  return { id: `taxa-${sequenciaTaxa}`, descricao: "", valor: "", incluir: false };
 }
 
 function estadoInicial(): LocacaoForm {
@@ -714,6 +734,7 @@ function estadoInicial(): LocacaoForm {
     valor_iptu: "",
     valor_condominio: "",
     valor_seguro: "",
+    encargos_na_cobranca: { valor_iptu: false, valor_condominio: false, valor_seguro: false },
     taxas: [],
     dia_vencimento: "10",
     data_inicio: hojeISO(),
@@ -772,7 +793,9 @@ function paraEntrada(f: LocacaoForm) {
     taxas: taxasPreenchidas(f).map((t) => ({
       descricao: t.descricao.trim(),
       valor: parseMoedaInput(t.valor),
+      incluir_na_cobranca: t.incluir,
     })),
+    encargos_na_cobranca: f.encargos_na_cobranca,
     dia_vencimento: Number(f.dia_vencimento),
     data_inicio: f.data_inicio,
     prazo_meses: Number(f.prazo_meses),
@@ -831,20 +854,73 @@ function vencimentosParcelas(inicio: string, dia: number, total: number): string
   return datas;
 }
 
-// Totais mensais exibidos no Resumo (aluguel + IPTU + condomínio + seguro + outras taxas).
+// Encargos do contrato a partir de valores já tipados (formulário validado ou estado em edição).
+// Única fonte para "quais encargos entram na cobrança": usada no cálculo das parcelas e no Resumo.
+type EntradaEncargos = {
+  valor_iptu?: number | null;
+  valor_condominio?: number | null;
+  valor_seguro?: number | null;
+  taxas?: { descricao: string; valor: number; incluir_na_cobranca?: boolean }[];
+  encargos_na_cobranca?: EncargosNaCobranca;
+};
+
+function encargosIncluidosDe(e: EntradaEncargos): EncargoItem[] {
+  return encargosIncluidosDoContrato({
+    valor_iptu: e.valor_iptu ?? null,
+    valor_condominio: e.valor_condominio ?? null,
+    valor_seguro: e.valor_seguro ?? null,
+    taxas_adicionais: (e.taxas ?? []).map((t) => ({
+      descricao: t.descricao,
+      valor: t.valor,
+      incluir_na_cobranca: t.incluir_na_cobranca === true,
+    })),
+    encargos_na_cobranca: e.encargos_na_cobranca ?? {},
+  });
+}
+
+// Totais mensais exibidos no Resumo. Aluguel + encargos marcados = cobrança mensal.
+// Os encargos não marcados aparecem como informativos e ficam fora da cobrança.
 function valoresMensais(f: LocacaoForm) {
   const num = (s: string) => parseMoedaInput(s) ?? 0;
   const taxas = taxasPreenchidas(f).map((t) => ({
     descricao: t.descricao.trim(),
     valor: num(t.valor),
+    incluir: t.incluir,
   }));
   const aluguel = num(f.aluguel);
   const iptu = num(f.valor_iptu);
   const condominio = num(f.valor_condominio);
   const seguro = num(f.valor_seguro);
-  const somaTaxas = taxas.reduce((acc, t) => acc + t.valor, 0);
-  const total = Math.round((aluguel + iptu + condominio + seguro + somaTaxas) * 100) / 100;
-  return { aluguel, iptu, condominio, seguro, taxas, total };
+  const flags = f.encargos_na_cobranca;
+  const incluidos = encargosIncluidosDe({
+    valor_iptu: iptu,
+    valor_condominio: condominio,
+    valor_seguro: seguro,
+    taxas: taxas.map((t) => ({
+      descricao: t.descricao,
+      valor: t.valor,
+      incluir_na_cobranca: t.incluir,
+    })),
+    encargos_na_cobranca: flags,
+  });
+  const cobranca = calcularCobranca(aluguel, incluidos);
+  return {
+    aluguel,
+    iptu,
+    condominio,
+    seguro,
+    taxas,
+    flags,
+    incluidos,
+    cobranca: cobranca.valor_cobrado,
+    total: cobranca.valor_cobrado,
+  };
+}
+
+// Data de hoje no fuso local (AAAA-MM-DD), para decidir quais parcelas ainda estão a vencer.
+function hojeLocalISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 // Término do contrato: último dia antes do aniversário do início.
@@ -1062,6 +1138,7 @@ function formularioDeContrato(
           ...novaTaxaVazia(),
           descricao: t.descricao,
           valor: formatMoedaInput(t.valor),
+          incluir: (t as { incluir_na_cobranca?: unknown }).incluir_na_cobranca === true,
         }))
     : [];
 
@@ -1087,6 +1164,11 @@ function formularioDeContrato(
     valor_iptu: formatMoedaInput(c.valor_iptu),
     valor_condominio: formatMoedaInput(c.valor_condominio),
     valor_seguro: formatMoedaInput(c.valor_seguro),
+    encargos_na_cobranca: {
+      valor_iptu: flagsEncargos(c.encargos_na_cobranca).valor_iptu === true,
+      valor_condominio: flagsEncargos(c.encargos_na_cobranca).valor_condominio === true,
+      valor_seguro: flagsEncargos(c.encargos_na_cobranca).valor_seguro === true,
+    },
     taxas,
     dia_vencimento: String(c.dia_vencimento ?? 10),
     data_inicio: c.data_inicio ?? hojeISO(),
@@ -1207,10 +1289,17 @@ async function sincronizarGarantia(
 
 // Gera as parcelas de aluguel a partir do número informado (1 na criação; o próximo na edição).
 // Só cria os números que ainda não existem; nunca apaga nem recria parcelas já gravadas.
+// valor (cobrado) = valor_base (aluguel) + encargos incluídos. Ver calcularCobranca em locacaoEncargos.ts.
 async function criarParcelasLocacao(
   contratoId: string,
   tenantId: string,
-  dados: { valor: number; data_inicio: string; dia_vencimento: number; prazo_meses: number },
+  dados: {
+    valor: number;
+    data_inicio: string;
+    dia_vencimento: number;
+    prazo_meses: number;
+    encargos: EncargoItem[];
+  },
   numeroInicial: number,
 ): Promise<string | null> {
   if (numeroInicial > dados.prazo_meses) return null;
@@ -1219,6 +1308,7 @@ async function criarParcelasLocacao(
     dados.dia_vencimento,
     dados.prazo_meses,
   ).slice(numeroInicial - 1);
+  const composicao = calcularCobranca(dados.valor, dados.encargos);
   const linhas: Database["public"]["Tables"]["contrato_parcelas"]["Insert"][] = vencimentos.map(
     (data_vencimento, i) => ({
       tenant_id: tenantId,
@@ -1226,12 +1316,60 @@ async function criarParcelasLocacao(
       numero: numeroInicial + i,
       tipo: "parcela",
       status: "pendente",
-      valor: dados.valor,
+      valor: composicao.valor_cobrado,
+      valor_base: composicao.valor_base,
+      encargos_incluidos: composicao.encargos_incluidos,
+      encargos_detalhe: composicao.detalhe,
       data_vencimento,
     }),
   );
   const { error } = await supabase.from("contrato_parcelas").insert(linhas);
   return error?.message ?? null;
+}
+
+// Recalcula só as parcelas a vencer ao salvar a locação: pendentes, com vencimento hoje ou depois
+// e ainda sem cobrança no Asaas (uma cobrança já gerada tem valor fixo lá; mudá-la exige cancelar e gerar de novo).
+// Parcelas pagas, atrasadas ou já cobradas não são tocadas. Idempotente: só grava o que mudou.
+async function recalcularParcelasAVencer(
+  contratoId: string,
+  tenantId: string,
+  encargos: EncargoItem[],
+): Promise<{ erro: string | null; atualizadas: number }> {
+  const { data: parcelas, error } = await supabase
+    .from("contrato_parcelas")
+    .select("id,valor,valor_base,encargos_incluidos,data_vencimento,asaas_payment_id")
+    .eq("contrato_id", contratoId)
+    .eq("tenant_id", tenantId)
+    .eq("status", "pendente")
+    .gte("data_vencimento", hojeLocalISO());
+  if (error) return { erro: error.message, atualizadas: 0 };
+
+  let atualizadas = 0;
+  for (const p of parcelas ?? []) {
+    if (p.asaas_payment_id) continue;
+    // Parcela legada (valor_base nulo): o aluguel é o próprio valor gravado.
+    const base = p.valor_base ?? p.valor;
+    const composicao = calcularCobranca(Number(base), encargos);
+    const mudou =
+      Math.round(Number(p.valor) * 100) !== Math.round(composicao.valor_cobrado * 100) ||
+      Math.round(Number(p.encargos_incluidos) * 100) !==
+        Math.round(composicao.encargos_incluidos * 100);
+    if (!mudou) continue;
+    const { error: errUpd } = await supabase
+      .from("contrato_parcelas")
+      .update({
+        valor: composicao.valor_cobrado,
+        valor_base: composicao.valor_base,
+        encargos_incluidos: composicao.encargos_incluidos,
+        encargos_detalhe: composicao.detalhe,
+      })
+      .eq("id", p.id)
+      .eq("tenant_id", tenantId)
+      .eq("status", "pendente");
+    if (errUpd) return { erro: errUpd.message, atualizadas };
+    atualizadas++;
+  }
+  return { erro: null, atualizadas };
 }
 
 // ---------- Componente público ----------
@@ -1631,6 +1769,25 @@ function FormularioLocacao(props: FormularioProps) {
     setForm((f) => ({ ...f, taxas: [...f.taxas, novaTaxaVazia()] }));
   }
 
+  // Checkbox "Incluir na cobrança do aluguel" de um encargo fixo (IPTU, condomínio, seguro).
+  function alterarEncargoCobranca(
+    chave: keyof LocacaoForm["encargos_na_cobranca"],
+    marcado: boolean,
+  ) {
+    setForm((f) => ({
+      ...f,
+      encargos_na_cobranca: { ...f.encargos_na_cobranca, [chave]: marcado },
+    }));
+  }
+
+  // Checkbox "Incluir na cobrança do aluguel" de uma taxa adicional.
+  function alterarTaxaIncluir(id: string, marcado: boolean) {
+    setForm((f) => ({
+      ...f,
+      taxas: f.taxas.map((t) => (t.id === id ? { ...t, incluir: marcado } : t)),
+    }));
+  }
+
   // Valida só a etapa atual; mostra erros por campo.
   function validarEtapa(indice: number): boolean {
     const entrada = paraEntrada(form);
@@ -1799,6 +1956,7 @@ function FormularioLocacao(props: FormularioProps) {
       valor_condominio: v.valor_condominio ?? null,
       valor_seguro: v.valor_seguro ?? null,
       taxas_adicionais: v.taxas,
+      encargos_na_cobranca: flagsEncargos(v.encargos_na_cobranca),
       dia_vencimento: v.dia_vencimento,
       data_inicio: v.data_inicio,
       data_fim: somarMeses(v.data_inicio, v.prazo_meses),
@@ -1814,6 +1972,13 @@ function FormularioLocacao(props: FormularioProps) {
       data_inicio: v.data_inicio,
       dia_vencimento: v.dia_vencimento,
       prazo_meses: v.prazo_meses,
+      encargos: encargosIncluidosDe({
+        valor_iptu: v.valor_iptu ?? null,
+        valor_condominio: v.valor_condominio ?? null,
+        valor_seguro: v.valor_seguro ?? null,
+        taxas: v.taxas,
+        encargos_na_cobranca: v.encargos_na_cobranca,
+      }),
     };
 
     if (modo === "novo") {
@@ -1941,8 +2106,26 @@ function FormularioLocacao(props: FormularioProps) {
       );
     }
 
+    // Encargos marcados entram na cobrança das parcelas a vencer. Parcelas pagas não mudam.
+    const recalculo = await recalcularParcelasAVencer(
+      props.contratoId,
+      tenantId,
+      parcelasBase.encargos,
+    );
+    if (recalculo.erro) {
+      setSaving(false);
+      return toast.error(
+        "A locação foi atualizada, mas não foi possível atualizar a cobrança das parcelas: " +
+          recalculo.erro,
+      );
+    }
+
     setSaving(false);
-    toast.success("Locação atualizada");
+    toast.success(
+      recalculo.atualizadas > 0
+        ? `Locação atualizada (${recalculo.atualizadas} parcela(s) a vencer com a nova cobrança)`
+        : "Locação atualizada",
+    );
     await gerarRascunhoContrato(props.contratoId);
     navigate({ to: "/app/locacao" });
   }
@@ -1950,6 +2133,25 @@ function FormularioLocacao(props: FormularioProps) {
   const novo = form.novo_imovel;
   const tituloNovo = `${TIPO_LABEL[novo.tipo] ?? ""} – ${novo.logradouro}, ${novo.numero} – ${novo.bairro}`;
   const mensais = valoresMensais(form);
+  // Cada encargo no Resumo: "(cobrado no aluguel)" quando marcado; "(informativo)" caso contrário.
+  const encargosResumo: [string, string][] = [
+    { rotulo: "IPTU", valor: mensais.iptu, marcado: mensais.flags.valor_iptu === true },
+    {
+      rotulo: "Condomínio",
+      valor: mensais.condominio,
+      marcado: mensais.flags.valor_condominio === true,
+    },
+    { rotulo: "Seguro", valor: mensais.seguro, marcado: mensais.flags.valor_seguro === true },
+  ].map(({ rotulo, valor, marcado }): [string, string] => [
+    rotulo,
+    valor > 0
+      ? `${formatBRL(valor)} (${marcado ? "cobrado no aluguel" : "informativo"})`
+      : "Não informado",
+  ]);
+  const taxasResumo = mensais.taxas.map((t): [string, string] => [
+    t.descricao,
+    `${formatBRL(t.valor)} (${t.incluir ? "cobrado no aluguel" : "informativo"})`,
+  ]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-8">
@@ -2303,20 +2505,41 @@ function FormularioLocacao(props: FormularioProps) {
               <CampoMoeda value={form.aluguel} onChange={(v) => set("aluguel", v)} />
             </Campo>
 
-            <Campo label="IPTU mensal (R$) — opcional" erro={erros["valor_iptu"]}>
-              <CampoMoeda value={form.valor_iptu} onChange={(v) => set("valor_iptu", v)} />
-            </Campo>
-
-            <Campo label="Condomínio (R$) — opcional" erro={erros["valor_condominio"]}>
-              <CampoMoeda
-                value={form.valor_condominio}
-                onChange={(v) => set("valor_condominio", v)}
+            <div className="space-y-2">
+              <Campo label="IPTU mensal (R$) — opcional" erro={erros["valor_iptu"]}>
+                <CampoMoeda value={form.valor_iptu} onChange={(v) => set("valor_iptu", v)} />
+              </Campo>
+              <CheckItem
+                label="Incluir na cobrança do aluguel"
+                checked={form.encargos_na_cobranca.valor_iptu}
+                onChange={(m) => alterarEncargoCobranca("valor_iptu", m)}
               />
-            </Campo>
+            </div>
 
-            <Campo label="Seguro (R$) — opcional" erro={erros["valor_seguro"]}>
-              <CampoMoeda value={form.valor_seguro} onChange={(v) => set("valor_seguro", v)} />
-            </Campo>
+            <div className="space-y-2">
+              <Campo label="Condomínio (R$) — opcional" erro={erros["valor_condominio"]}>
+                <CampoMoeda
+                  value={form.valor_condominio}
+                  onChange={(v) => set("valor_condominio", v)}
+                />
+              </Campo>
+              <CheckItem
+                label="Incluir na cobrança do aluguel"
+                checked={form.encargos_na_cobranca.valor_condominio}
+                onChange={(m) => alterarEncargoCobranca("valor_condominio", m)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Campo label="Seguro (R$) — opcional" erro={erros["valor_seguro"]}>
+                <CampoMoeda value={form.valor_seguro} onChange={(v) => set("valor_seguro", v)} />
+              </Campo>
+              <CheckItem
+                label="Incluir na cobrança do aluguel"
+                checked={form.encargos_na_cobranca.valor_seguro}
+                onChange={(m) => alterarEncargoCobranca("valor_seguro", m)}
+              />
+            </div>
 
             <Campo label="Dia de vencimento (1 a 28)" erro={erros["dia_vencimento"]}>
               <Input
@@ -2415,6 +2638,13 @@ function FormularioLocacao(props: FormularioProps) {
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
+                  <div className="md:col-span-3">
+                    <CheckItem
+                      label="Incluir na cobrança do aluguel"
+                      checked={t.incluir}
+                      onChange={(m) => alterarTaxaIncluir(t.id, m)}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -2646,15 +2876,10 @@ function FormularioLocacao(props: FormularioProps) {
             <BlocoResumo
               titulo="Valores mensais"
               itens={[
-                ["Aluguel", formatBRL(mensais.aluguel)],
-                ["IPTU", mensais.iptu > 0 ? formatBRL(mensais.iptu) : "Não informado"],
-                [
-                  "Condomínio",
-                  mensais.condominio > 0 ? formatBRL(mensais.condominio) : "Não informado",
-                ],
-                ["Seguro", mensais.seguro > 0 ? formatBRL(mensais.seguro) : "Não informado"],
-                ...mensais.taxas.map((t): [string, string] => [t.descricao, formatBRL(t.valor)]),
-                ["Total mensal", formatBRL(mensais.total)],
+                ["Aluguel (valor base)", formatBRL(mensais.aluguel)],
+                ...encargosResumo,
+                ...taxasResumo,
+                ["Cobrança mensal (aluguel + encargos incluídos)", formatBRL(mensais.cobranca)],
               ]}
             />
 

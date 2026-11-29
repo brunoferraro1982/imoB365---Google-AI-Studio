@@ -1822,6 +1822,8 @@ export type Database = {
           created_by: string | null;
           data_pagamento: string | null;
           data_vencimento: string;
+          encargos_detalhe: Json;
+          encargos_incluidos: number;
           id: string;
           lancamento_id: string | null;
           linha_digitavel: string | null;
@@ -1835,6 +1837,7 @@ export type Database = {
           ultimo_aviso_em: string | null;
           updated_at: string;
           valor: number;
+          valor_base: number | null;
         };
         Insert: {
           asaas_payment_id?: string | null;
@@ -1845,6 +1848,8 @@ export type Database = {
           created_by?: string | null;
           data_pagamento?: string | null;
           data_vencimento: string;
+          encargos_detalhe?: Json;
+          encargos_incluidos?: number;
           id?: string;
           lancamento_id?: string | null;
           linha_digitavel?: string | null;
@@ -1858,6 +1863,7 @@ export type Database = {
           ultimo_aviso_em?: string | null;
           updated_at?: string;
           valor?: number;
+          valor_base?: number | null;
         };
         Update: {
           asaas_payment_id?: string | null;
@@ -1868,6 +1874,8 @@ export type Database = {
           created_by?: string | null;
           data_pagamento?: string | null;
           data_vencimento?: string;
+          encargos_detalhe?: Json;
+          encargos_incluidos?: number;
           id?: string;
           lancamento_id?: string | null;
           linha_digitavel?: string | null;
@@ -1881,6 +1889,7 @@ export type Database = {
           ultimo_aviso_em?: string | null;
           updated_at?: string;
           valor?: number;
+          valor_base?: number | null;
         };
         Relationships: [
           {
@@ -2064,6 +2073,7 @@ export type Database = {
           data_inicio: string | null;
           data_primeira_parcela: string | null;
           dia_vencimento: number | null;
+          encargos_na_cobranca: Json;
           encerrado_em: string | null;
           encerramento_motivo: string | null;
           encerramento_tipo: string | null;
@@ -2112,6 +2122,7 @@ export type Database = {
           data_inicio?: string | null;
           data_primeira_parcela?: string | null;
           dia_vencimento?: number | null;
+          encargos_na_cobranca?: Json;
           encerrado_em?: string | null;
           encerramento_motivo?: string | null;
           encerramento_tipo?: string | null;
@@ -2160,6 +2171,7 @@ export type Database = {
           data_inicio?: string | null;
           data_primeira_parcela?: string | null;
           dia_vencimento?: number | null;
+          encargos_na_cobranca?: Json;
           encerrado_em?: string | null;
           encerramento_motivo?: string | null;
           encerramento_tipo?: string | null;
@@ -4998,6 +5010,7 @@ export type Database = {
           data: string;
           fotos_urls: string[];
           id: string;
+          itens: Json;
           observacoes: string | null;
           responsavel: string | null;
           status: string;
@@ -5011,6 +5024,7 @@ export type Database = {
           data: string;
           fotos_urls?: string[];
           id?: string;
+          itens?: Json;
           observacoes?: string | null;
           responsavel?: string | null;
           status?: string;
@@ -5024,6 +5038,7 @@ export type Database = {
           data?: string;
           fotos_urls?: string[];
           id?: string;
+          itens?: Json;
           observacoes?: string | null;
           responsavel?: string | null;
           status?: string;

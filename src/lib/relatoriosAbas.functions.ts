@@ -462,7 +462,7 @@ export const getRelatorioLocacao = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const tenantId = await resolverTenant(supabase, userId);
 
-    const [contratos, corretores, parcelas, repasses] = await Promise.all([
+    const [contratos, corretores, parcelasBrutas, repasses] = await Promise.all([
       todas<{ id: string; corretor_id: string | null }>((de, ate) =>
         supabase
           .from("contratos")
@@ -477,13 +477,14 @@ export const getRelatorioLocacao = createServerFn({ method: "POST" })
       todas<{
         contrato_id: string;
         valor: number;
+        valor_base: number | null;
         status: string;
         data_vencimento: string;
         data_pagamento: string | null;
       }>((de, ate) =>
         supabase
           .from("contrato_parcelas")
-          .select("contrato_id,valor,status,data_vencimento,data_pagamento")
+          .select("contrato_id,valor,valor_base,status,data_vencimento,data_pagamento")
           .eq("tenant_id", tenantId)
           .neq("status", "cancelado")
           .order("id")
@@ -504,6 +505,13 @@ export const getRelatorioLocacao = createServerFn({ method: "POST" })
           .range(de, ate),
       ),
     ]);
+
+    // Relatório de Locação mostra o aluguel (valor_base). Encargos incluídos na cobrança
+    // ficam fora destes totais. Parcela legada (valor_base nulo) usa o próprio valor.
+    const parcelas = parcelasBrutas.map((p) => ({
+      ...p,
+      valor: Number(p.valor_base ?? p.valor),
+    }));
 
     const contratosLocacao = new Map(
       contratos
