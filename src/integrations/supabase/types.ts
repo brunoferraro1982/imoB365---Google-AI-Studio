@@ -6,31 +6,6 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.5";
   };
-  graphql_public: {
-    Tables: {
-      [_ in never]: never;
-    };
-    Views: {
-      [_ in never]: never;
-    };
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json;
-          operationName?: string;
-          query?: string;
-          variables?: Json;
-        };
-        Returns: Json;
-      };
-    };
-    Enums: {
-      [_ in never]: never;
-    };
-    CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
   public: {
     Tables: {
       ai_knowledge_base: {
@@ -7306,6 +7281,7 @@ export type Database = {
           mp_comissao_percentual: number | null;
           nome: string;
           onboarding_dismissed_at: string | null;
+          pagamento_pendencia_desde: string | null;
           payment_status: string;
           plan_code: string | null;
           plan_cycle: string | null;
@@ -7350,6 +7326,7 @@ export type Database = {
           mp_comissao_percentual?: number | null;
           nome: string;
           onboarding_dismissed_at?: string | null;
+          pagamento_pendencia_desde?: string | null;
           payment_status?: string;
           plan_code?: string | null;
           plan_cycle?: string | null;
@@ -7394,6 +7371,7 @@ export type Database = {
           mp_comissao_percentual?: number | null;
           nome?: string;
           onboarding_dismissed_at?: string | null;
+          pagamento_pendencia_desde?: string | null;
           payment_status?: string;
           plan_code?: string | null;
           plan_cycle?: string | null;
@@ -7793,6 +7771,14 @@ export type Database = {
       concluir_tarefa_cadencia: {
         Args: { _job: string; _resultado?: string };
         Returns: undefined;
+      };
+      contrato_situacao_criacao: {
+        Args: { _tenant_id: string };
+        Returns: {
+          situacao_modulo_contratos: boolean;
+          situacao_status: string;
+          situacao_trial_ends_at: string;
+        }[];
       };
       cron_expire_trials: {
         Args: never;
@@ -8240,9 +8226,6 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
   public: {
     Enums: {
       app_role: ["super_admin", "admin", "broker", "juridico", "financeiro", "atendente"],

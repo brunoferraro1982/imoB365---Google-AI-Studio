@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useBloqueioCriacaoContrato } from "@/hooks/useBloqueioCriacaoContrato";
+import { AvisoCriacaoContratoBloqueada } from "@/components/contratos/AvisoCriacaoContratoBloqueada";
 import { useConfirm } from "@/hooks/useConfirm";
 import { moduleGuard } from "@/lib/routeGuard";
 import { formatBRL } from "@/lib/format";
@@ -306,6 +308,7 @@ const ICONE_STATUS: Record<
 
 function LocacaoIndex() {
   const { tenantId } = useAuth();
+  const bloqueioCriacao = useBloqueioCriacaoContrato(tenantId);
   const { confirmDialog, ConfirmDialog } = useConfirm();
   const [linhas, setLinhas] = useState<LinhaLocacao[]>([]);
   const [osAbertas, setOsAbertas] = useState(0);
@@ -708,11 +711,18 @@ function LocacaoIndex() {
           >
             <Download className="mr-1 h-4 w-4" /> Exportar
           </Button>
-          <Button asChild size="sm">
-            <Link to="/app/locacao/novo">Nova locação</Link>
-          </Button>
+          {bloqueioCriacao.bloqueado ? (
+            <Button size="sm" disabled title={bloqueioCriacao.motivo ?? undefined}>
+              Nova locação
+            </Button>
+          ) : (
+            <Button asChild size="sm">
+              <Link to="/app/locacao/novo">Nova locação</Link>
+            </Button>
+          )}
         </div>
       </header>
+      {bloqueioCriacao.motivo && <AvisoCriacaoContratoBloqueada motivo={bloqueioCriacao.motivo} />}
 
       <section aria-label="Alertas da locação" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
