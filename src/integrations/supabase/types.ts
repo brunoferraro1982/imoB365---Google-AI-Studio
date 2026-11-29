@@ -7767,6 +7767,10 @@ export type Database = {
       };
       assign_lead_round_robin: { Args: { _tenant_id: string }; Returns: string };
       auth_tenant_id: { Args: never; Returns: string };
+      broker_pode_editar_locacao: {
+        Args: { p_contrato_id: string; p_tenant_id: string };
+        Returns: boolean;
+      };
       compute_lead_matches: { Args: { _lead_id: string }; Returns: number };
       concluir_tarefa_cadencia: {
         Args: { _job: string; _resultado?: string };
@@ -7779,6 +7783,10 @@ export type Database = {
           situacao_status: string;
           situacao_trial_ends_at: string;
         }[];
+      };
+      corretor_do_usuario_no_tenant: {
+        Args: { p_corretor_id: string; p_tenant_id: string };
+        Returns: boolean;
       };
       criar_imovel_e_locacao: {
         Args: {

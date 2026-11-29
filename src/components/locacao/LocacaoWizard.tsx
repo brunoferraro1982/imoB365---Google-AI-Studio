@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { gerarContratoLocacao } from "@/lib/locacaoContrato.functions";
 import { criarImovelELocacao } from "@/lib/locacaoCriacao.functions";
-import { excluirImovel } from "@/lib/imovelExclusao.functions";
+import { MSG_EDICAO_IMOVEL_NOVO_BLOQUEADO, podeCadastrarImovelNovo } from "@/lib/locacaoImovelModo";
 import type { Lacuna } from "@/lib/locacaoContrato";
 import { regerarBoletosLocacao } from "@/lib/cobranca-locacao.functions";
 import {
@@ -48,7 +48,6 @@ type ContratoParteInsert = Database["public"]["Tables"]["contrato_partes"]["Inse
 type ContratoParteUpdate = Database["public"]["Tables"]["contrato_partes"]["Update"];
 type ContratoLinha = Database["public"]["Tables"]["contratos"]["Row"];
 type ParteLinha = Database["public"]["Tables"]["contrato_partes"]["Row"];
-type ImovelInsertGerado = Database["public"]["Tables"]["imoveis"]["Insert"];
 
 export type TaxaAdicional = { descricao: string; valor: number };
 
@@ -1729,6 +1728,8 @@ function FormularioLocacao(props: FormularioProps) {
   // Plano de recálculo aguardando confirmação do usuário (edição com parcelas a vencer alteradas).
   const [recalculoPendente, setRecalculoPendente] = useState<ItemRecalculo[] | null>(null);
   const editando = modo === "editar";
+  // Imóvel novo só existe na criação; na edição a etapa Imóvel só troca por imóvel existente.
+  const imovelNovoVisivel = podeCadastrarImovelNovo(modo) && form.imovel_modo === "novo";
   const contratoIdAtual = props.modo === "editar" ? props.contratoId : null;
 
   useEffect(() => {
@@ -2004,6 +2005,12 @@ function FormularioLocacao(props: FormularioProps) {
       indice_reajuste: v.indice_reajuste,
       ...comissaoDe(v.aluguel, v.comissao_retida, v.comissao_percentual),
     };
+    // Edição não cadastra imóvel novo: só troca para um imóvel já existente.
+    if (rImovel.data.modo === "novo" && !podeCadastrarImovelNovo(modo)) {
+      setSaving(false);
+      return toast.error(MSG_EDICAO_IMOVEL_NOVO_BLOQUEADO);
+    }
+
     if (modo === "novo") {
       // Criação atômica: imóvel (se novo), locação, partes, garantia e parcelas gravados numa
       // única transação no servidor. Se qualquer etapa falhar, nada é gravado (sem imóvel órfão).
@@ -2069,58 +2076,13 @@ function FormularioLocacao(props: FormularioProps) {
       return;
     }
 
-    // Edição: imóvel novo (se escolhido) é gravado antes; se o contrato falhar, é desfeito.
-    // Caminho mantido como estava: a criação de locação não passa por aqui (usa a RPC acima).
-    let imovelCriadoId: string | null = null;
-    let imovelId: string;
-    if (rImovel.data.modo === "novo") {
-      const n = rImovel.data.novo_imovel;
-      const titulo = `${TIPO_LABEL[n.tipo]} – ${n.logradouro}, ${n.numero} – ${n.bairro}`;
-      const imovelPayload: ImovelInsertGerado = {
-        tenant_id: tenantId,
-        created_by: user.id,
-        titulo,
-        slug: `${slugify(titulo)}-${Date.now().toString(36)}`,
-        tipo: n.tipo,
-        finalidade: "aluguel",
-        status: "ativo",
-        publicado: false,
-        endereco_logradouro: n.logradouro,
-        endereco_numero: n.numero,
-        endereco_complemento: n.complemento || null,
-        endereco_bairro: n.bairro,
-        endereco_cidade: n.cidade,
-        endereco_uf: n.uf.toUpperCase(),
-        endereco_cep: n.cep || null,
-        quartos: n.quartos === "" ? null : Number(n.quartos),
-        banheiros: n.banheiros === "" ? null : Number(n.banheiros),
-        caracteristicas: caracteristicasDe(n),
-      };
-      const { data: imovelNovo, error: errImovel } = await supabase
-        .from("imoveis")
-        .insert(imovelPayload)
-        .select("id")
-        .single();
-      if (errImovel || !imovelNovo) {
-        setSaving(false);
-        return toast.error("Não foi possível cadastrar o imóvel: " + (errImovel?.message ?? ""));
-      }
-      imovelCriadoId = imovelNovo.id;
-      imovelId = imovelNovo.id;
-    } else {
-      imovelId = rImovel.data.imovel_id;
+    // Edição: só troca para imóvel já cadastrado (cadastro de imóvel novo não existe nesta tela).
+    const escolhaImovel = rImovel.data;
+    if (escolhaImovel.modo !== "existente") {
+      setSaving(false);
+      return toast.error(MSG_EDICAO_IMOVEL_NOVO_BLOQUEADO);
     }
-
-    // Desfaz o imóvel recém-criado pelo wizard. Passa pela mesma regra do servidor: se algum
-    // contrato tiver ficado vinculado, a exclusão é recusada (nunca deixa a locação com imóvel "—").
-    const desfazerImovel = async () => {
-      if (!imovelCriadoId) return;
-      try {
-        await excluirImovel({ data: { imovelId: imovelCriadoId } });
-      } catch {
-        // Imóvel permanece cadastrado sem locação; o erro principal já é exibido ao usuário.
-      }
-    };
+    const imovelId = escolhaImovel.imovel_id;
 
     // Edição: atualiza o contrato existente e sincroniza as partes.
     const contratoUpdate: ContratoUpdateLocacao = { ...camposContrato, imovel_id: imovelId };
@@ -2131,7 +2093,6 @@ function FormularioLocacao(props: FormularioProps) {
       .eq("id", props.contratoId)
       .eq("tenant_id", tenantId);
     if (errContrato) {
-      await desfazerImovel();
       setSaving(false);
       return toast.error("Não foi possível salvar a locação: " + errContrato.message);
     }
@@ -2308,7 +2269,7 @@ function FormularioLocacao(props: FormularioProps) {
         {etapa === 0 && (
           <section className="space-y-4">
             <h2 className="text-base font-semibold">1. Imóvel</h2>
-            {form.imovel_modo === "novo" && (
+            {imovelNovoVisivel && (
               <div>
                 <Button
                   type="button"
@@ -2322,7 +2283,7 @@ function FormularioLocacao(props: FormularioProps) {
               </div>
             )}
 
-            {form.imovel_modo === "existente" ? (
+            {!imovelNovoVisivel ? (
               <div className="space-y-1">
                 <Label>Imóvel</Label>
                 <div className="flex flex-wrap items-center gap-3">
@@ -2345,20 +2306,23 @@ function FormularioLocacao(props: FormularioProps) {
                       </option>
                     ))}
                   </select>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0"
-                    onClick={() => set("imovel_modo", "novo")}
-                  >
-                    Cadastrar novo imóvel
-                  </Button>
+                  {podeCadastrarImovelNovo(modo) && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="h-auto p-0"
+                      onClick={() => set("imovel_modo", "novo")}
+                    >
+                      Cadastrar novo imóvel
+                    </Button>
+                  )}
                 </div>
                 {!carregandoImoveis && imoveis.length === 0 && !imovelAtual && (
                   <p className="text-xs text-muted-foreground">
-                    Nenhum imóvel disponível para locação. Cadastre um novo imóvel ou ajuste em
-                    Imóveis.
+                    {podeCadastrarImovelNovo(modo)
+                      ? "Nenhum imóvel disponível para locação. Cadastre um novo imóvel ou ajuste em Imóveis."
+                      : "Nenhum imóvel disponível para locação. Cadastre o imóvel em Imóveis."}
                   </p>
                 )}
                 {erros["imovel_id"] && (
