@@ -1,0 +1,370 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { moduleGuard } from "@/lib/routeGuard";
+import { formatBRL } from "@/lib/format";
+import { getDimobDeclarante, gerarDimob, salvarDimobDeclarante } from "@/lib/dimob.functions";
+import {
+  DIMOB_LEIAUTE_AVISO,
+  DIMOB_TEXTO_CONFERENCIA,
+  textoParaIso88591,
+} from "@/lib/dimobLeiaute";
+import type { ResultadoDimob } from "@/lib/dimobArquivo";
+import type { ModoRendimento } from "@/lib/dimobCalculo";
+
+export const Route = createFileRoute("/app/locacao/dimob")({
+  beforeLoad: moduleGuard("financeiro"),
+  head: () => ({ meta: [{ title: "DIMOB — imob365" }] }),
+  component: DimobPage,
+});
+
+type Declarante = {
+  cnpj: string;
+  nomeEmpresarial: string;
+  cpfResponsavel: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cep: string;
+  uf: string;
+  codigoMunicipio: string;
+};
+
+const CAMPOS: { chave: keyof Declarante; rotulo: string; max?: number }[] = [
+  { chave: "cnpj", rotulo: "CNPJ do declarante (14 dígitos)" },
+  { chave: "nomeEmpresarial", rotulo: "Nome empresarial (até 60 caracteres, sem acento)", max: 60 },
+  { chave: "cpfResponsavel", rotulo: "CPF do responsável pela declaração" },
+  { chave: "logradouro", rotulo: "Logradouro", max: 120 },
+  { chave: "numero", rotulo: "Número", max: 10 },
+  { chave: "complemento", rotulo: "Complemento (opcional)", max: 40 },
+  { chave: "bairro", rotulo: "Bairro", max: 60 },
+  { chave: "cep", rotulo: "CEP (8 dígitos)" },
+  { chave: "uf", rotulo: "UF (2 letras)" },
+  { chave: "codigoMunicipio", rotulo: "Código TOM do município da imobiliária (4 dígitos)" },
+];
+
+const VAZIO: Declarante = {
+  cnpj: "",
+  nomeEmpresarial: "",
+  cpfResponsavel: "",
+  logradouro: "",
+  numero: "",
+  complemento: "",
+  bairro: "",
+  cep: "",
+  uf: "",
+  codigoMunicipio: "",
+};
+
+const anoPadrao = new Date().getFullYear() - 1;
+const anosDisponiveis = Array.from({ length: 6 }, (_, i) => anoPadrao - i);
+
+function DimobPage() {
+  const fnGet = useServerFn(getDimobDeclarante);
+  const fnSalvar = useServerFn(salvarDimobDeclarante);
+  const fnGerar = useServerFn(gerarDimob);
+
+  const [carregando, setCarregando] = useState(true);
+  const [declarante, setDeclarante] = useState<Declarante>(VAZIO);
+  const [tom, setTom] = useState<Record<string, string>>({});
+  const [ano, setAno] = useState<number>(anoPadrao);
+  const [modo, setModo] = useState<ModoRendimento>("bruto");
+  const [resultado, setResultado] = useState<ResultadoDimob | null>(null);
+  const [gerando, setGerando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    fnGet()
+      .then((d) => {
+        setDeclarante({
+          cnpj: d.cnpj ?? "",
+          nomeEmpresarial: d.nomeEmpresarial ?? "",
+          cpfResponsavel: d.cpfResponsavel ?? "",
+          logradouro: d.logradouro ?? "",
+          numero: d.numero ?? "",
+          complemento: d.complemento ?? "",
+          bairro: d.bairro ?? "",
+          cep: d.cep ?? "",
+          uf: d.uf ?? "",
+          codigoMunicipio: d.codigoMunicipio ?? "",
+        });
+        setTom(d.tomMunicipios);
+      })
+      .catch((e: Error) => toast.error(e.message))
+      .finally(() => setCarregando(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function salvarCadastro() {
+    setSalvando(true);
+    try {
+      await fnSalvar({
+        data: {
+          cnpj: declarante.cnpj,
+          nomeEmpresarial: declarante.nomeEmpresarial,
+          cpfResponsavel: declarante.cpfResponsavel,
+          logradouro: declarante.logradouro,
+          numero: declarante.numero,
+          complemento: declarante.complemento || null,
+          bairro: declarante.bairro,
+          cep: declarante.cep,
+          uf: declarante.uf,
+          codigoMunicipio: declarante.codigoMunicipio,
+          tomMunicipios: tom,
+        },
+      });
+      toast.success("Cadastro do declarante salvo");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function gerarPrevia() {
+    setGerando(true);
+    try {
+      const r = await fnGerar({ data: { ano, modo } });
+      setResultado(r);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha ao gerar a prévia");
+    } finally {
+      setGerando(false);
+    }
+  }
+
+  function baixar() {
+    if (!resultado || resultado.erros.length > 0) return;
+    const bytes = textoParaIso88591(resultado.texto);
+    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: "text/plain;charset=ISO-8859-1" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `DIMOB_${ano}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  const podeBaixar = !!resultado && resultado.erros.length === 0;
+
+  if (carregando) {
+    return (
+      <div className="p-6 text-sm text-muted-foreground">Carregando cadastro do declarante…</div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
+      <header className="space-y-2">
+        <h1 className="text-2xl font-semibold">DIMOB — Declaração de Locação</h1>
+        <p className="text-sm text-muted-foreground">{DIMOB_LEIAUTE_AVISO}</p>
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+          {DIMOB_TEXTO_CONFERENCIA}
+        </p>
+      </header>
+
+      <section className="space-y-4 rounded-lg border p-4">
+        <h2 className="font-medium">1. Cadastro do declarante</h2>
+        <p className="text-sm text-muted-foreground">
+          Estes dados ficam no cadastro da sua imobiliária ou corretor. O arquivo não é gerado
+          enquanto algum estiver faltando.
+        </p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {CAMPOS.map((c) => (
+            <label key={c.chave} className="flex flex-col gap-1 text-sm">
+              <span>{c.rotulo}</span>
+              <input
+                className="rounded-md border bg-background px-3 py-2"
+                value={declarante[c.chave]}
+                maxLength={c.max}
+                onChange={(e) => setDeclarante({ ...declarante, [c.chave]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+
+        <div className="space-y-2">
+          <h3 className="text-sm font-medium">Código TOM dos municípios dos imóveis</h3>
+          {Object.keys(tom).length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Gere a prévia para listar os municípios com movimentação, ou cadastre aqui os códigos
+              já conhecidos.
+            </p>
+          )}
+          {(resultado?.municipios ?? []).map((m) => (
+            <label key={m.chave} className="flex items-center gap-3 text-sm">
+              <span className="w-64">
+                {m.cidade}/{m.uf}
+              </span>
+              <input
+                className="w-28 rounded-md border bg-background px-3 py-2"
+                maxLength={4}
+                value={tom[m.chave] ?? ""}
+                onChange={(e) => setTom({ ...tom, [m.chave]: e.target.value.replace(/\D/g, "") })}
+              />
+            </label>
+          ))}
+        </div>
+
+        <Button variant="outline" onClick={salvarCadastro} disabled={salvando}>
+          {salvando ? "Salvando…" : "Salvar cadastro do declarante"}
+        </Button>
+      </section>
+
+      <section className="space-y-4 rounded-lg border p-4">
+        <h2 className="font-medium">2. Ano-calendário e rendimento</h2>
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="flex flex-col gap-1 text-sm">
+            <span>Ano-calendário</span>
+            <select
+              className="rounded-md border bg-background px-3 py-2"
+              value={ano}
+              onChange={(e) => setAno(Number(e.target.value))}
+            >
+              {anosDisponiveis.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
+          <fieldset className="flex flex-col gap-2 text-sm">
+            <legend className="mb-1">Campo de rendimento do locador</legend>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="modo"
+                checked={modo === "bruto"}
+                onChange={() => setModo("bruto")}
+              />
+              Valor bruto recebido do inquilino (aluguel, padrão)
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="modo"
+                checked={modo === "comissao"}
+                onChange={() => setModo("comissao")}
+              />
+              Somente a comissão retida (o campo de comissão fica zerado, para não haver dedução em
+              duplicidade)
+            </label>
+          </fieldset>
+        </div>
+        <Button onClick={gerarPrevia} disabled={gerando}>
+          {gerando ? "Gerando prévia…" : "Gerar prévia"}
+        </Button>
+      </section>
+
+      {resultado && (
+        <section className="space-y-4 rounded-lg border p-4">
+          <h2 className="font-medium">3. Prévia e validação</h2>
+
+          {resultado.erros.length > 0 && (
+            <div className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-100">
+              <p className="mb-2 font-medium">
+                O arquivo não pode ser baixado. Corrija os itens abaixo e gere a prévia novamente:
+              </p>
+              <ul className="list-disc space-y-1 pl-5">
+                {resultado.erros.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {resultado.avisos.length > 0 && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+              <ul className="list-disc space-y-1 pl-5">
+                {resultado.avisos.map((a, i) => (
+                  <li key={i}>{a}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="grid gap-3 text-sm md:grid-cols-4">
+            <div className="rounded-md border p-3">
+              <div className="text-muted-foreground">Rendimento total</div>
+              <div className="font-medium">{formatBRL(resultado.totais.rendimento / 100)}</div>
+            </div>
+            <div className="rounded-md border p-3">
+              <div className="text-muted-foreground">Comissão total</div>
+              <div className="font-medium">{formatBRL(resultado.totais.comissao / 100)}</div>
+            </div>
+            <div className="rounded-md border p-3">
+              <div className="text-muted-foreground">IRRF informado</div>
+              <div className="font-medium">{formatBRL(0)}</div>
+            </div>
+            <div className="rounded-md border p-3">
+              <div className="text-muted-foreground">Registros no arquivo</div>
+              <div className="font-medium">{resultado.totais.registros}</div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <h3 className="mb-2 text-sm font-medium">Por imóvel</h3>
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-1">Imóvel</th>
+                  <th className="py-1 text-right">Rendimento</th>
+                  <th className="py-1 text-right">Comissão</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultado.porImovel.map((p) => (
+                  <tr key={p.contratoId} className="border-t">
+                    <td className="py-1">{p.titulo}</td>
+                    <td className="py-1 text-right">{formatBRL(p.rendimento / 100)}</td>
+                    <td className="py-1 text-right">{formatBRL(p.comissao / 100)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="overflow-x-auto">
+            <h3 className="mb-2 text-sm font-medium">Por locador</h3>
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-1">Locador</th>
+                  <th className="py-1">Documento</th>
+                  <th className="py-1 text-right">Rendimento</th>
+                  <th className="py-1 text-right">Comissão</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultado.porLocador.map((l, i) => (
+                  <tr key={i} className="border-t">
+                    <td className="py-1">{l.nome}</td>
+                    <td className="py-1">{l.documento || "—"}</td>
+                    <td className="py-1 text-right">{formatBRL(l.rendimento / 100)}</td>
+                    <td className="py-1 text-right">{formatBRL(l.comissao / 100)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Button onClick={baixar} disabled={!podeBaixar}>
+              Baixar arquivo TXT (DIMOB_{ano}.txt)
+            </Button>
+            {!podeBaixar && (
+              <span className="text-sm text-muted-foreground">
+                Download liberado somente sem erros.
+              </span>
+            )}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

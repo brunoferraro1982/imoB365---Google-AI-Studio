@@ -127,6 +127,7 @@ import { Route as AppPortaisCanvaRouteImport } from './routes/app.portais.canva'
 import { Route as AppMarketingGoogleAdsRouteImport } from './routes/app.marketing.google-ads'
 import { Route as AppLocacaoPrestacaoContasRouteImport } from './routes/app.locacao.prestacao-contas'
 import { Route as AppLocacaoNovoRouteImport } from './routes/app.locacao.novo'
+import { Route as AppLocacaoDimobRouteImport } from './routes/app.locacao.dimob'
 import { Route as AppLeadsPontuacaoRouteImport } from './routes/app.leads.pontuacao'
 import { Route as AppLeadsFunisRouteImport } from './routes/app.leads.funis'
 import { Route as AppLeadsConfiguracaoRouteImport } from './routes/app.leads.configuracao'
@@ -840,6 +841,11 @@ const AppLocacaoPrestacaoContasRoute =
 const AppLocacaoNovoRoute = AppLocacaoNovoRouteImport.update({
   id: '/locacao/novo',
   path: '/locacao/novo',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLocacaoDimobRoute = AppLocacaoDimobRouteImport.update({
+  id: '/locacao/dimob',
+  path: '/locacao/dimob',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLeadsPontuacaoRoute = AppLeadsPontuacaoRouteImport.update({
@@ -1665,6 +1671,7 @@ export interface FileRoutesByFullPath {
   '/app/leads/configuracao': typeof AppLeadsConfiguracaoRoute
   '/app/leads/funis': typeof AppLeadsFunisRoute
   '/app/leads/pontuacao': typeof AppLeadsPontuacaoRoute
+  '/app/locacao/dimob': typeof AppLocacaoDimobRoute
   '/app/locacao/novo': typeof AppLocacaoNovoRoute
   '/app/locacao/prestacao-contas': typeof AppLocacaoPrestacaoContasRoute
   '/app/marketing/google-ads': typeof AppMarketingGoogleAdsRoute
@@ -1901,6 +1908,7 @@ export interface FileRoutesByTo {
   '/app/leads/configuracao': typeof AppLeadsConfiguracaoRoute
   '/app/leads/funis': typeof AppLeadsFunisRoute
   '/app/leads/pontuacao': typeof AppLeadsPontuacaoRoute
+  '/app/locacao/dimob': typeof AppLocacaoDimobRoute
   '/app/locacao/novo': typeof AppLocacaoNovoRoute
   '/app/locacao/prestacao-contas': typeof AppLocacaoPrestacaoContasRoute
   '/app/marketing/google-ads': typeof AppMarketingGoogleAdsRoute
@@ -2144,6 +2152,7 @@ export interface FileRoutesById {
   '/app/leads/configuracao': typeof AppLeadsConfiguracaoRoute
   '/app/leads/funis': typeof AppLeadsFunisRoute
   '/app/leads/pontuacao': typeof AppLeadsPontuacaoRoute
+  '/app/locacao/dimob': typeof AppLocacaoDimobRoute
   '/app/locacao/novo': typeof AppLocacaoNovoRoute
   '/app/locacao/prestacao-contas': typeof AppLocacaoPrestacaoContasRoute
   '/app/marketing/google-ads': typeof AppMarketingGoogleAdsRoute
@@ -2388,6 +2397,7 @@ export interface FileRouteTypes {
     | '/app/leads/configuracao'
     | '/app/leads/funis'
     | '/app/leads/pontuacao'
+    | '/app/locacao/dimob'
     | '/app/locacao/novo'
     | '/app/locacao/prestacao-contas'
     | '/app/marketing/google-ads'
@@ -2624,6 +2634,7 @@ export interface FileRouteTypes {
     | '/app/leads/configuracao'
     | '/app/leads/funis'
     | '/app/leads/pontuacao'
+    | '/app/locacao/dimob'
     | '/app/locacao/novo'
     | '/app/locacao/prestacao-contas'
     | '/app/marketing/google-ads'
@@ -2866,6 +2877,7 @@ export interface FileRouteTypes {
     | '/app/leads/configuracao'
     | '/app/leads/funis'
     | '/app/leads/pontuacao'
+    | '/app/locacao/dimob'
     | '/app/locacao/novo'
     | '/app/locacao/prestacao-contas'
     | '/app/marketing/google-ads'
@@ -3887,6 +3899,13 @@ declare module '@tanstack/react-router' {
       path: '/locacao/novo'
       fullPath: '/app/locacao/novo'
       preLoaderRoute: typeof AppLocacaoNovoRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/locacao/dimob': {
+      id: '/app/locacao/dimob'
+      path: '/locacao/dimob'
+      fullPath: '/app/locacao/dimob'
+      preLoaderRoute: typeof AppLocacaoDimobRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/leads/pontuacao': {
@@ -4949,6 +4968,7 @@ interface AppRouteChildren {
   AppLeadsConfiguracaoRoute: typeof AppLeadsConfiguracaoRoute
   AppLeadsFunisRoute: typeof AppLeadsFunisRoute
   AppLeadsPontuacaoRoute: typeof AppLeadsPontuacaoRoute
+  AppLocacaoDimobRoute: typeof AppLocacaoDimobRoute
   AppLocacaoNovoRoute: typeof AppLocacaoNovoRoute
   AppLocacaoPrestacaoContasRoute: typeof AppLocacaoPrestacaoContasRoute
   AppMarketingGoogleAdsRoute: typeof AppMarketingGoogleAdsRoute
@@ -5023,6 +5043,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLeadsConfiguracaoRoute: AppLeadsConfiguracaoRoute,
   AppLeadsFunisRoute: AppLeadsFunisRoute,
   AppLeadsPontuacaoRoute: AppLeadsPontuacaoRoute,
+  AppLocacaoDimobRoute: AppLocacaoDimobRoute,
   AppLocacaoNovoRoute: AppLocacaoNovoRoute,
   AppLocacaoPrestacaoContasRoute: AppLocacaoPrestacaoContasRoute,
   AppMarketingGoogleAdsRoute: AppMarketingGoogleAdsRoute,
