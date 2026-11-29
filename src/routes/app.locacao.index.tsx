@@ -23,6 +23,7 @@ import {
   CalendarClock,
   ChevronDown,
   CircleCheck,
+  ClipboardCheck,
   Download,
   FilePen,
   FileText,
@@ -1093,6 +1094,11 @@ function LocacaoIndex() {
                             <DropdownMenuItem asChild>
                               <Link to="/app/locacao/prestacao-contas">
                                 <Receipt className="mr-2 h-4 w-4" /> Prestação de contas
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                              <Link to="/app/locacao/vistorias/$id" params={{ id: l.id }}>
+                                <ClipboardCheck className="mr-2 h-4 w-4" /> Vistorias
                               </Link>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
