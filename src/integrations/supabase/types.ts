@@ -1822,6 +1822,8 @@ export type Database = {
           created_by: string | null;
           data_pagamento: string | null;
           data_vencimento: string;
+          encargos_detalhe: Json;
+          encargos_incluidos: number;
           id: string;
           lancamento_id: string | null;
           linha_digitavel: string | null;
@@ -1835,6 +1837,7 @@ export type Database = {
           ultimo_aviso_em: string | null;
           updated_at: string;
           valor: number;
+          valor_base: number | null;
         };
         Insert: {
           asaas_payment_id?: string | null;
@@ -1845,6 +1848,8 @@ export type Database = {
           created_by?: string | null;
           data_pagamento?: string | null;
           data_vencimento: string;
+          encargos_detalhe?: Json;
+          encargos_incluidos?: number;
           id?: string;
           lancamento_id?: string | null;
           linha_digitavel?: string | null;
@@ -1858,6 +1863,7 @@ export type Database = {
           ultimo_aviso_em?: string | null;
           updated_at?: string;
           valor?: number;
+          valor_base?: number | null;
         };
         Update: {
           asaas_payment_id?: string | null;
@@ -1868,6 +1874,8 @@ export type Database = {
           created_by?: string | null;
           data_pagamento?: string | null;
           data_vencimento?: string;
+          encargos_detalhe?: Json;
+          encargos_incluidos?: number;
           id?: string;
           lancamento_id?: string | null;
           linha_digitavel?: string | null;
@@ -1881,6 +1889,7 @@ export type Database = {
           ultimo_aviso_em?: string | null;
           updated_at?: string;
           valor?: number;
+          valor_base?: number | null;
         };
         Relationships: [
           {
@@ -2064,6 +2073,7 @@ export type Database = {
           data_inicio: string | null;
           data_primeira_parcela: string | null;
           dia_vencimento: number | null;
+          encargos_na_cobranca: Json;
           encerrado_em: string | null;
           encerramento_motivo: string | null;
           encerramento_tipo: string | null;
@@ -2112,6 +2122,7 @@ export type Database = {
           data_inicio?: string | null;
           data_primeira_parcela?: string | null;
           dia_vencimento?: number | null;
+          encargos_na_cobranca?: Json;
           encerrado_em?: string | null;
           encerramento_motivo?: string | null;
           encerramento_tipo?: string | null;
@@ -2160,6 +2171,7 @@ export type Database = {
           data_inicio?: string | null;
           data_primeira_parcela?: string | null;
           dia_vencimento?: number | null;
+          encargos_na_cobranca?: Json;
           encerrado_em?: string | null;
           encerramento_motivo?: string | null;
           encerramento_tipo?: string | null;
@@ -4998,6 +5010,7 @@ export type Database = {
           data: string;
           fotos_urls: string[];
           id: string;
+          itens: Json;
           observacoes: string | null;
           responsavel: string | null;
           status: string;
@@ -5011,6 +5024,7 @@ export type Database = {
           data: string;
           fotos_urls?: string[];
           id?: string;
+          itens?: Json;
           observacoes?: string | null;
           responsavel?: string | null;
           status?: string;
@@ -5024,6 +5038,7 @@ export type Database = {
           data?: string;
           fotos_urls?: string[];
           id?: string;
+          itens?: Json;
           observacoes?: string | null;
           responsavel?: string | null;
           status?: string;
@@ -7772,6 +7787,7 @@ export type Database = {
         Returns: boolean;
       };
       is_super_admin_safe: { Args: never; Returns: boolean };
+      mascarar_documento_cliente: { Args: { p: string }; Returns: string };
       move_to_dlq: {
         Args: {
           dlq_name: string;
@@ -7834,6 +7850,14 @@ export type Database = {
           valor_novo: string;
         }[];
       };
+      public_meu_contrato_locacao: {
+        Args: { p_contrato_id: string };
+        Returns: Json;
+      };
+      public_meu_papel_locacao: {
+        Args: { p_contrato_id: string };
+        Returns: string;
+      };
       public_meus_contratos: {
         Args: never;
         Returns: {
@@ -7849,6 +7873,22 @@ export type Database = {
           status: Database["public"]["Enums"]["contrato_status"];
           tenant_nome: string;
           tipo: Database["public"]["Enums"]["contrato_tipo"];
+          valor: number;
+        }[];
+      };
+      public_meus_contratos_locacao: {
+        Args: never;
+        Returns: {
+          data_fim: string;
+          data_inicio: string;
+          etapa_atual: string;
+          id: string;
+          imovel_slug: string;
+          imovel_titulo: string;
+          numero: string;
+          papel: Database["public"]["Enums"]["parte_papel"];
+          status: Database["public"]["Enums"]["contrato_status"];
+          tenant_nome: string;
           valor: number;
         }[];
       };

@@ -102,7 +102,7 @@ type ContratoEncargosRow = {
   taxas_adicionais: unknown;
 };
 
-function encargosDoContrato(c: ContratoEncargosRow): Encargo[] {
+export function encargosDoContrato(c: ContratoEncargosRow): Encargo[] {
   const out: Encargo[] = [];
   if (c.valor_condominio && c.valor_condominio > 0)
     out.push({ rotulo: "Condomínio", valor: Number(c.valor_condominio) });
@@ -163,84 +163,94 @@ export const getReciboParcela = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<ReciboLocacao> => {
     const { supabase, userId } = context;
     const tenantId = await tenantDoUsuario(supabase, userId);
-
-    const { data: parcela } = await supabase
-      .from("contrato_parcelas")
-      .select("id,numero,valor,data_vencimento,data_pagamento,status,contrato_id,asaas_payment_id")
-      .eq("id", data.parcelaId)
-      .eq("tenant_id", tenantId)
-      .maybeSingle();
-    if (!parcela) throw new Error("Parcela não encontrada");
-    if (parcela.status !== "pago" || !parcela.data_pagamento) {
-      throw new Error("O recibo só pode ser emitido para parcelas já pagas");
-    }
-
-    const { data: contrato } = await supabase
-      .from("contratos")
-      .select("id,numero,tipo,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais")
-      .eq("id", parcela.contrato_id)
-      .eq("tenant_id", tenantId)
-      .eq("tipo", "locacao")
-      .maybeSingle();
-    if (!contrato) throw new Error("Contrato de locação não encontrado");
-
-    const [{ data: partes }, { data: imovel }] = await Promise.all([
-      supabase
-        .from("contrato_partes")
-        .select("papel,nome,documento,logradouro,numero,complemento,bairro,cidade,uf,cep")
-        .eq("contrato_id", contrato.id)
-        .eq("tenant_id", tenantId)
-        .in("papel", ["locador", "locatario"]),
-      contrato.imovel_id
-        ? supabase
-            .from("imoveis")
-            .select(
-              "titulo,endereco_logradouro,endereco_numero,endereco_complemento,endereco_bairro,endereco_cidade,endereco_uf,endereco_cep",
-            )
-            .eq("id", contrato.imovel_id)
-            .eq("tenant_id", tenantId)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
-
-    const locador = (partes ?? []).find((p) => p.papel === "locador");
-    const locatario = (partes ?? []).find((p) => p.papel === "locatario");
-
-    const enderecoImovel = imovel
-      ? enderecoDe({
-          logradouro: imovel.endereco_logradouro,
-          numero: imovel.endereco_numero,
-          complemento: imovel.endereco_complemento,
-          bairro: imovel.endereco_bairro,
-          cidade: imovel.endereco_cidade,
-          uf: imovel.endereco_uf,
-          cep: imovel.endereco_cep,
-        })
-      : null;
-
-    const competencia = String(parcela.data_vencimento).slice(0, 7);
-    const numeroContrato = contrato.numero ?? contrato.id.slice(0, 8);
-
-    return {
-      numero: `${numeroContrato}-${String(parcela.numero).padStart(3, "0")}`,
-      emitido_em: hojeISO(),
-      competencia,
-      valor_pago: Number(parcela.valor) || 0,
-      data_pagamento: parcela.data_pagamento,
-      forma_pagamento: formaPagamentoDe(parcela.asaas_payment_id),
-      locador: {
-        nome: locador?.nome ?? "—",
-        documento: mascararDocumento(locador?.documento),
-        endereco: locador ? enderecoDe(locador) : null,
-      },
-      locatario: {
-        nome: locatario?.nome ?? "—",
-        documento: mascararDocumento(locatario?.documento),
-      },
-      imovel: { titulo: imovel?.titulo ?? null, endereco: enderecoImovel },
-      encargos_informativos: encargosDoContrato(contrato),
-    };
+    return montarReciboParcela(supabase, tenantId, data.parcelaId);
   });
+
+// Monta o recibo de uma parcela paga. NÃO checa autorização: quem chama precisa ter
+// verificado o escopo antes (tenant do usuário logado, ou vínculo de parte do contrato
+// no fluxo de cliente — ver locacaoCliente.functions.ts).
+export async function montarReciboParcela(
+  supabase: SupabaseClient<Database>,
+  tenantId: string,
+  parcelaId: string,
+): Promise<ReciboLocacao> {
+  const { data: parcela } = await supabase
+    .from("contrato_parcelas")
+    .select("id,numero,valor,data_vencimento,data_pagamento,status,contrato_id,asaas_payment_id")
+    .eq("id", parcelaId)
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  if (!parcela) throw new Error("Parcela não encontrada");
+  if (parcela.status !== "pago" || !parcela.data_pagamento) {
+    throw new Error("O recibo só pode ser emitido para parcelas já pagas");
+  }
+
+  const { data: contrato } = await supabase
+    .from("contratos")
+    .select("id,numero,tipo,imovel_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais")
+    .eq("id", parcela.contrato_id)
+    .eq("tenant_id", tenantId)
+    .eq("tipo", "locacao")
+    .maybeSingle();
+  if (!contrato) throw new Error("Contrato de locação não encontrado");
+
+  const [{ data: partes }, { data: imovel }] = await Promise.all([
+    supabase
+      .from("contrato_partes")
+      .select("papel,nome,documento,logradouro,numero,complemento,bairro,cidade,uf,cep")
+      .eq("contrato_id", contrato.id)
+      .eq("tenant_id", tenantId)
+      .in("papel", ["locador", "locatario"]),
+    contrato.imovel_id
+      ? supabase
+          .from("imoveis")
+          .select(
+            "titulo,endereco_logradouro,endereco_numero,endereco_complemento,endereco_bairro,endereco_cidade,endereco_uf,endereco_cep",
+          )
+          .eq("id", contrato.imovel_id)
+          .eq("tenant_id", tenantId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const locador = (partes ?? []).find((p) => p.papel === "locador");
+  const locatario = (partes ?? []).find((p) => p.papel === "locatario");
+
+  const enderecoImovel = imovel
+    ? enderecoDe({
+        logradouro: imovel.endereco_logradouro,
+        numero: imovel.endereco_numero,
+        complemento: imovel.endereco_complemento,
+        bairro: imovel.endereco_bairro,
+        cidade: imovel.endereco_cidade,
+        uf: imovel.endereco_uf,
+        cep: imovel.endereco_cep,
+      })
+    : null;
+
+  const competencia = String(parcela.data_vencimento).slice(0, 7);
+  const numeroContrato = contrato.numero ?? contrato.id.slice(0, 8);
+
+  return {
+    numero: `${numeroContrato}-${String(parcela.numero).padStart(3, "0")}`,
+    emitido_em: hojeISO(),
+    competencia,
+    valor_pago: Number(parcela.valor) || 0,
+    data_pagamento: parcela.data_pagamento,
+    forma_pagamento: formaPagamentoDe(parcela.asaas_payment_id),
+    locador: {
+      nome: locador?.nome ?? "—",
+      documento: mascararDocumento(locador?.documento),
+      endereco: locador ? enderecoDe(locador) : null,
+    },
+    locatario: {
+      nome: locatario?.nome ?? "—",
+      documento: mascararDocumento(locatario?.documento),
+    },
+    imovel: { titulo: imovel?.titulo ?? null, endereco: enderecoImovel },
+    encargos_informativos: encargosDoContrato(contrato),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Comprovante anual de rendimentos (por locador, por contrato, por ano)
