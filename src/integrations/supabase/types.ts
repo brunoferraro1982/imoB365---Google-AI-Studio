@@ -2072,6 +2072,7 @@ export type Database = {
           data_fim: string | null;
           data_inicio: string | null;
           data_primeira_parcela: string | null;
+          deduzir_encargos_do_locador: boolean;
           dia_vencimento: number | null;
           encargos_na_cobranca: Json;
           encerrado_em: string | null;
@@ -2121,6 +2122,7 @@ export type Database = {
           data_fim?: string | null;
           data_inicio?: string | null;
           data_primeira_parcela?: string | null;
+          deduzir_encargos_do_locador?: boolean;
           dia_vencimento?: number | null;
           encargos_na_cobranca?: Json;
           encerrado_em?: string | null;
@@ -2170,6 +2172,7 @@ export type Database = {
           data_fim?: string | null;
           data_inicio?: string | null;
           data_primeira_parcela?: string | null;
+          deduzir_encargos_do_locador?: boolean;
           dia_vencimento?: number | null;
           encargos_na_cobranca?: Json;
           encerrado_em?: string | null;

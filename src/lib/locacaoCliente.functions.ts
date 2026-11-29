@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
+import { deduzirEncargosDoContrato, liquidoDoLocador } from "@/lib/locacaoEncargos";
 import {
   encargosDoContrato,
   mascararDocumento,
@@ -175,7 +176,7 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
     const { data: contrato } = await supabaseAdmin
       .from("contratos")
       .select(
-        "id,numero,imovel_id,tenant_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca",
+        "id,numero,imovel_id,tenant_id,valor_condominio,valor_iptu,valor_seguro,taxas_adicionais,encargos_na_cobranca,deduzir_encargos_do_locador",
       )
       .eq("id", data.contratoId)
       .eq("tipo", "locacao")
@@ -204,7 +205,7 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
     const [{ data: parcelas }, { data: imovel }] = await Promise.all([
       supabaseAdmin
         .from("contrato_parcelas")
-        .select("valor,data_pagamento,status")
+        .select("valor,encargos_incluidos,data_pagamento,status")
         .eq("contrato_id", contrato.id)
         .eq("tenant_id", contrato.tenant_id)
         .eq("status", "pago")
@@ -221,11 +222,14 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
     ]);
 
     const encargosMes = encargosDoContrato(contrato).reduce((s, e) => s + e.valor, 0);
+    const deduzir = deduzirEncargosDoContrato(contrato.deduzir_encargos_do_locador);
     const meses: ComprovanteMes[] = Array.from({ length: 12 }, (_, i) => ({
       mes: i + 1,
       recebido: 0,
       encargos: 0,
       pagamentos: 0,
+      encargos_pagos: 0,
+      liquido: 0,
     }));
     for (const p of parcelas ?? []) {
       if (!p.data_pagamento || chaveEu === null) continue;
@@ -235,10 +239,19 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
         parteDoValor(Number(p.valor) || 0, pesos, chaveEu),
       );
       linha.encargos = somarReais(linha.encargos, parteDoValor(encargosMes, pesos, chaveEu));
+      linha.encargos_pagos = somarReais(
+        linha.encargos_pagos,
+        parteDoValor(Number(p.encargos_incluidos) || 0, pesos, chaveEu),
+      );
       linha.pagamentos += 1;
+    }
+    for (const linha of meses) {
+      linha.liquido = liquidoDoLocador(linha.recebido, linha.encargos_pagos, deduzir);
     }
     const total_recebido = meses.reduce((s, m) => somarReais(s, m.recebido), 0);
     const total_encargos = meses.reduce((s, m) => somarReais(s, m.encargos), 0);
+    const total_encargos_pagos = meses.reduce((s, m) => somarReais(s, m.encargos_pagos), 0);
+    const total_liquido = liquidoDoLocador(total_recebido, total_encargos_pagos, deduzir);
     const contratos =
       total_recebido === 0 && total_encargos === 0
         ? []
@@ -250,7 +263,9 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
               meses,
               total_recebido,
               total_encargos,
-              total_liquido: total_recebido,
+              total_liquido,
+              deduzir_encargos: deduzir,
+              total_encargos_pagos,
               participacao_percentual: pesos && chaveEu ? (pesos.get(chaveEu) ?? 0) / 100 : null,
               divisao_nao_configurada: divisaoNaoConfigurada,
               // Visão do locador: não expõe os nomes dos co-locadores.
@@ -269,7 +284,7 @@ export const getComprovanteAnualCliente = createServerFn({ method: "POST" })
               contratos,
               total_recebido,
               total_encargos,
-              total_liquido: total_recebido,
+              total_liquido,
             },
           ]
         : [],

@@ -144,3 +144,25 @@ export function detalheEncargosParcela(raw: unknown): EncargoItem[] {
   }
   return out;
 }
+
+// Dedução opcional no líquido do locador (contratos.deduzir_encargos_do_locador).
+// Padrão desligado: líquido = recebido (encargos marcados só informativos no recibo).
+// Ligado: os encargos incluídos pagos na cobrança são descontados do valor recebido:
+//
+//   líquido do locador = recebido bruto - encargos incluídos pagos
+//
+// Aritmética em centavos inteiros, igual ao restante deste módulo.
+export function liquidoDoLocador(
+  recebido: number,
+  encargosPagos: number,
+  deduzir: boolean,
+): number {
+  const recebidoC = paraCentavos(recebido);
+  const descontoC = deduzir ? paraCentavos(encargosPagos) : 0;
+  return (recebidoC - descontoC) / 100;
+}
+
+// Lê contratos.deduzir_encargos_do_locador. Qualquer valor que não seja true = desligado.
+export function deduzirEncargosDoContrato(raw: unknown): boolean {
+  return raw === true;
+}
