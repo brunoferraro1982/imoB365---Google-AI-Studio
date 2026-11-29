@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { gerarContratoLocacao } from "@/lib/locacaoContrato.functions";
+import { criarImovelELocacao } from "@/lib/locacaoCriacao.functions";
 import { excluirImovel } from "@/lib/imovelExclusao.functions";
 import type { Lacuna } from "@/lib/locacaoContrato";
 import { regerarBoletosLocacao } from "@/lib/cobranca-locacao.functions";
@@ -1303,9 +1304,46 @@ async function sincronizarGarantia(
   return error?.message ?? null;
 }
 
-// Gera as parcelas de aluguel a partir do número informado (1 na criação; o próximo na edição).
-// Só cria os números que ainda não existem; nunca apaga nem recria parcelas já gravadas.
+// Linhas das parcelas de aluguel a partir do número inicial (função pura, sem I/O).
 // valor (cobrado) = valor_base (aluguel) + encargos incluídos. Ver calcularCobranca em locacaoEncargos.ts.
+type LinhaParcela = {
+  numero: number;
+  valor: number;
+  valor_base: number;
+  encargos_incluidos: number;
+  encargos_detalhe: ReturnType<typeof calcularCobranca>["detalhe"];
+  data_vencimento: string;
+};
+
+function montarLinhasParcelas(
+  dados: {
+    valor: number;
+    data_inicio: string;
+    dia_vencimento: number;
+    prazo_meses: number;
+    encargos: EncargoItem[];
+  },
+  numeroInicial: number,
+): LinhaParcela[] {
+  if (numeroInicial > dados.prazo_meses) return [];
+  const vencimentos = vencimentosParcelas(
+    dados.data_inicio,
+    dados.dia_vencimento,
+    dados.prazo_meses,
+  ).slice(numeroInicial - 1);
+  const composicao = calcularCobranca(dados.valor, dados.encargos);
+  return vencimentos.map((data_vencimento, i) => ({
+    numero: numeroInicial + i,
+    valor: composicao.valor_cobrado,
+    valor_base: composicao.valor_base,
+    encargos_incluidos: composicao.encargos_incluidos,
+    encargos_detalhe: composicao.detalhe,
+    data_vencimento,
+  }));
+}
+
+// Gera as parcelas de aluguel a partir do número informado (o próximo na edição).
+// Só cria os números que ainda não existem; nunca apaga nem recria parcelas já gravadas.
 async function criarParcelasLocacao(
   contratoId: string,
   tenantId: string,
@@ -1318,27 +1356,15 @@ async function criarParcelasLocacao(
   },
   numeroInicial: number,
 ): Promise<string | null> {
-  if (numeroInicial > dados.prazo_meses) return null;
-  const vencimentos = vencimentosParcelas(
-    dados.data_inicio,
-    dados.dia_vencimento,
-    dados.prazo_meses,
-  ).slice(numeroInicial - 1);
-  const composicao = calcularCobranca(dados.valor, dados.encargos);
-  const linhas: Database["public"]["Tables"]["contrato_parcelas"]["Insert"][] = vencimentos.map(
-    (data_vencimento, i) => ({
+  const linhas: Database["public"]["Tables"]["contrato_parcelas"]["Insert"][] =
+    montarLinhasParcelas(dados, numeroInicial).map((l) => ({
+      ...l,
       tenant_id: tenantId,
       contrato_id: contratoId,
-      numero: numeroInicial + i,
       tipo: "parcela",
       status: "pendente",
-      valor: composicao.valor_cobrado,
-      valor_base: composicao.valor_base,
-      encargos_incluidos: composicao.encargos_incluidos,
-      encargos_detalhe: composicao.detalhe,
-      data_vencimento,
-    }),
-  );
+    }));
+  if (linhas.length === 0) return null;
   const { error } = await supabase.from("contrato_parcelas").insert(linhas);
   return error?.message ?? null;
 }
@@ -1959,7 +1985,92 @@ function FormularioLocacao(props: FormularioProps) {
 
     setSaving(true);
 
-    // Imóvel novo é gravado primeiro; se o contrato falhar, ele é removido.
+    // Campos do contrato comuns ao cadastro e à edição.
+    const camposContrato = {
+      valor: v.aluguel,
+      valor_iptu: v.valor_iptu ?? null,
+      valor_condominio: v.valor_condominio ?? null,
+      valor_seguro: v.valor_seguro ?? null,
+      taxas_adicionais: v.taxas,
+      encargos_na_cobranca: flagsEncargos(v.encargos_na_cobranca),
+      deduzir_encargos_do_locador: v.deduzir_encargos_locador === true,
+      dia_vencimento: v.dia_vencimento,
+      data_inicio: v.data_inicio,
+      data_fim: somarMeses(v.data_inicio, v.prazo_meses),
+      numero_parcelas: v.prazo_meses,
+      renovacao_automatica: v.renovacao_automatica,
+      observacoes: v.observacoes ? v.observacoes : null,
+      taxa_administracao_percentual: v.taxa_administracao_percentual ?? null,
+      indice_reajuste: v.indice_reajuste,
+      ...comissaoDe(v.aluguel, v.comissao_retida, v.comissao_percentual),
+    };
+    if (modo === "novo") {
+      // Criação atômica: imóvel (se novo), locação, partes, garantia e parcelas gravados numa
+      // única transação no servidor. Se qualquer etapa falhar, nada é gravado (sem imóvel órfão).
+      const imovelNovo =
+        rImovel.data.modo === "novo"
+          ? (() => {
+              const n = rImovel.data.novo_imovel;
+              const titulo = `${TIPO_LABEL[n.tipo]} – ${n.logradouro}, ${n.numero} – ${n.bairro}`;
+              return {
+                titulo,
+                slug: `${slugify(titulo)}-${Date.now().toString(36)}`,
+                tipo: n.tipo,
+                endereco_logradouro: n.logradouro,
+                endereco_numero: n.numero,
+                endereco_complemento: n.complemento || null,
+                endereco_bairro: n.bairro,
+                endereco_cidade: n.cidade,
+                endereco_uf: n.uf.toUpperCase(),
+                endereco_cep: n.cep || null,
+                quartos: n.quartos === "" ? null : Number(n.quartos),
+                banheiros: n.banheiros === "" ? null : Number(n.banheiros),
+                caracteristicas: caracteristicasDe(n),
+              };
+            })()
+          : undefined;
+
+      const garantiaPayload =
+        v.garantia.tipo === "nenhuma"
+          ? null
+          : { tipo: v.garantia.tipo, ...dadosGarantia(v.garantia) };
+
+      try {
+        const { contratoId } = await criarImovelELocacao({
+          data: {
+            tenantId,
+            imovel: imovelNovo,
+            imovelId: rImovel.data.modo === "existente" ? rImovel.data.imovel_id : undefined,
+            contrato: camposContrato,
+            partes: [
+              { papel: "locador", ...dadosParte(locador) },
+              ...(locador.representado
+                ? [{ papel: "procurador" as const, ...dadosProcurador(locador.procurador) }]
+                : []),
+              { papel: "locatario", ...dadosLocatario(locatario) },
+            ],
+            garantia: garantiaPayload,
+            parcelas: montarLinhasParcelas(parcelasBase, 1),
+          },
+        });
+
+        setSaving(false);
+        toast.success("Locação cadastrada");
+        await gerarRascunhoContrato(contratoId);
+        navigate({ to: "/app/locacao" });
+      } catch (err) {
+        setSaving(false);
+        toast.error(
+          "Não foi possível cadastrar a locação: " +
+            (err instanceof Error ? err.message : "erro desconhecido") +
+            ". Nada foi gravado.",
+        );
+      }
+      return;
+    }
+
+    // Edição: imóvel novo (se escolhido) é gravado antes; se o contrato falhar, é desfeito.
+    // Caminho mantido como estava: a criação de locação não passa por aqui (usa a RPC acima).
     let imovelCriadoId: string | null = null;
     let imovelId: string;
     if (rImovel.data.modo === "novo") {
@@ -2010,88 +2121,6 @@ function FormularioLocacao(props: FormularioProps) {
         // Imóvel permanece cadastrado sem locação; o erro principal já é exibido ao usuário.
       }
     };
-
-    // Campos do contrato comuns ao cadastro e à edição.
-    const camposContrato = {
-      valor: v.aluguel,
-      valor_iptu: v.valor_iptu ?? null,
-      valor_condominio: v.valor_condominio ?? null,
-      valor_seguro: v.valor_seguro ?? null,
-      taxas_adicionais: v.taxas,
-      encargos_na_cobranca: flagsEncargos(v.encargos_na_cobranca),
-      deduzir_encargos_do_locador: v.deduzir_encargos_locador === true,
-      dia_vencimento: v.dia_vencimento,
-      data_inicio: v.data_inicio,
-      data_fim: somarMeses(v.data_inicio, v.prazo_meses),
-      numero_parcelas: v.prazo_meses,
-      renovacao_automatica: v.renovacao_automatica,
-      observacoes: v.observacoes ? v.observacoes : null,
-      taxa_administracao_percentual: v.taxa_administracao_percentual ?? null,
-      indice_reajuste: v.indice_reajuste,
-      ...comissaoDe(v.aluguel, v.comissao_retida, v.comissao_percentual),
-    };
-    if (modo === "novo") {
-      const contratoPayload: ContratoInsertLocacao = {
-        ...camposContrato,
-        tenant_id: tenantId,
-        tipo: "locacao",
-        status: "rascunho",
-        imovel_id: imovelId,
-        created_by: user.id,
-      };
-
-      const { data: contrato, error } = await supabase
-        .from("contratos")
-        // Cast restrito: o insert gerado rejeita as colunas de locação ainda ausentes em types.ts.
-        .insert(contratoPayload as ContratoInsertGerado)
-        .select("id")
-        .single();
-      if (error || !contrato) {
-        await desfazerImovel();
-        setSaving(false);
-        return toast.error(error?.message ?? "Erro ao criar locação");
-      }
-
-      const base = { tenant_id: tenantId, contrato_id: contrato.id };
-      const partes: ParteInsertCompleta[] = [
-        { ...base, papel: "locador", ...dadosParte(locador) },
-        ...(locador.representado
-          ? [{ ...base, papel: "procurador" as const, ...dadosProcurador(locador.procurador) }]
-          : []),
-        { ...base, papel: "locatario", ...dadosLocatario(locatario) },
-      ];
-
-      const { error: errPartes } = await supabase
-        .from("contrato_partes")
-        // Cast restrito: data_nascimento e creci ainda não estão em types.ts.
-        .insert(partes as ContratoParteInsert[]);
-      if (errPartes) {
-        // Sem as partes a locação fica incompleta: desfaz o contrato e o imóvel recém-criado.
-        await supabase.from("contratos").delete().eq("id", contrato.id);
-        await desfazerImovel();
-        setSaving(false);
-        return toast.error("Não foi possível salvar as partes: " + errPartes.message);
-      }
-
-      // Garantia e parcelas: se falhar, desfaz a locação inteira (contrato e partes caem em cascata).
-      const erroComplementos =
-        (await sincronizarGarantia(contrato.id, tenantId, v.garantia, undefined)) ??
-        (await criarParcelasLocacao(contrato.id, tenantId, parcelasBase, 1));
-      if (erroComplementos) {
-        await supabase.from("contratos").delete().eq("id", contrato.id);
-        await desfazerImovel();
-        setSaving(false);
-        return toast.error(
-          "Não foi possível salvar a garantia ou as parcelas: " + erroComplementos,
-        );
-      }
-
-      setSaving(false);
-      toast.success("Locação cadastrada");
-      await gerarRascunhoContrato(contrato.id);
-      navigate({ to: "/app/locacao" });
-      return;
-    }
 
     // Edição: atualiza o contrato existente e sincroniza as partes.
     const contratoUpdate: ContratoUpdateLocacao = { ...camposContrato, imovel_id: imovelId };
