@@ -228,6 +228,16 @@ function ParcelasLocacao() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link
+              to="/app/locacao/comprovante/$contratoId"
+              params={{ contratoId }}
+              search={{ ano: new Date().getFullYear() }}
+            >
+              <FileText className="mr-2 h-4 w-4" />
+              Comprovante anual
+            </Link>
+          </Button>
           <Button variant="outline" onClick={atualizarStatus} disabled={atualizando || gerando}>
             <RefreshCw className={`mr-2 h-4 w-4 ${atualizando ? "animate-spin" : ""}`} />
             Atualizar status
@@ -353,7 +363,18 @@ function ParcelasLocacao() {
                             className="mt-1 h-24 w-24 rounded border bg-white p-1"
                           />
                         )}
-                        {!p.asaas_payment_id && <span className="text-muted-foreground">—</span>}
+                        {p.status === "pago" && (
+                          <Link
+                            to="/app/locacao/recibo/$parcelaId"
+                            params={{ parcelaId: p.id }}
+                            className="inline-flex items-center gap-1 text-primary hover:underline"
+                          >
+                            <FileText className="h-3.5 w-3.5" /> Recibo
+                          </Link>
+                        )}
+                        {!p.asaas_payment_id && p.status !== "pago" && (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </div>
                     </td>
                   </tr>
