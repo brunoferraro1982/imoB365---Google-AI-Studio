@@ -96,6 +96,7 @@ import { Route as AdminGoogleAdsRouteImport } from './routes/admin.google-ads'
 import { Route as AdminFlagsRouteImport } from './routes/admin.flags'
 import { Route as AdminFaturamentoRouteImport } from './routes/admin.faturamento'
 import { Route as AdminEmailsRouteImport } from './routes/admin.emails'
+import { Route as AdminDimobMunicipiosRouteImport } from './routes/admin.dimob-municipios'
 import { Route as AdminConstrutorasRouteImport } from './routes/admin.construtoras'
 import { Route as AdminBlogRouteImport } from './routes/admin.blog'
 import { Route as AdminAuditoriaRouteImport } from './routes/admin.auditoria'
@@ -685,6 +686,11 @@ const AdminFaturamentoRoute = AdminFaturamentoRouteImport.update({
 const AdminEmailsRoute = AdminEmailsRouteImport.update({
   id: '/emails',
   path: '/emails',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDimobMunicipiosRoute = AdminDimobMunicipiosRouteImport.update({
+  id: '/dimob-municipios',
+  path: '/dimob-municipios',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminConstrutorasRoute = AdminConstrutorasRouteImport.update({
@@ -1558,6 +1564,7 @@ export interface FileRoutesByFullPath {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/construtoras': typeof AdminConstrutorasRoute
+  '/admin/dimob-municipios': typeof AdminDimobMunicipiosRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/faturamento': typeof AdminFaturamentoRoute
   '/admin/flags': typeof AdminFlagsRoute
@@ -1798,6 +1805,7 @@ export interface FileRoutesByTo {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/construtoras': typeof AdminConstrutorasRoute
+  '/admin/dimob-municipios': typeof AdminDimobMunicipiosRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/faturamento': typeof AdminFaturamentoRoute
   '/admin/flags': typeof AdminFlagsRoute
@@ -2039,6 +2047,7 @@ export interface FileRoutesById {
   '/admin/auditoria': typeof AdminAuditoriaRoute
   '/admin/blog': typeof AdminBlogRoute
   '/admin/construtoras': typeof AdminConstrutorasRoute
+  '/admin/dimob-municipios': typeof AdminDimobMunicipiosRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/faturamento': typeof AdminFaturamentoRoute
   '/admin/flags': typeof AdminFlagsRoute
@@ -2284,6 +2293,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/blog'
     | '/admin/construtoras'
+    | '/admin/dimob-municipios'
     | '/admin/emails'
     | '/admin/faturamento'
     | '/admin/flags'
@@ -2524,6 +2534,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/blog'
     | '/admin/construtoras'
+    | '/admin/dimob-municipios'
     | '/admin/emails'
     | '/admin/faturamento'
     | '/admin/flags'
@@ -2764,6 +2775,7 @@ export interface FileRouteTypes {
     | '/admin/auditoria'
     | '/admin/blog'
     | '/admin/construtoras'
+    | '/admin/dimob-municipios'
     | '/admin/emails'
     | '/admin/faturamento'
     | '/admin/flags'
@@ -3682,6 +3694,13 @@ declare module '@tanstack/react-router' {
       path: '/emails'
       fullPath: '/admin/emails'
       preLoaderRoute: typeof AdminEmailsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/dimob-municipios': {
+      id: '/admin/dimob-municipios'
+      path: '/dimob-municipios'
+      fullPath: '/admin/dimob-municipios'
+      preLoaderRoute: typeof AdminDimobMunicipiosRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/construtoras': {
@@ -4769,6 +4788,7 @@ interface AdminRouteChildren {
   AdminAuditoriaRoute: typeof AdminAuditoriaRoute
   AdminBlogRoute: typeof AdminBlogRoute
   AdminConstrutorasRoute: typeof AdminConstrutorasRoute
+  AdminDimobMunicipiosRoute: typeof AdminDimobMunicipiosRoute
   AdminEmailsRoute: typeof AdminEmailsRoute
   AdminFaturamentoRoute: typeof AdminFaturamentoRoute
   AdminFlagsRoute: typeof AdminFlagsRoute
@@ -4794,6 +4814,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditoriaRoute: AdminAuditoriaRoute,
   AdminBlogRoute: AdminBlogRoute,
   AdminConstrutorasRoute: AdminConstrutorasRoute,
+  AdminDimobMunicipiosRoute: AdminDimobMunicipiosRoute,
   AdminEmailsRoute: AdminEmailsRoute,
   AdminFaturamentoRoute: AdminFaturamentoRoute,
   AdminFlagsRoute: AdminFlagsRoute,

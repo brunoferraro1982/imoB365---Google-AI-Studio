@@ -29,6 +29,7 @@ import {
 } from "@/lib/dimobCalculo";
 import { calcularIntermediacoes, type ContratoVendaDimob } from "@/lib/dimobIntermediacao";
 import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "@/lib/dimobOpcoes";
+import { chaveMunicipio } from "@/lib/dimobMunicipios";
 
 export type DeclaranteDimob = {
   cnpj: string | null;
@@ -43,19 +44,8 @@ export type DeclaranteDimob = {
   codigoMunicipio: string | null;
 };
 
-/** Chave canônica de município: sem acento, caixa alta, "CIDADE/UF". */
-export function chaveMunicipio(
-  cidade: string | null | undefined,
-  uf: string | null | undefined,
-): string {
-  const c = (cidade ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toUpperCase();
-  return `${c}/${(uf ?? "").trim().toUpperCase()}`;
-}
+// Chave canônica "CIDADE/UF" vem do módulo de municípios (fonte única de normalização).
+export { chaveMunicipio };
 
 export type EntradaDimob = {
   ano: number;
