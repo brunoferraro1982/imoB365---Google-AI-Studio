@@ -1,17 +1,20 @@
-// Testes do gerador DIMOB (módulos puros). Leiaute conforme especificação interna,
-// pendente de conferência com o programa oficial.
+// Testes do gerador DIMOB (módulos puros). Leiaute oficial do PGD DIMOB 2.9 (ajuda da Receita).
+// Dados fictícios apenas: nenhum CPF/CNPJ/nome real.
 //
 // Execução (sem runner no projeto, mesmo padrão de test-locacao-parcelas.ts):
 //   npx esbuild scripts/test-dimob.ts --bundle --platform=node --outfile=/tmp/test-dimob.cjs --log-level=warning && node /tmp/test-dimob.cjs
 // Se preferir não usar /tmp, troque o caminho de --outfile pelo diretório de scratchpad.
 //
 // O arquivo fictício gerado é gravado em DIMOB_FICTICIO_PATH (abaixo) para conferência manual.
+// Não grave o arquivo dentro do repositório: aponte DIMOB_FICTICIO_PATH para o scratchpad.
 
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import {
   campoData,
   campoDocumento,
+  campoTom,
+  campoUF,
   campoValor,
   cnpjValido,
   cpfValido,
@@ -131,34 +134,41 @@ const ANO = 2025;
     },
     ctx,
   );
-  assert.equal(r02.length, 779, "R02 deve ter 779 caracteres");
+  assert.equal(r02.length, 799, "R02 deve ter 799 caracteres");
   assert.equal(r02.slice(0, 3), "R02");
+  assert.equal(r02.slice(3, 17), CNPJ_DECL);
+  assert.equal(r02.slice(17, 21), String(ANO));
   assert.equal(r02.slice(21, 28), "0000001"); // sequencial 022-028
-  assert.equal(r02.slice(28, 42), CPF_LOC_A.padEnd(14, " "));
-  assert.equal(r02.slice(42, 102).trimEnd(), "JOSE DA SILVA");
-  assert.equal(r02.slice(102, 116), CPF_LOCT.padEnd(14, " "));
-  assert.equal(r02.slice(116, 176).trimEnd(), "MARIA SOUZA");
-  assert.equal(r02.slice(176, 182), "LOC001");
-  assert.equal(r02.slice(182, 190), "15032024");
-  // Janeiro: rendimento 191-204, comissão 205-218, imposto 219-232.
+  assert.equal(r02.slice(28, 42), CPF_LOC_A.padEnd(14, " ")); // locador 029-042
+  assert.equal(r02.slice(42, 102).trimEnd(), "JOSE DA SILVA"); // nome 043-102
+  assert.equal(r02.slice(102, 116), CPF_LOCT.padEnd(14, " ")); // locatário 103-116
+  assert.equal(r02.slice(116, 176).trimEnd(), "MARIA SOUZA"); // nome 117-176
+  assert.equal(r02.slice(176, 182), "LOC001"); // contrato 177-182
+  assert.equal(r02.slice(182, 190), "15032024"); // data 183-190
+  // Janeiro: aluguel 191, comissão 205, imposto 219 (1-indexado).
   assert.equal(r02.slice(190, 204), campoValor(rend[0], "x", novoContexto()));
   assert.equal(r02.slice(204, 218), campoValor(com[0], "x", novoContexto()));
   assert.equal(r02.slice(218, 232), campoValor(imp[0], "x", novoContexto()));
-  // Fevereiro começa em 233 (índice 232), 42 caracteres por mês.
+  // Fevereiro: aluguel 233, comissão 247, imposto 261.
   assert.equal(r02.slice(232, 246), campoValor(rend[1], "x", novoContexto()));
-  // Dezembro termina em 694 (índice 693).
-  assert.equal(r02.slice(693 - 13, 694), campoValor(imp[11], "x", novoContexto()));
-  assert.equal(r02.slice(694, 695), "U");
-  assert.equal(r02.slice(695, 755).trimEnd(), "AV BEIRA MAR, 10 - PRAIA");
-  assert.equal(r02.slice(755, 763), "11700000");
-  assert.equal(r02.slice(763, 767), "5678");
-  assert.equal(r02.slice(767, 769), "SP");
-  assert.equal(r02.slice(769, 779).trim(), "");
+  assert.equal(r02.slice(246, 260), campoValor(com[1], "x", novoContexto()));
+  assert.equal(r02.slice(260, 274), campoValor(imp[1], "x", novoContexto()));
+  // Dezembro: aluguel 653, comissão 667, imposto 681 (termina em 694).
+  assert.equal(r02.slice(652, 666), campoValor(rend[11], "x", novoContexto()));
+  assert.equal(r02.slice(666, 680), campoValor(com[11], "x", novoContexto()));
+  assert.equal(r02.slice(680, 694), campoValor(imp[11], "x", novoContexto()));
+  assert.equal(r02.slice(694, 695), "U"); // tipo 695
+  assert.equal(r02.slice(695, 755).trimEnd(), "AV BEIRA MAR, 10 - PRAIA"); // endereço 696-755
+  assert.equal(r02.slice(755, 763), "11700000"); // CEP 756-763
+  assert.equal(r02.slice(763, 767), "5678"); // município 764-767
+  assert.equal(r02.slice(767, 787).trim(), ""); // reservado 768-787
+  assert.equal(r02.slice(787, 789), "SP"); // UF 788-789
+  assert.equal(r02.slice(789, 799).trim(), ""); // reservado 790-799
   assert.deepEqual(ctx.erros, []);
-  console.log("ok R02 779 posições e meses");
+  console.log("ok R02 799 posições e meses");
 }
 
-// --- 3) R03 226 e R04 300 ---
+// --- 3) R03 249 e R04 323 ---
 {
   const ctx = novoContexto();
   const r03 = registroR03(
@@ -180,9 +190,19 @@ const ANO = 2025;
     },
     ctx,
   );
-  assert.equal(r03.length, 226);
-  assert.equal(r03.slice(116, 130), campoValor(50000000, "x", novoContexto()));
-  assert.equal(r03.slice(108, 116), "10052025");
+  assert.equal(r03.length, 249, "R03 deve ter 249 caracteres");
+  assert.equal(r03.slice(0, 3), "R03");
+  assert.equal(r03.slice(28, 42), CPF_LOCT.padEnd(14, " ")); // comprador 029-042
+  assert.equal(r03.slice(102, 108), "VND001"); // contrato 103-108
+  assert.equal(r03.slice(108, 116), "10052025"); // data 109-116
+  assert.equal(r03.slice(116, 130), campoValor(50000000, "x", novoContexto())); // operação 117-130
+  assert.equal(r03.slice(130, 144), campoValor(12000000, "x", novoContexto())); // pago 131-144
+  assert.equal(r03.slice(144, 145), "U"); // tipo 145
+  assert.equal(r03.slice(205, 213), "11700000"); // CEP 206-213
+  assert.equal(r03.slice(213, 217), "5678"); // município 214-217
+  assert.equal(r03.slice(217, 237).trim(), ""); // reservado 218-237
+  assert.equal(r03.slice(237, 239), "SP"); // UF 238-239
+  assert.equal(r03.slice(239, 249).trim(), ""); // reservado 240-249
   const r04 = registroR04(
     {
       cnpjDeclarante: CNPJ_DECL,
@@ -204,10 +224,21 @@ const ANO = 2025;
     },
     ctx,
   );
-  assert.equal(r04.length, 300);
-  assert.equal(r04.slice(102, 116), CNPJ_LOCT_PJ.padEnd(14, " "));
+  assert.equal(r04.length, 323, "R04 deve ter 323 caracteres");
+  assert.equal(r04.slice(0, 3), "R04");
+  assert.equal(r04.slice(102, 116), CNPJ_LOCT_PJ.padEnd(14, " ")); // vendedor 103-116
+  assert.equal(r04.slice(176, 182), "INT001"); // contrato 177-182
+  assert.equal(r04.slice(182, 190), "01062025"); // data 183-190
+  assert.equal(r04.slice(190, 204), campoValor(80000000, "x", novoContexto())); // venda 191-204
+  assert.equal(r04.slice(204, 218), campoValor(2400000, "x", novoContexto())); // comissão 205-218
+  assert.equal(r04.slice(218, 219), "U"); // tipo 219
+  assert.equal(r04.slice(279, 287), "11700000"); // CEP 280-287
+  assert.equal(r04.slice(287, 291), "5678"); // município 288-291
+  assert.equal(r04.slice(291, 311).trim(), ""); // reservado 292-311
+  assert.equal(r04.slice(311, 313), "SP"); // UF 312-313
+  assert.equal(r04.slice(313, 323).trim(), ""); // reservado 314-323
   assert.deepEqual(ctx.erros, []);
-  console.log("ok R03 226 e R04 300");
+  console.log("ok R03 249 e R04 323");
 }
 
 // --- 4) T9 e validações de campos ---
@@ -225,6 +256,126 @@ const ANO = 2025;
   assert.ok(ctx3.erros.some((e) => e.includes("ano-calendário")));
   assert.ok(!ehAsciiBasico("JOÃO"), "acento deve ser rejeitado, nunca transliterado");
   console.log("ok T9 e validações de campo");
+}
+
+// --- 4b) regras oficiais: faixas, UF, município, par valor/valor pago, NDP ---
+{
+  const ctx = novoContexto();
+  campoData("1949-12-31", "x", ctx, undefined, { min: 1950, max: ANO });
+  assert.ok(
+    ctx.erros.some((e) => e.includes("intervalo 1950")),
+    "data antes de 1950 deve falhar",
+  );
+
+  const ctxAno = novoContexto();
+  registroR01(
+    {
+      cnpjDeclarante: CNPJ_DECL,
+      ano: 2014,
+      nomeEmpresarial: "A",
+      cpfResponsavel: CPF_RESP,
+      endereco: "R",
+      uf: "SP",
+      codigoMunicipio: "1234",
+    },
+    ctxAno,
+  );
+  assert.ok(
+    ctxAno.erros.some((e) => e.includes("ano-calendário 2014")),
+    "ano 2014 deve falhar",
+  );
+
+  const ctxUf = novoContexto();
+  campoUF("S", "x", ctxUf);
+  assert.ok(
+    ctxUf.erros.some((e) => e.includes("2 letras")),
+    "UF com 1 letra deve falhar",
+  );
+
+  const ctxTom = novoContexto();
+  campoTom("12", "x", ctxTom);
+  assert.ok(
+    ctxTom.erros.some((e) => e.includes("4 dígitos")),
+    "TOM com 2 dígitos deve falhar",
+  );
+
+  // R03: valor da operação e valor pago não podem ser ambos zero.
+  const ctxR03 = novoContexto();
+  registroR03(
+    {
+      cnpjDeclarante: CNPJ_DECL,
+      ano: ANO,
+      sequencial: 1,
+      compradorDoc: CPF_LOCT,
+      compradorNome: "C",
+      numeroContrato: "VND002",
+      dataContrato: "2025-05-10",
+      valorOperacao: 0,
+      valorPagoNoAno: 0,
+      tipoImovel: "U",
+      endereco: "R",
+      cep: "11700000",
+      codigoMunicipio: "5678",
+      uf: "SP",
+    },
+    ctxR03,
+  );
+  assert.ok(ctxR03.erros.some((e) => e.includes("valor da operação zerado")));
+  assert.ok(ctxR03.erros.some((e) => e.includes("valor pago no ano zerado")));
+
+  // R04: venda e comissão não podem ser ambas zero.
+  const ctxR04 = novoContexto();
+  registroR04(
+    {
+      cnpjDeclarante: CNPJ_DECL,
+      ano: ANO,
+      sequencial: 1,
+      compradorDoc: CPF_LOCT,
+      compradorNome: "C",
+      vendedorDoc: CPF_LOC_A,
+      vendedorNome: "V",
+      numeroContrato: "INT002",
+      dataContrato: "2025-06-01",
+      valorVenda: 0,
+      valorComissao: 0,
+      tipoImovel: "R",
+      endereco: "R",
+      cep: "11700000",
+      codigoMunicipio: "5678",
+      uf: "SP",
+    },
+    ctxR04,
+  );
+  assert.ok(ctxR04.erros.some((e) => e.includes("valor da venda zerado")));
+  assert.ok(ctxR04.erros.some((e) => e.includes("valor da comissão zerado")));
+
+  // Locatário não domiciliado: "NDP" ocupa 103-116 sem DV.
+  const ctxNdp = novoContexto();
+  const r02Ndp = registroR02(
+    {
+      cnpjDeclarante: CNPJ_DECL,
+      ano: ANO,
+      sequencial: 1,
+      locadorDoc: CPF_LOC_A,
+      locadorNome: "A",
+      locatarioDoc: "NDP",
+      locatarioNome: "ESTRANGEIRO",
+      contratoNumero: "LOC009",
+      dataContrato: "2024-03-15",
+      rendimento: Array(12).fill(0),
+      comissao: Array(12).fill(0),
+      imposto: Array(12).fill(0),
+      tipoImovel: "U",
+      enderecoImovel: "R",
+      cep: "11700000",
+      codigoMunicipio: "5678",
+      uf: "SP",
+    },
+    ctxNdp,
+  );
+  assert.equal(r02Ndp.slice(102, 116), "NDP".padEnd(14, " "));
+  assert.deepEqual(ctxNdp.erros, []);
+  console.log("ok regras oficiais: faixas, UF, TOM, par valor/valor pago, NDP");
 }
 
 // --- 5) cálculo: rateio exato e modo comissão ---
@@ -335,7 +486,7 @@ assert.equal(tipos[1], "R01");
 assert.equal(linhas[1].length, 270, "R01 270");
 const r02s = linhas.filter((l) => l.startsWith("R02"));
 assert.equal(r02s.length, 3, "2 locadores no contrato 1 + 1 no contrato 2");
-for (const l of r02s) assert.equal(l.length, 779, "R02 779");
+for (const l of r02s) assert.equal(l.length, 799, "R02 799");
 assert.equal(linhas[linhas.length - 1].length, 102, "T9 102");
 assert.equal(linhas[linhas.length - 1].slice(0, 2), "T9");
 assert.ok(res.texto.endsWith("\r\n"), "termina em CRLF");
