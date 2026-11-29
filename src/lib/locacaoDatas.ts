@@ -33,3 +33,26 @@ export function fmtDataBR(iso: string | null | undefined): string {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 }
+
+/** Soma `dias` ao ISO (aceita negativo). */
+export function addDias(iso: string, dias: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10);
+}
+
+/**
+ * Próxima data de aniversário do contrato (mesmo dia/mês de data_inicio) a partir de `hoje`.
+ * Dia 29-31 em meses curtos cai no último dia do mês. Retorna YYYY-MM-DD ou null.
+ */
+export function proximoAniversario(dataInicio: string | null, hoje: string): string | null {
+  if (!dataInicio) return null;
+  const [, m, d] = dataInicio.split("-").map(Number);
+  const [anoHoje] = hoje.split("-").map(Number);
+  if (!m || !d || !anoHoje) return null;
+  for (const ano of [anoHoje, anoHoje + 1]) {
+    const dia = Math.min(d, diasNoMes(ano, m - 1));
+    const iso = `${ano}-${String(m).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+    if (iso >= hoje) return iso;
+  }
+  return null;
+}
