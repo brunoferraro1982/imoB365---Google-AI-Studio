@@ -7,6 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { formatBRL } from "@/lib/format";
 import { toast } from "sonner";
+import {
+  lacunasDoModelo,
+  montarValoresLocacao,
+  renderizarModeloLocacao,
+} from "@/lib/locacaoContrato";
 
 export const Route = createFileRoute("/app/contratos/$id_/imprimir")({
   component: ImprimirContrato,
@@ -43,6 +48,7 @@ function ImprimirContrato() {
   const [partes, setPartes] = useState<any[]>([]);
   const [templates, setTemplates] = useState<any[]>([]);
   const [templateId, setTemplateId] = useState<string>("");
+  const [garantia, setGarantia] = useState<any>(null);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const corpoRef = useRef<HTMLElement>(null);
 
@@ -67,6 +73,16 @@ function ImprimirContrato() {
       ]);
       setContrato(c);
       setPartes(p ?? []);
+      if (c?.tipo === "locacao") {
+        const { data: g } = await supabase
+          .from("locacao_garantias")
+          .select("tipo,dados,created_at")
+          .eq("contrato_id", id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        setGarantia(g ?? null);
+      }
       setTenant(t);
       setTemplates(tpls ?? []);
       if (c?.imovel_id) {
@@ -140,8 +156,28 @@ function ImprimirContrato() {
     return out;
   }, [contrato, imovel, tenant, partes, enderecoImovel]);
 
+  // Locação: variáveis e lacunas vêm do módulo compartilhado com o cadastro (mesmo aviso).
+  const valoresLocacao = useMemo(() => {
+    if (!contrato || contrato.tipo !== "locacao") return null;
+    return montarValoresLocacao({
+      contrato,
+      partes,
+      imovel: imovel
+        ? { titulo: imovel.titulo, codigo_interno: imovel.codigo_interno, endereco: enderecoImovel }
+        : null,
+      tenant,
+      garantia: garantia ? { tipo: garantia.tipo, dados: garantia.dados } : null,
+    });
+  }, [contrato, partes, imovel, tenant, garantia, enderecoImovel]);
+
   const template = templates.find((t) => t.id === templateId);
-  const corpo = template ? interpolate(template.conteudo, ctx) : "";
+  const lacunasLocacao =
+    template && valoresLocacao ? lacunasDoModelo(template.conteudo, valoresLocacao) : [];
+  const corpo = template
+    ? valoresLocacao
+      ? renderizarModeloLocacao(template.conteudo, valoresLocacao)
+      : interpolate(template.conteudo, ctx)
+    : "";
 
   function imprimir() {
     if (!template) return toast.error("Selecione um modelo");
@@ -237,6 +273,18 @@ function ImprimirContrato() {
             </Button>
           </div>
         </header>
+
+        {lacunasLocacao.length > 0 && (
+          <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="font-semibold">Campos a preencher antes de imprimir</p>
+            <p className="mt-1">
+              {lacunasLocacao.map((l) => l.rotulo).join(", ")}.{" "}
+              <Link to="/app/locacao/$id/editar" params={{ id }} className="underline">
+                Editar a locação
+              </Link>
+            </p>
+          </div>
+        )}
 
         {templates.length === 0 && (
           <div className="mb-6 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
