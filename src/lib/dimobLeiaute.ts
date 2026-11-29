@@ -259,7 +259,8 @@ export type DadosR01 = {
   endereco: string;
   uf: string;
   codigoMunicipio: string;
-  retificadora?: boolean;
+  /** Recibo da declaração original (12 dígitos). Presente = retificadora. O arquivo leva 10 dígitos. */
+  reciboRetificadora?: string | null;
 };
 
 /** R01 — identificação do declarante (1 por arquivo). Situação normal (00). 270 caracteres. */
@@ -271,8 +272,13 @@ export function registroR01(d: DadosR01, ctx: ContextoDimob): string {
       "R01",
       campoN(somenteDigitos(d.cnpjDeclarante), 14, "R01 CNPJ declarante", ctx),
       campoN(d.ano, 4, "R01 ano-calendário", ctx),
-      d.retificadora ? "1" : "0",
-      campoN(0, 10, "R01 nº recibo", ctx),
+      d.reciboRetificadora ? "1" : "0",
+      campoN(
+        d.reciboRetificadora ? d.reciboRetificadora.slice(0, 10) : 0,
+        10,
+        "R01 nº recibo",
+        ctx,
+      ),
       "0",
       "00000000",
       "00",

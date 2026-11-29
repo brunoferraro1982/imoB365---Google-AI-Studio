@@ -89,6 +89,27 @@ const ANO = 2025;
     ctx,
   );
   assert.equal(r01.length, 270);
+  // Retificadora (recibo de 12 dígitos): flag 1 e recibo gravado com 10 dígitos.
+  {
+    const ctxR = novoContexto();
+    const r01R = registroR01(
+      {
+        cnpjDeclarante: CNPJ_DECL,
+        ano: ANO,
+        nomeEmpresarial: "IMOB TESTE LTDA",
+        cpfResponsavel: CPF_RESP,
+        endereco: "RUA TESTE, 1",
+        uf: "SP",
+        codigoMunicipio: "6921",
+        reciboRetificadora: "123456789012",
+      },
+      ctxR,
+    );
+    assert.equal(r01R.length, 270);
+    assert.equal(r01R[21], "1");
+    assert.equal(r01R.slice(22, 32), "1234567890");
+    assert.equal(ctxR.erros.length, 0);
+  }
   assert.equal(r01.slice(0, 3), "R01");
   assert.equal(r01.slice(3, 17), CNPJ_DECL);
   assert.equal(r01.slice(17, 21), String(ANO));

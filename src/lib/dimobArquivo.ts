@@ -61,6 +61,8 @@ export type EntradaDimob = {
   /** chaveMunicipio -> código TOM de 4 dígitos. */
   tomMunicipios: Record<string, string>;
   contratos: ContratoDimob[];
+  /** Recibo de 12 dígitos da declaração original. Só existe com retificadora. */
+  reciboRetificadora?: string | null;
 };
 
 export type LinhaPrevia = {
@@ -114,7 +116,13 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     ctx.erros.push("CPF do responsável com dígito verificador inválido");
   }
 
+  const recibo = entrada.reciboRetificadora?.replace(/\D/g, "") ?? "";
+  if (entrada.reciboRetificadora && recibo.length !== 12) {
+    ctx.erros.push("Recibo da declaração original deve ter 12 dígitos (retificadora)");
+  }
+
   const dadosR01: DadosR01 = {
+    reciboRetificadora: recibo.length === 12 ? recibo : null,
     cnpjDeclarante: d.cnpj ?? "",
     ano,
     nomeEmpresarial: d.nomeEmpresarial ?? "",
