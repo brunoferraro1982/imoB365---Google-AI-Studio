@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { formatBRL, slugify, FINALIDADE_LABEL, STATUS_LABEL, TIPO_LABEL } from "@/lib/format";
 import { useConfirm } from "@/hooks/useConfirm";
+import { excluirImovel } from "@/lib/imovelExclusao.functions";
 
 export const Route = createFileRoute("/app/imoveis/")({
   component: ImoveisList,
@@ -60,12 +61,12 @@ function ImoveisList() {
 
   async function remove(id: string) {
     if (!(await confirmDialog("Excluir este imóvel? Esta ação não pode ser desfeita."))) return;
-    const { error } = await supabase
-      .from("imoveis")
-      .delete()
-      .eq("id", id)
-      .eq("tenant_id", tenantId ?? "");
-    if (error) return toast.error(error.message);
+    // A regra (imóvel com locação vinculada não pode ser excluído) é checada no servidor.
+    try {
+      await excluirImovel({ data: { imovelId: id } });
+    } catch (e) {
+      return toast.error(e instanceof Error ? e.message : "Erro ao excluir imóvel");
+    }
     toast.success("Imóvel excluído");
     load();
   }
