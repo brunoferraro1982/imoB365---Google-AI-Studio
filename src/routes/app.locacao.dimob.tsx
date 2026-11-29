@@ -13,6 +13,7 @@ import {
 } from "@/lib/dimobLeiaute";
 import type { ResultadoDimob } from "@/lib/dimobArquivo";
 import type { ModoRendimento } from "@/lib/dimobCalculo";
+import { DimobAssistenteImportacao } from "@/components/locacao/DimobAssistenteImportacao";
 
 export const Route = createFileRoute("/app/locacao/dimob")({
   beforeLoad: moduleGuard("financeiro"),
@@ -76,6 +77,10 @@ function DimobPage() {
   const [resultado, setResultado] = useState<ResultadoDimob | null>(null);
   const [gerando, setGerando] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  // Após um download bem-sucedido, o assistente de importação aparece (versao muda a cada download).
+  const [arquivoBaixado, setArquivoBaixado] = useState<{ ano: number; versao: number } | null>(
+    null,
+  );
 
   useEffect(() => {
     fnGet()
@@ -149,6 +154,7 @@ function DimobPage() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+    setArquivoBaixado((prev) => ({ ano, versao: (prev?.versao ?? 0) + 1 }));
   }
 
   const podeBaixar = !!resultado && resultado.erros.length === 0;
@@ -379,6 +385,10 @@ function DimobPage() {
             )}
           </div>
         </section>
+      )}
+
+      {arquivoBaixado && (
+        <DimobAssistenteImportacao key={arquivoBaixado.versao} ano={arquivoBaixado.ano} />
       )}
     </div>
   );
