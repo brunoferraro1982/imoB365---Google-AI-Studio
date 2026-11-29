@@ -45,7 +45,6 @@ import {
   Upload,
   Receipt,
   Eye,
-  CreditCard,
   Target,
   Activity,
   PenTool,
@@ -214,11 +213,6 @@ export const tenantModules: Module[] = [
       { to: "/app/configuracoes", label: "Visão geral", icon: LayoutDashboard },
       { to: "/app/configuracoes/equipe", label: "Equipe", icon: Users },
       { to: "/app/configuracoes/integracoes", label: "Integrações", icon: Plug },
-      {
-        to: "/app/configuracoes/integracoes-bancarias",
-        label: "Integrações Bancárias",
-        icon: CreditCard,
-      },
       {
         to: "/app/configuracoes/conciliacao-bancaria",
         label: "Conciliação Bancária",
