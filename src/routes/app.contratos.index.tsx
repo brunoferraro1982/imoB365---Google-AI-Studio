@@ -8,6 +8,8 @@ import {
   type SituacaoChecklist,
 } from "@/components/checklist/checklistData";
 import { useAuth } from "@/hooks/useAuth";
+import { useBloqueioCriacaoContrato } from "@/hooks/useBloqueioCriacaoContrato";
+import { AvisoCriacaoContratoBloqueada } from "@/components/contratos/AvisoCriacaoContratoBloqueada";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -92,6 +94,7 @@ function ContratosList() {
   const [items, setItems] = useState<Contrato[]>([]);
   const [situacao, setSituacao] = useState<Map<string, SituacaoChecklist>>(new Map());
   const { tenantId } = useAuth();
+  const bloqueioCriacao = useBloqueioCriacaoContrato(tenantId);
   const { confirmDialog, ConfirmDialog } = useConfirm();
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -175,13 +178,20 @@ function ContratosList() {
               <LayoutTemplate className="mr-2 h-4 w-4" /> Modelos
             </Button>
           </Link>
-          <Link to="/app/contratos/novo">
-            <Button>
+          {bloqueioCriacao.bloqueado ? (
+            <Button disabled title={bloqueioCriacao.motivo ?? undefined}>
               <Plus className="mr-2 h-4 w-4" /> Novo contrato
             </Button>
-          </Link>
+          ) : (
+            <Link to="/app/contratos/novo">
+              <Button>
+                <Plus className="mr-2 h-4 w-4" /> Novo contrato
+              </Button>
+            </Link>
+          )}
         </div>
       </header>
+      {bloqueioCriacao.motivo && <AvisoCriacaoContratoBloqueada motivo={bloqueioCriacao.motivo} />}
 
       {/* KPI Cards */}
       {!loading && (
@@ -296,7 +306,7 @@ function ContratosList() {
               ? "Nenhum contrato cadastrado ainda."
               : "Nenhum contrato para os filtros selecionados."}
           </p>
-          {items.length === 0 && (
+          {items.length === 0 && !bloqueioCriacao.bloqueado && (
             <Link to="/app/contratos/novo" className="mt-4 inline-block">
               <Button size="sm">Criar primeiro contrato</Button>
             </Link>

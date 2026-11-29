@@ -231,6 +231,7 @@ import { Route as ApiPublicCronStatusCleanupRouteImport } from './routes/api.pub
 import { Route as ApiPublicCronStatusCheckRouteImport } from './routes/api.public.cron.status-check'
 import { Route as ApiPublicCronSnapshotRouteImport } from './routes/api/public/cron.snapshot'
 import { Route as ApiPublicCronReguaCobrancaRouteImport } from './routes/api.public.cron.regua-cobranca'
+import { Route as ApiPublicCronPlanosInadimplenciaRouteImport } from './routes/api.public.cron.planos-inadimplencia'
 import { Route as ApiPublicCronInadimplenciaRouteImport } from './routes/api.public.cron.inadimplencia'
 import { Route as ApiPublicCronGerarRepassesRouteImport } from './routes/api.public.cron.gerar-repasses'
 import { Route as ApiPublicCronGerarCobrancasMercadopagoRouteImport } from './routes/api.public.cron.gerar-cobrancas-mercadopago'
@@ -1407,6 +1408,12 @@ const ApiPublicCronReguaCobrancaRoute =
     path: '/api/public/cron/regua-cobranca',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronPlanosInadimplenciaRoute =
+  ApiPublicCronPlanosInadimplenciaRouteImport.update({
+    id: '/api/public/cron/planos-inadimplencia',
+    path: '/api/public/cron/planos-inadimplencia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronInadimplenciaRoute =
   ApiPublicCronInadimplenciaRouteImport.update({
     id: '/api/public/cron/inadimplencia',
@@ -1718,6 +1725,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -1956,6 +1964,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -2201,6 +2210,7 @@ export interface FileRoutesById {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -2447,6 +2457,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -2685,6 +2696,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -2929,6 +2941,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -3054,6 +3067,7 @@ export interface RootRouteChildren {
   ApiPublicCronGerarCobrancasMercadopagoRoute: typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   ApiPublicCronGerarRepassesRoute: typeof ApiPublicCronGerarRepassesRoute
   ApiPublicCronInadimplenciaRoute: typeof ApiPublicCronInadimplenciaRoute
+  ApiPublicCronPlanosInadimplenciaRoute: typeof ApiPublicCronPlanosInadimplenciaRoute
   ApiPublicCronReguaCobrancaRoute: typeof ApiPublicCronReguaCobrancaRoute
   ApiPublicCronSnapshotRoute: typeof ApiPublicCronSnapshotRoute
   ApiPublicCronStatusCheckRoute: typeof ApiPublicCronStatusCheckRoute
@@ -4641,6 +4655,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronReguaCobrancaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/planos-inadimplencia': {
+      id: '/api/public/cron/planos-inadimplencia'
+      path: '/api/public/cron/planos-inadimplencia'
+      fullPath: '/api/public/cron/planos-inadimplencia'
+      preLoaderRoute: typeof ApiPublicCronPlanosInadimplenciaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/inadimplencia': {
       id: '/api/public/cron/inadimplencia'
       path: '/api/public/cron/inadimplencia'
@@ -5211,6 +5232,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronGerarCobrancasMercadopagoRoute,
   ApiPublicCronGerarRepassesRoute: ApiPublicCronGerarRepassesRoute,
   ApiPublicCronInadimplenciaRoute: ApiPublicCronInadimplenciaRoute,
+  ApiPublicCronPlanosInadimplenciaRoute: ApiPublicCronPlanosInadimplenciaRoute,
   ApiPublicCronReguaCobrancaRoute: ApiPublicCronReguaCobrancaRoute,
   ApiPublicCronSnapshotRoute: ApiPublicCronSnapshotRoute,
   ApiPublicCronStatusCheckRoute: ApiPublicCronStatusCheckRoute,
