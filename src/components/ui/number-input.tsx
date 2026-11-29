@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { parseNumeroDigitado } from "@/lib/format";
 
 type NumberInputProps = {
   value: number | null;
@@ -37,9 +38,7 @@ export function NumberInput({ value, onChange, ...props }: NumberInputProps) {
       onChange={(e) => {
         const raw = e.target.value;
         setText(raw);
-        const trimmed = raw.trim().replace(",", ".");
-        const n = trimmed === "" ? null : Number(trimmed);
-        onChange(n === null || Number.isNaN(n) ? null : n);
+        onChange(parseNumeroDigitado(raw));
       }}
     />
   );

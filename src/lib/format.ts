@@ -93,3 +93,21 @@ export function isValidCPF(cpf: string): boolean {
   const d2 = calcDigit(digits.slice(0, 9) + d1);
   return digits === digits.slice(0, 9) + String(d1) + String(d2);
 }
+
+/**
+ * Converte o texto digitado num campo numérico aceitando o formato brasileiro:
+ * "2.500,00", "R$ 2.500", "2 500" e "2.500" (ponto de milhar) viram 2500.
+ * Sem vírgula e fora do padrão de milhar, o ponto é decimal ("318.5" → 318.5).
+ * Texto que não vira número retorna null.
+ */
+export function parseNumeroDigitado(raw: string): number | null {
+  let s = raw.replace(/R\$|\s/gi, "").trim();
+  if (s === "") return null;
+  if (s.includes(",")) {
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, "");
+  }
+  const n = Number(s);
+  return Number.isNaN(n) ? null : n;
+}
