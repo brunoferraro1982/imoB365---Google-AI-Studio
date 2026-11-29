@@ -14,6 +14,7 @@ import {
   registroHeader,
   registroR01,
   registroR02,
+  registroR04,
   registroT9,
   somenteDigitos,
   type ContextoDimob,
@@ -26,6 +27,7 @@ import {
   type ContratoDimob,
   type ModoRendimento,
 } from "@/lib/dimobCalculo";
+import { calcularIntermediacoes, type ContratoVendaDimob } from "@/lib/dimobIntermediacao";
 
 export type DeclaranteDimob = {
   cnpj: string | null;
@@ -61,6 +63,8 @@ export type EntradaDimob = {
   /** chaveMunicipio -> código TOM de 4 dígitos. */
   tomMunicipios: Record<string, string>;
   contratos: ContratoDimob[];
+  /** Contratos de venda (R04, intermediação). Opcional: sem eles só sai R02. */
+  vendas?: ContratoVendaDimob[];
   /** Recibo de 12 dígitos da declaração original. Só existe com retificadora. */
   reciboRetificadora?: string | null;
 };
@@ -83,6 +87,8 @@ export type ResultadoDimob = {
   porLocador: LinhaPrevia[];
   /** Municípios dos imóveis com movimentação, para o usuário cadastrar o código TOM. */
   municipios: { chave: string; cidade: string; uf: string; codigoTom: string | null }[];
+  /** Resumo dos R04 (intermediação de venda) incluídos no arquivo. */
+  intermediacao: { quantidade: number; valorVenda: number; comissao: number };
 };
 
 function enderecoDeclarante(d: DeclaranteDimob, erros: string[]): string {
@@ -146,13 +152,17 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     string,
     { chave: string; cidade: string; uf: string; codigoTom: string | null }
   >();
-  for (const c of entrada.contratos) {
-    const chave = chaveMunicipio(c.imovel.cidade, c.imovel.uf);
+  const imoveisDeTodos = [
+    ...entrada.contratos.map((c) => c.imovel),
+    ...(entrada.vendas ?? []).map((v) => v.imovel).filter((x) => x !== null),
+  ];
+  for (const im of imoveisDeTodos) {
+    const chave = chaveMunicipio(im.cidade, im.uf);
     if (!chave || chave === "/" || municipiosMap.has(chave)) continue;
     municipiosMap.set(chave, {
       chave,
-      cidade: c.imovel.cidade ?? "",
-      uf: c.imovel.uf ?? "",
+      cidade: im.cidade ?? "",
+      uf: im.uf ?? "",
       codigoTom: entrada.tomMunicipios[chave] ?? null,
     });
   }
@@ -234,6 +244,18 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     totaisPorLocador.set(docKey, pl);
   }
 
+  // R04 — intermediação de venda (sequencial próprio, reinicia em 1). Não usa o modo de rendimento.
+  const inter = calcularIntermediacoes({
+    ano,
+    cnpjDeclarante: d.cnpj ?? "",
+    contratos: entrada.vendas ?? [],
+    codigoTomDe: (cidade, uf) => entrada.tomMunicipios[chaveMunicipio(cidade, uf)],
+  });
+  ctx.erros.push(...inter.erros);
+  for (const reg of inter.registros) {
+    registros.push({ tipo: "R04", linha: registroR04(reg, ctx) });
+  }
+
   registros.push({ tipo: "T9", linha: registroT9() });
   const { texto, linhas } = montarArquivoDimob(registros, ctx);
 
@@ -254,5 +276,10 @@ export function montarDimob(entrada: EntradaDimob): ResultadoDimob {
     porImovel: [...totaisPorImovel.entries()].map(([contratoId, v]) => ({ contratoId, ...v })),
     porLocador: [...totaisPorLocador.values()].map((l) => ({ ...l, imposto: 0 })),
     municipios: [...municipiosMap.values()],
+    intermediacao: {
+      quantidade: inter.registros.length,
+      valorVenda: inter.registros.reduce((s, r) => s + r.valorVenda, 0),
+      comissao: inter.registros.reduce((s, r) => s + r.valorComissao, 0),
+    },
   };
 }

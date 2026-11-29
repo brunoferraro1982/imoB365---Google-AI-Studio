@@ -32,6 +32,7 @@ import {
 } from "../src/lib/dimobLeiaute";
 import { montarDimob, chaveMunicipio, type EntradaDimob } from "../src/lib/dimobArquivo";
 import { ratear, calcularDimob, type ContratoDimob } from "../src/lib/dimobCalculo";
+import { calcularIntermediacoes, type ContratoVendaDimob } from "../src/lib/dimobIntermediacao";
 
 const DIMOB_FICTICIO_PATH = process.env.DIMOB_FICTICIO_PATH ?? "dimob-ficticio.txt";
 
@@ -675,6 +676,198 @@ const fora = montarArquivoDimob(
 );
 assert.ok(fora.texto.length > 0);
 assert.ok(ctxSeq.erros.some((e) => e.includes("sequencial 2 fora da ordem")));
+
+// --- 7) R04 intermediação de venda (contratos de venda, dados fictícios) ---
+const VENDA_OK: ContratoVendaDimob = {
+  id: "v-1",
+  numero: "VND001",
+  status: "ativo",
+  data_inicio: "2025-03-15",
+  valor: 500000,
+  comissoes: [25000],
+  comissao_valor: null,
+  imovel: {
+    endereco: "RUA DAS PALMEIRAS, 200 - JARDIM",
+    cep: "11700000",
+    cidade: "Praia Grande",
+    uf: "SP",
+    tipo: "apartamento",
+  },
+  compradores: [{ nome: "MARIA SOUZA", documento: CPF_LOCT, percentual: null }],
+  vendedores: [{ nome: "JOSE DA SILVA", documento: CPF_LOC_A, percentual: null }],
+};
+
+// 7a) Venda válida gera um R04 de 323 caracteres com cada campo na posição do leiaute.
+{
+  const r4 = montarDimob({
+    ano: ANO,
+    modo: "bruto",
+    declarante,
+    tomMunicipios: tom,
+    contratos: [],
+    vendas: [VENDA_OK],
+  });
+  assert.deepEqual(r4.erros, [], "venda válida não deve bloquear: " + r4.erros.join(" | "));
+  const linhasR04 = r4.linhas.filter((l) => l.tipo === "R04");
+  assert.equal(linhasR04.length, 1);
+  const l = linhasR04[0].linha;
+  assert.equal(l.length, DIMOB_TAMANHOS.R04);
+  assert.equal(l.length, 323);
+  assert.equal(l.slice(0, 3), "R04", "tipo");
+  assert.equal(l.slice(3, 17), CNPJ_DECL, "CNPJ declarante");
+  assert.equal(l.slice(17, 21), "2025", "ano-calendário");
+  assert.equal(l.slice(21, 28), "0000001", "sequencial");
+  assert.equal(l.slice(28, 42).trimEnd(), CPF_LOCT, "CPF comprador");
+  assert.equal(l.slice(42, 102).trimEnd(), "MARIA SOUZA", "nome comprador");
+  assert.equal(l.slice(102, 116).trimEnd(), CPF_LOC_A, "CPF vendedor");
+  assert.equal(l.slice(116, 176).trimEnd(), "JOSE DA SILVA", "nome vendedor");
+  assert.equal(l.slice(176, 182).trimEnd(), "VND001", "nº contrato");
+  assert.equal(l.slice(182, 190), "15032025", "data do contrato DDMMAAAA");
+  assert.equal(l.slice(190, 204), "00000050000000", "valor da venda 500000,00 em centavos");
+  assert.equal(l.slice(204, 218), "00000002500000", "valor da comissão 25000,00 em centavos");
+  assert.equal(l.slice(218, 219), "U", "tipo do imóvel");
+  assert.equal(l.slice(219, 279).trimEnd(), "RUA DAS PALMEIRAS, 200 - JARDIM", "endereço");
+  assert.equal(l.slice(279, 287), "11700000", "CEP");
+  assert.equal(l.slice(287, 291), tom[chaveMunicipio("Praia Grande", "SP")], "código TOM");
+  assert.equal(l.slice(311, 313), "SP", "UF");
+  assert.equal(l.slice(313).trim(), "", "espaços finais");
+  assert.equal(r4.intermediacao.quantidade, 1);
+  assert.equal(r4.intermediacao.valorVenda, 50000000);
+  assert.equal(r4.intermediacao.comissao, 2500000);
+  const tipos4 = r4.linhas.map((x) => x.tipo);
+  assert.deepEqual(tipos4, ["header", "R01", "R04", "T9"]);
+}
+
+// 7b) Dado obrigatório faltando bloqueia, com mensagem por contrato.
+{
+  const semCpf: ContratoVendaDimob = {
+    ...VENDA_OK,
+    id: "v-3",
+    numero: "VND003",
+    compradores: [{ nome: "CARLA NUNES", documento: null, percentual: null }],
+  };
+  const r = montarDimob({
+    ano: ANO,
+    modo: "bruto",
+    declarante,
+    tomMunicipios: tom,
+    contratos: [],
+    vendas: [semCpf],
+  });
+  assert.ok(
+    r.erros.some(
+      (e) => e.includes("Contrato VND003") && e.includes('comprador "CARLA NUNES" sem CPF/CNPJ'),
+    ),
+    "mensagem de comprador sem CPF: " + r.erros.join(" | "),
+  );
+  assert.equal(
+    r.linhas.filter((l) => l.tipo === "R04").length,
+    0,
+    "não gera R04 com dado faltando",
+  );
+}
+{
+  const semComissao: ContratoVendaDimob = {
+    ...VENDA_OK,
+    id: "v-6",
+    numero: "VND006",
+    comissoes: [],
+    comissao_valor: null,
+  };
+  const calc4 = calcularIntermediacoes({
+    ano: ANO,
+    cnpjDeclarante: CNPJ_DECL,
+    contratos: [semComissao],
+    codigoTomDe: (c, u) => tom[chaveMunicipio(c, u)],
+  });
+  assert.ok(
+    calc4.erros.some((e) => e.includes("Contrato VND006") && e.includes("comissão não registrada")),
+    calc4.erros.join(" | "),
+  );
+}
+
+// 7c) Fora do ano, rascunho e sem vínculo de ano: ignorados sem erro (não são venda declarável).
+{
+  const outroAno: ContratoVendaDimob = {
+    ...VENDA_OK,
+    id: "v-4",
+    numero: "VND004",
+    data_inicio: "2024-12-20",
+  };
+  const rascunho: ContratoVendaDimob = {
+    ...VENDA_OK,
+    id: "v-5",
+    numero: "VND005",
+    status: "rascunho",
+  };
+  const r = montarDimob({
+    ano: ANO,
+    modo: "bruto",
+    declarante,
+    tomMunicipios: tom,
+    contratos: [],
+    vendas: [outroAno, rascunho],
+  });
+  assert.deepEqual(r.erros, [], r.erros.join(" | "));
+  assert.equal(r.linhas.filter((l) => l.tipo === "R04").length, 0);
+}
+
+// 7d) Dois compradores 50/50: valor e comissão rateados em centavos exatos, sequencial 1 e 2.
+{
+  const dois: ContratoVendaDimob = {
+    ...VENDA_OK,
+    id: "v-2",
+    numero: "VND002",
+    valor: 1000.01,
+    comissoes: [],
+    comissao_valor: 100,
+    compradores: [
+      { nome: "COMPRADOR UM", documento: CPF_LOC_B, percentual: 50 },
+      { nome: "COMPRADOR DOIS", documento: CPF_LOCT, percentual: 50 },
+    ],
+  };
+  const r = calcularIntermediacoes({
+    ano: ANO,
+    cnpjDeclarante: CNPJ_DECL,
+    contratos: [dois],
+    codigoTomDe: (c, u) => tom[chaveMunicipio(c, u)],
+  });
+  assert.deepEqual(r.erros, [], r.erros.join(" | "));
+  assert.equal(r.registros.length, 2);
+  assert.equal(r.registros[0].valorVenda + r.registros[1].valorVenda, 100001);
+  assert.equal(r.registros[0].valorComissao + r.registros[1].valorComissao, 10000);
+  assert.deepEqual(
+    r.registros.map((x) => x.sequencial),
+    [1, 2],
+  );
+}
+
+// 7e) Arquivo completo: locação (R02) + venda (R04). R04 após R02, antes do T9, sequencial próprio.
+{
+  const full = montarDimob({
+    ...entrada,
+    vendas: [
+      VENDA_OK,
+      {
+        ...VENDA_OK,
+        id: "v-7",
+        numero: "VND007",
+        data_inicio: "2025-06-01",
+        compradores: [{ nome: "CARLA NUNES", documento: CPF_LOC_B, percentual: null }],
+      },
+    ],
+  });
+  assert.deepEqual(full.erros, [], full.erros.join(" | "));
+  const tipos = full.linhas.map((x) => x.tipo);
+  assert.ok(tipos.indexOf("R04") > tipos.lastIndexOf("R02"), "R04 depois dos R02");
+  assert.equal(tipos[tipos.length - 1], "T9");
+  assert.deepEqual(
+    full.linhas.filter((x) => x.tipo === "R04").map((x) => x.linha.slice(21, 28)),
+    ["0000001", "0000002"],
+  );
+  assert.ok(full.linhas.every((x) => x.linha.length === DIMOB_TAMANHOS[x.tipo]));
+  console.log("ok R04 intermediação de venda: 323 posições, bloqueio, rateio e arquivo completo");
+}
 
 writeFileSync(DIMOB_FICTICIO_PATH, res.texto, { encoding: "latin1" });
 console.log(`ok arquivo fictício: ${linhas.length} registros, gravado em ${DIMOB_FICTICIO_PATH}`);
