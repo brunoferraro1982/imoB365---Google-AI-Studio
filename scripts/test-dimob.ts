@@ -16,6 +16,7 @@ import {
   campoTom,
   campoUF,
   campoValor,
+  campoX,
   cnpjValido,
   cpfValido,
   DIMOB_TAMANHOS,
@@ -29,6 +30,9 @@ import {
   registroR04,
   registroT9,
   textoParaIso88591,
+  transliterarAscii,
+  precisaTransliterar,
+  AVISO_TRANSLITERACAO,
 } from "../src/lib/dimobLeiaute";
 import { montarDimob, chaveMunicipio, type EntradaDimob } from "../src/lib/dimobArquivo";
 import { ratear, calcularDimob, type ContratoDimob } from "../src/lib/dimobCalculo";
@@ -54,7 +58,7 @@ import {
   limparCacheCep,
   URL_VIACEP,
 } from "../src/lib/dimobCepConsulta";
-import { conferirLocalizacao } from "../src/lib/dimobConferencia";
+import { avisosLocalizacao, conferirLocalizacao } from "../src/lib/dimobConferencia";
 
 const DIMOB_FICTICIO_PATH = process.env.DIMOB_FICTICIO_PATH ?? "dimob-ficticio.txt";
 
@@ -298,7 +302,7 @@ const ANO = 2025;
   const ctx3 = novoContexto();
   campoData("2024-06-01", "x", ctx3, 2025);
   assert.ok(ctx3.erros.some((e) => e.includes("ano-calendário")));
-  assert.ok(!ehAsciiBasico("JOÃO"), "acento deve ser rejeitado, nunca transliterado");
+  assert.ok(!ehAsciiBasico("JOÃO"), "texto bruto com acento não é ASCII (campoX transliterado)");
   console.log("ok T9 e validações de campo");
 }
 
@@ -611,7 +615,8 @@ assert.deepEqual(comissaoModo.erros, []);
 assert.equal(comissaoModo.totais.comissao, 0);
 assert.equal(comissaoModo.totais.rendimento, 50000);
 
-// Erros bloqueiam o arquivo: declarante incompleto, TOM ausente, CPF inválido, acento.
+// Erros bloqueiam o arquivo: declarante incompleto, TOM ausente, CPF inválido, caractere sem
+// equivalente em ASCII (acento sozinho é transliterado, ver seção 8).
 const ruim = montarDimob({
   ...entrada,
   declarante: { ...declarante, cnpj: null, nomeEmpresarial: null },
@@ -620,7 +625,7 @@ const ruim = montarDimob({
     {
       ...contratos[0],
       locadores: [
-        { nome: "JOÃO", documento: "12345678900", percentual: 60 },
+        { nome: "JOÃO 中", documento: "12345678900", percentual: 60 },
         { nome: "X", documento: CPF_LOC_B, percentual: 40 },
       ],
     },
@@ -1256,6 +1261,140 @@ const VENDA_OK: ContratoVendaDimob = {
   );
   assert.ok(genericoErro.some((e) => /genérico/.test(e)));
   console.log("ok conferência de localização (município trocado, TOM ausente, zero, genérico)");
+}
+
+// --- 8) Ajustes do teste ponta a ponta: acentos, rascunho fora do R04, totais de comissão ---
+
+// 8a) Transliteração ASCII: acentos e cedilha viram letras básicas, sem perder a palavra.
+assert.equal(transliterarAscii("BOQUEIRÃO").toUpperCase(), "BOQUEIRAO");
+assert.equal(transliterarAscii("MENDONÇA").toUpperCase(), "MENDONCA");
+assert.equal(transliterarAscii("AÇÃO").toUpperCase(), "ACAO");
+assert.equal(transliterarAscii("São Vicente - Ilhéus").toUpperCase(), "SAO VICENTE - ILHEUS");
+assert.equal(transliterarAscii("NOTÍCIA Ø Æ ß").toUpperCase(), "NOTICIA O AE SS");
+assert.equal(precisaTransliterar("BOQUEIRÃO"), true);
+assert.equal(precisaTransliterar("BOQUEIRAO"), false);
+assert.equal(precisaTransliterar(null), false);
+// Sem equivalente em ASCII, o caractere continua presente (e o campo continua bloqueado).
+assert.ok(!ehAsciiBasico(transliterarAscii("RUA 中心")));
+console.log("ok transliteração ASCII (BOQUEIRÃO, MENDONÇA, AÇÃO) e caractere sem equivalente");
+
+// 8b) campoX: acento vira aviso (não erro) e o campo sai em caixa alta sem acento.
+{
+  const ctxT = novoContexto();
+  const campo = campoX("Mendonça", 10, "teste bairro", ctxT);
+  assert.equal(campo, "MENDONCA  ", "campo transliterado, completado com espaços");
+  assert.deepEqual(ctxT.erros, [], "acento não deve gerar erro");
+  assert.deepEqual(ctxT.avisos, [AVISO_TRANSLITERACAO], "acento deve gerar aviso");
+
+  const ctxB = novoContexto();
+  campoX("RUA 中心", 20, "teste endereço", ctxB);
+  assert.ok(
+    ctxB.erros.some((e) => e.includes("sem equivalente em ASCII")),
+    "caractere sem equivalente continua bloqueado",
+  );
+  console.log("ok campoX: acento vira aviso, caractere sem equivalente continua erro");
+}
+
+// 8c) Arquivo completo com acento: nenhum erro de ASCII, aviso único e endereço transliterado.
+{
+  const r = montarDimob({
+    ano: ANO,
+    modo: "bruto",
+    declarante,
+    tomMunicipios: tom,
+    contratos: [],
+    vendas: [
+      {
+        ...VENDA_OK,
+        id: "v-acento",
+        numero: "VND003",
+        imovel: {
+          endereco: "RUA MENDONÇA, 200 - BOQUEIRÃO",
+          cep: "11700000",
+          cidade: "Praia Grande",
+          uf: "SP",
+          tipo: "apartamento",
+        },
+      },
+    ],
+  });
+  assert.deepEqual(r.erros, [], "acentos não podem bloquear: " + r.erros.join(" | "));
+  const l = r.linhas.find((x) => x.tipo === "R04")!.linha;
+  assert.equal(l.slice(219, 279).trimEnd(), "RUA MENDONCA, 200 - BOQUEIRAO", "endereço sem acento");
+  assert.equal(l.length, DIMOB_TAMANHOS.R04);
+  assert.equal(r.avisos.filter((a) => a === AVISO_TRANSLITERACAO).length, 1, "aviso único");
+  assert.ok(r.avisos.includes(AVISO_TRANSLITERACAO));
+  console.log("ok arquivo com acentos (BOQUEIRÃO, MENDONÇA): sem erro, aviso único");
+}
+
+// 8d) Contrato de venda em rascunho/cancelado: fora do R04, listado com o motivo (não é erro).
+{
+  const rascunho: ContratoVendaDimob = {
+    ...VENDA_OK,
+    id: "v-rasc",
+    numero: "VND001",
+    status: "rascunho",
+  };
+  const r = montarDimob({
+    ano: ANO,
+    modo: "bruto",
+    declarante,
+    tomMunicipios: tom,
+    contratos: [],
+    vendas: [VENDA_OK],
+    vendasNaoConcluidas: [
+      { id: "v-rasc", numero: "VND002", status: "rascunho", data_inicio: "2025-05-10" },
+      { id: "v-canc", numero: "VND004", status: "cancelado", data_inicio: null },
+      { id: "v-outro", numero: "VND009", status: "rascunho", data_inicio: "2024-02-01" },
+    ],
+  });
+  assert.deepEqual(r.erros, [], "rascunho não pode bloquear o arquivo");
+  assert.equal(r.linhas.filter((x) => x.tipo === "R04").length, 1, "rascunho não entra no R04");
+  assert.deepEqual(
+    r.vendasIgnoradas.map((v) => v.motivo),
+    [
+      "Contrato VND002 está em rascunho: não entra no R04",
+      "Contrato VND004 está cancelado: não entra no R04",
+    ],
+    "motivo por contrato; contrato de outro ano não é listado",
+  );
+  assert.equal(rascunho.status, "rascunho");
+  console.log("ok venda em rascunho/cancelado listada com motivo, fora do R04");
+}
+
+// 8e) Totais: comissão de venda (R04) aparece separada e entra no total geral.
+{
+  const r = montarDimob({
+    ano: ANO,
+    modo: "bruto",
+    declarante,
+    tomMunicipios: tom,
+    contratos: [],
+    vendas: [VENDA_OK],
+  });
+  assert.equal(r.totais.comissao, 0, "sem locação, comissão de locação é zero");
+  assert.equal(r.totais.comissaoVenda, 2500000, "comissão de venda vem do R04 (25000,00)");
+  assert.equal(r.totais.comissaoTotal, 2500000, "total = locação + venda");
+  assert.equal(r.totais.comissaoVenda, r.intermediacao.comissao, "mesma função de cálculo do R04");
+  console.log("ok totais de comissão: locação, venda (R04) e total");
+}
+
+// 8f) Aviso de conferência: município com acento aparece como aviso, não como erro.
+{
+  const avisos = avisosLocalizacao({
+    origem: "Contrato de venda VND001",
+    cep: "11700000",
+    cidade: "Itanhaém",
+    uf: "SP",
+    resultado: null,
+  });
+  assert.equal(avisos.length, 1);
+  assert.match(avisos[0], /ITANHAEM/);
+  assert.deepEqual(
+    avisosLocalizacao({ origem: "X", cep: null, cidade: "Santos", uf: "SP", resultado: null }),
+    [],
+  );
+  console.log("ok conferência: município com acento vira aviso");
 }
 
 writeFileSync(DIMOB_FICTICIO_PATH, res.texto, { encoding: "latin1" });

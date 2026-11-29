@@ -16,7 +16,11 @@ import { somenteDigitos } from "@/lib/dimobLeiaute";
 import { OPCOES_DIMOB_PADRAO, type OpcoesDimob } from "@/lib/dimobOpcoes";
 import { cepGenerico, validarCepDoRegistro, type ResultadoCep } from "@/lib/dimobCep";
 import { consultarCepOficial, consultarCepsUnicos } from "@/lib/dimobCepConsulta";
-import { conferirLocalizacao, type ItemLocalizacao } from "@/lib/dimobConferencia";
+import {
+  avisosLocalizacao,
+  conferirLocalizacao,
+  type ItemLocalizacao,
+} from "@/lib/dimobConferencia";
 
 // Gerador do arquivo DIMOB. Regras:
 // - tenant_id sempre derivado do perfil do usuário autenticado (nunca do cliente).
@@ -303,6 +307,16 @@ async function montarEntradaDimob(
     .or(`data_inicio.is.null,and(data_inicio.gte.${ano}-01-01,data_inicio.lte.${ano}-12-31)`);
   const vendaIds = (vendasRaw ?? []).map((v) => v.id);
 
+  // Contratos de venda que NÃO entram no R04 (rascunho, cancelado, rescindido). Só para a
+  // prévia listar o que ficou de fora e o motivo: a regra de inclusão acima não muda.
+  const { data: vendasNaoConcluidasRaw } = await supabase
+    .from("contratos")
+    .select("id,numero,status,data_inicio")
+    .eq("tenant_id", tenantId)
+    .eq("tipo", "venda")
+    .not("status", "in", "(ativo,encerrado)")
+    .or(`data_inicio.is.null,and(data_inicio.gte.${ano}-01-01,data_inicio.lte.${ano}-12-31)`);
+
   // comissoes_members_read só mostra ao corretor as próprias comissões. Sem perfil
   // administrativo/financeiro, o total de comissão de venda sairia subestimado em silêncio:
   // por isso o R04 exige esse perfil.
@@ -325,7 +339,16 @@ async function montarEntradaDimob(
   const contratoIds = (contratos ?? []).map((c) => c.id);
   if (contratoIds.length === 0 && vendaIds.length === 0) {
     return {
-      entrada: { ano, modo, declarante, tomMunicipios, contratos: [], vendas: [], opcoes },
+      entrada: {
+        ano,
+        modo,
+        declarante,
+        tomMunicipios,
+        contratos: [],
+        vendas: [],
+        vendasNaoConcluidas: vendasNaoConcluidasRaw ?? [],
+        opcoes,
+      },
       locais,
       tomMunicipios,
     };
@@ -531,6 +554,7 @@ async function montarEntradaDimob(
       tomMunicipios,
       contratos: contratosDimob,
       vendas: vendasDimob,
+      vendasNaoConcluidas: vendasNaoConcluidasRaw ?? [],
       opcoes,
     },
     locais,
@@ -539,32 +563,47 @@ async function montarEntradaDimob(
 }
 
 /** Confere os CEPs e os códigos TOM de todos os itens. Consulta a base oficial (servidor). */
-async function conferirLocais({ locais, tomMunicipios }: LocaisDimob): Promise<string[]> {
+async function conferirLocais({
+  locais,
+  tomMunicipios,
+}: LocaisDimob): Promise<{ erros: string[]; avisos: string[] }> {
   const ceps = locais
     .map((l) => (l.cep ?? "").replace(/\D/g, ""))
     .filter((c) => c.length === 8 && !cepGenerico(c));
   const consultas = await consultarCepsUnicos(ceps);
-  return locais.flatMap((l) => conferirLocalizacao(l, tomMunicipios, consultas));
+  return {
+    erros: locais.flatMap((l) => conferirLocalizacao(l, tomMunicipios, consultas)),
+    avisos: locais.flatMap(avisosLocalizacao),
+  };
 }
 
 /** Conferência antes de gerar: lista de erros por registro (declarante, contrato, imóvel). */
 export const conferirDimob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => dadosGeraisSchema.parse(input))
-  .handler(async ({ data, context }): Promise<{ erros: string[]; verificados: number }> => {
-    const { supabase, userId } = context;
-    const tenantId = await tenantDoUsuario(supabase, userId);
-    const { locais, tomMunicipios } = await montarEntradaDimob(
-      supabase,
-      userId,
-      tenantId,
-      data.ano,
-      data.modo,
-      resolverOpcoes(data.opcoes),
-    );
-    const erros = await conferirLocais({ locais, tomMunicipios });
-    return { erros: [...new Set(erros)], verificados: locais.length };
-  });
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ erros: string[]; avisos: string[]; verificados: number }> => {
+      const { supabase, userId } = context;
+      const tenantId = await tenantDoUsuario(supabase, userId);
+      const { locais, tomMunicipios } = await montarEntradaDimob(
+        supabase,
+        userId,
+        tenantId,
+        data.ano,
+        data.modo,
+        resolverOpcoes(data.opcoes),
+      );
+      const conf = await conferirLocais({ locais, tomMunicipios });
+      return {
+        erros: [...new Set(conf.erros)],
+        avisos: [...new Set(conf.avisos)],
+        verificados: locais.length,
+      };
+    },
+  );
 
 export const gerarDimob = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -592,9 +631,10 @@ export const gerarDimob = createServerFn({ method: "POST" })
     });
 
     // Conferência de CEP e TOM: entra nos erros e bloqueia o download (erros > 0).
-    const errosConferencia = await conferirLocais({ locais, tomMunicipios });
+    const conf = await conferirLocais({ locais, tomMunicipios });
     return {
       ...resultado,
-      erros: [...new Set([...errosConferencia, ...resultado.erros])],
+      erros: [...new Set([...conf.erros, ...resultado.erros])],
+      avisos: [...new Set([...resultado.avisos, ...conf.avisos])],
     };
   });

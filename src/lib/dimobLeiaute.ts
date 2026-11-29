@@ -11,7 +11,8 @@
 // - Valores em centavos (14 dígitos). Datas DDMMAAAA (sem data = 00000000).
 // - CPF/CNPJ (X): só dígitos, à esquerda, completado com espaços até 14.
 //
-// Nada é transliterado em silêncio: caractere fora do ASCII básico vira erro listado.
+// Texto (X) com acento/cedilha é transliterado para ASCII automaticamente (BOQUEIRÃO ->
+// BOQUEIRAO) e gera um aviso. Caractere sem equivalente em ASCII continua virando erro listado.
 
 export const DIMOB_LEIAUTE_AVISO = "Leiaute conforme o PGD DIMOB 2.9 (ajuda oficial da Receita).";
 
@@ -47,6 +48,62 @@ export function somenteDigitos(valor: string | null | undefined): string {
 
 export function ehAsciiBasico(texto: string): boolean {
   return /^[\x20-\x7E]*$/.test(texto);
+}
+
+/** Equivalências ASCII para símbolos que a decomposição Unicode não resolve sozinha. */
+const EQUIVALENTES_ASCII: Record<string, string> = {
+  Ø: "O",
+  ø: "o",
+  Đ: "D",
+  đ: "d",
+  Ł: "L",
+  ł: "l",
+  Æ: "AE",
+  æ: "ae",
+  Œ: "OE",
+  œ: "oe",
+  ß: "SS",
+  Ð: "D",
+  ð: "d",
+  Þ: "TH",
+  þ: "th",
+  ª: "A",
+  º: "O",
+  "–": "-",
+  "—": "-",
+  "‘": "'",
+  "’": "'",
+  "‚": "'",
+  "“": '"',
+  "”": '"',
+  "„": '"',
+  "…": "...",
+  "\u00A0": " ",
+};
+
+/**
+ * Transliteração para ASCII básico: decompõe (NFD), remove as marcas combinantes (acento,
+ * til, cedilha) e aplica as equivalências. Ex.: "BOQUEIRÃO" -> "BOQUEIRAO", "MENDONÇA" ->
+ * "MENDONCA". Caracteres sem equivalente (ex.: emoji, CJK, €) permanecem e são bloqueados
+ * por campoX. Não altera caixa: quem chama decide.
+ */
+export function transliterarAscii(texto: string): string {
+  let saida = "";
+  for (const ch of texto.normalize("NFD")) {
+    if (/\p{M}/u.test(ch)) continue;
+    saida += EQUIVALENTES_ASCII[ch] ?? ch;
+  }
+  return saida;
+}
+
+/** Aviso padrão (um só, deduplicado no arquivo) para campos transliterados. */
+export const AVISO_TRANSLITERACAO =
+  "Acentos e cedilhas foram convertidos para o padrão ASCII do arquivo (ex.: BOQUEIRÃO vira BOQUEIRAO, AÇÃO vira ACAO). Confira os nomes e endereços na prévia.";
+
+/** True quando a transliteração muda o texto (há acento, cedilha ou símbolo convertido). */
+export function precisaTransliterar(texto: string | null | undefined): boolean {
+  const original = texto ?? "";
+  return transliterarAscii(original).toUpperCase() !== original.toUpperCase();
 }
 
 // ---------------------------------------------------------------------------
@@ -91,9 +148,14 @@ export function campoX(
   rotulo: string,
   ctx: ContextoDimob,
 ): string {
-  const s = (valor ?? "").toUpperCase();
+  const original = valor ?? "";
+  if (precisaTransliterar(original)) ctx.avisos.push(AVISO_TRANSLITERACAO);
+  const s = transliterarAscii(original).toUpperCase();
   if (!ehAsciiBasico(s)) {
-    ctx.erros.push(`${rotulo}: caracteres fora do ASCII básico (use letras sem acento): "${s}"`);
+    const sem = [...new Set([...s].filter((ch) => !/^[\x20-\x7E]$/.test(ch)))].join(" ");
+    ctx.erros.push(
+      `${rotulo}: caracteres sem equivalente em ASCII básico (${sem}): "${original.toUpperCase()}"`,
+    );
   }
   if (s.length > tamanho) {
     ctx.erros.push(`${rotulo}: excede ${tamanho} caracteres ("${s}")`);
