@@ -1470,6 +1470,60 @@ export type Database = {
         };
         Relationships: [];
       };
+      consultas_credito: {
+        Row: {
+          consentimento_em: string;
+          cpf_mascarado: string;
+          created_at: string;
+          finalidade: string;
+          id: string;
+          parte_id: string | null;
+          provedor: string;
+          resultado: Json;
+          tenant_id: string;
+          usuario_id: string | null;
+        };
+        Insert: {
+          consentimento_em: string;
+          cpf_mascarado: string;
+          created_at?: string;
+          finalidade: string;
+          id?: string;
+          parte_id?: string | null;
+          provedor: string;
+          resultado?: Json;
+          tenant_id: string;
+          usuario_id?: string | null;
+        };
+        Update: {
+          consentimento_em?: string;
+          cpf_mascarado?: string;
+          created_at?: string;
+          finalidade?: string;
+          id?: string;
+          parte_id?: string | null;
+          provedor?: string;
+          resultado?: Json;
+          tenant_id?: string;
+          usuario_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "consultas_credito_parte_id_fkey";
+            columns: ["parte_id"];
+            isOneToOne: false;
+            referencedRelation: "contrato_partes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "consultas_credito_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       contrato_checklist: {
         Row: {
           concluido: boolean;
@@ -6608,6 +6662,44 @@ export type Database = {
             foreignKeyName: "tenant_docusign_connections_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tenant_export_log: {
+        Row: {
+          bytes: number;
+          created_at: string;
+          id: string;
+          linhas: number;
+          tabelas: string[];
+          tenant_id: string;
+          usuario_id: string;
+        };
+        Insert: {
+          bytes?: number;
+          created_at?: string;
+          id?: string;
+          linhas?: number;
+          tabelas?: string[];
+          tenant_id: string;
+          usuario_id: string;
+        };
+        Update: {
+          bytes?: number;
+          created_at?: string;
+          id?: string;
+          linhas?: number;
+          tabelas?: string[];
+          tenant_id?: string;
+          usuario_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_export_log_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
             referencedRelation: "tenants";
             referencedColumns: ["id"];
           },
