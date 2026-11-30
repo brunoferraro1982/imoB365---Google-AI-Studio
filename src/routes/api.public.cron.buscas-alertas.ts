@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { FILTRO_CANAL_EXTERNO_OR } from "@/lib/canaisExternos";
 
 // Cron endpoint: scans saved searches with alerta_email=true and sends a digest email
 // with new published properties since the last digest. Auth: Supabase anon key in `apikey` header.
@@ -86,6 +87,7 @@ async function processarBuscas(siteOrigin: string) {
       )
       .eq("publicado", true)
       .eq("status", "ativo")
+      .or(FILTRO_CANAL_EXTERNO_OR)
       .gt("publicado_em", since)
       .order("publicado_em", { ascending: false })
       .limit(20);
