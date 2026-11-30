@@ -41,7 +41,7 @@ function AuthCallback() {
 
         const { data: profile, error: profileErr } = await supabase
           .from("profiles")
-          .select("nome, tipo_usuario, aprovado")
+          .select("nome, tipo_usuario, aprovado, tenant_id")
           .eq("id", user.id)
           .maybeSingle();
 
@@ -96,6 +96,13 @@ function AuthCallback() {
 
         if (anunciarComoProprietario && profile.tipo_usuario === "cliente") {
           void navigate({ to: "/conta/meus-imoveis", replace: true });
+          return;
+        }
+
+        // Pessoa física (cliente sem tenant profissional) vai direto para /conta.
+        // Cair em /app só geraria um redirect extra via AppShell.
+        if (profile.tipo_usuario === "cliente" && !profile.tenant_id) {
+          void navigate({ to: "/conta", replace: true });
           return;
         }
 

@@ -102,7 +102,8 @@ export function HeaderUserMenu() {
     }
     toast.success("Bem-vindo de volta ao portal imob365!");
     setIsOpen(false);
-    navigate({ to: "/app" });
+    // Passa pelo callback, que decide o destino (/app para profissionais, /conta para pessoa física).
+    navigate({ to: "/auth/callback" });
   }
 
   // Handle credentials signup submission inside the mega menu
@@ -598,7 +599,11 @@ export function HeaderUserMenu() {
                                 variant="outline"
                                 className="text-[9px] font-bold px-1.5 py-0 uppercase bg-amber-50/10 text-amber-800 border-amber-300"
                               >
-                                Guest / Quarentena
+                                {profile?.tipo_usuario === "proprietario"
+                                  ? "Anunciante"
+                                  : profile?.tipo_usuario === "cliente"
+                                    ? "Cliente"
+                                    : "Sem papel definido"}
                               </Badge>
                             )}
                           </div>
