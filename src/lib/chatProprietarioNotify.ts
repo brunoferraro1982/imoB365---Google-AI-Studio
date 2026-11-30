@@ -17,6 +17,9 @@ export interface ConversaFilaInput {
  * Nunca devolve sobrenome completo, e-mail ou documento.
  */
 export function abreviarNomeProprietario(nome: string | null | undefined): string {
+  // Perfil sem nome cadastrado costuma ter o e-mail como "nome" (fallback do cadastro):
+  // nunca expor isso na notificação.
+  if ((nome ?? "").includes("@")) return "Proprietário";
   const partes = (nome ?? "").trim().split(/\s+/).filter(Boolean);
   if (partes.length === 0) return "Proprietário";
   const primeiro = partes[0].slice(0, 30);
