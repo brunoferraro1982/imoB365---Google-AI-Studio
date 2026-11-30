@@ -59,6 +59,15 @@ describe("destinatariosFilaProprietario", () => {
     assert.deepEqual(semImovel, []);
   });
 
+  it("mesma pessoa com dois papéis (broker + super_admin) recebe uma única vez", () => {
+    const out = destinatariosFilaProprietario({
+      ...base,
+      membrosTenant0: ["sa", "c1", "sa"],
+      conversa: { tenant_id: "t0", corretor_user_id: null, origem_imovel: "proprietario" },
+    });
+    assert.deepEqual(out, ["sa", "c1"]);
+  });
+
   it("outro tenant não recebe fila", () => {
     const out = destinatariosFilaProprietario({
       ...base,

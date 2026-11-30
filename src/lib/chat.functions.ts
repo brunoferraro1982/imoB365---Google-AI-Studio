@@ -300,7 +300,7 @@ async function notificarFilaProprietario(
       .from("user_roles")
       .select("user_id")
       .eq("tenant_id", tenant0Id)
-      .in("role", ["broker", "admin"])
+      .in("role", ["broker", "admin", "super_admin"])
       .order("created_at", { ascending: true })
       .limit(LIMITE_FANOUT_FILA_PROPRIETARIO * 4);
     const candidatos = Array.from(new Set((roles ?? []).map((r) => r.user_id)));
