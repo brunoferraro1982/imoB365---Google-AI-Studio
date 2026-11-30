@@ -2,6 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  LIMITE_FANOUT_FILA_PROPRIETARIO,
+  TIPO_NOTIF_FILA_PROPRIETARIO,
+  destinatariosFilaProprietario,
+  montarNotificacoesFila,
+} from "@/lib/chatProprietarioNotify";
 
 const uuid = z.string().uuid();
 
@@ -253,6 +259,88 @@ const sendSchema = z.object({
   kind: z.enum(["text", "quick_reply"]).default("text"),
 });
 
+/* ============================================================
+ * Fila de proprietários (Tenant 0 sem corretor atribuído)
+ * Notifica os corretores/admins ativos do Tenant 0. Regras puras em
+ * src/lib/chatProprietarioNotify.ts. Falha aqui nunca derruba o envio.
+ * ============================================================ */
+
+async function notificarFilaProprietario(
+  c: { id: string; tenant_id: string; corretor_user_id: string | null },
+  senderUserId: string,
+  preview: string,
+) {
+  try {
+    const { data: t0 } = await supabaseAdmin
+      .from("tenants")
+      .select("id")
+      .eq("slug", "imob365")
+      .maybeSingle();
+    const tenant0Id = t0?.id ?? null;
+    if (!tenant0Id || c.tenant_id !== tenant0Id || c.corretor_user_id) return;
+
+    const { data: roles } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("tenant_id", tenant0Id)
+      .in("role", ["broker", "admin"])
+      .order("created_at", { ascending: true })
+      .limit(LIMITE_FANOUT_FILA_PROPRIETARIO * 4);
+    const candidatos = Array.from(new Set((roles ?? []).map((r) => r.user_id)));
+    if (candidatos.length === 0) return;
+
+    const { data: ativos } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .in("id", candidatos)
+      .eq("aprovado", true);
+    const ativosSet = new Set((ativos ?? []).map((p) => p.id));
+    const membrosTenant0 = candidatos.filter((id) => ativosSet.has(id));
+
+    const destinatarios = destinatariosFilaProprietario({
+      conversa: c,
+      tenant0Id,
+      remetenteRole: "interessado",
+      remetenteId: senderUserId,
+      membrosTenant0,
+    });
+    if (destinatarios.length === 0) return;
+
+    const { data: remetente } = await supabaseAdmin
+      .from("profiles")
+      .select("nome")
+      .eq("id", senderUserId)
+      .maybeSingle();
+
+    const rows = montarNotificacoesFila({
+      destinatarios,
+      tenantId: tenant0Id,
+      conversationId: c.id,
+      nomeProprietario: remetente?.nome,
+      preview,
+      link: `/app/chat/${c.id}`,
+    });
+    const { error } = await supabaseAdmin.from("notifications").insert(rows).select("id");
+    if (error) console.error("[chat] fila proprietario: falha ao notificar", error.message);
+  } catch (err) {
+    console.error("[chat] fila proprietario: erro inesperado", err);
+  }
+}
+
+/** Quando um corretor assume a conversa da fila, as demais notificações da fila são lidas. */
+async function marcarFilaComoLida(conversationId: string) {
+  try {
+    await supabaseAdmin
+      .from("notifications")
+      .update({ lida_em: new Date().toISOString() })
+      .eq("tipo", TIPO_NOTIF_FILA_PROPRIETARIO)
+      .is("lida_em", null)
+      .contains("metadata", { conversation_id: conversationId });
+  } catch (err) {
+    console.error("[chat] fila proprietario: falha ao marcar lidas", err);
+  }
+}
+
 async function deliverMessage(
   supabase: any,
   opts: {
@@ -310,6 +398,8 @@ async function deliverMessage(
         };
   await supabase.from("chat_conversations").update(upd).eq("id", c.id);
 
+  if (isCorretorUnset) await marcarFilaComoLida(c.id);
+
   // Notificação para a contraparte
   const recipientId = senderRole === "interessado" ? c.corretor_user_id : c.interessado_user_id;
   if (recipientId) {
@@ -322,6 +412,11 @@ async function deliverMessage(
       mensagem: preview,
       link,
     });
+  }
+
+  // Fila do Tenant 0 (proprietário sem corretor): avisa todos os corretores/admins
+  if (senderRole === "interessado") {
+    await notificarFilaProprietario(c, opts.senderUserId, preview);
   }
 
   return inserted;
