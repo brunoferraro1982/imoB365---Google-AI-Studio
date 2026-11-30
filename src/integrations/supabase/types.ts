@@ -8010,6 +8010,10 @@ export type Database = {
       };
       _proprietario_sem_tenant: { Args: { p_uid: string }; Returns: undefined };
       _proprietario_uid_confirmado: { Args: never; Returns: string };
+      _proprietario_validar_campos: {
+        Args: { p_dados: Json };
+        Returns: undefined;
+      };
       _recalcular_scores: { Args: { _tenant: string }; Returns: number };
       aplicar_cadencia_lead: {
         Args: { _cadencia: string; _lead: string };
@@ -8131,7 +8135,21 @@ export type Database = {
         Args: { p_imovel_id: string; p_motivo: string };
         Returns: Json;
       };
+      proprietario_enviar_para_analise: {
+        Args: { p_aceite_imovel_versao_id: string; p_imovel_id: string };
+        Returns: Json;
+      };
       proprietario_meu_perfil: { Args: never; Returns: Json };
+      proprietario_pausar: { Args: { p_imovel_id: string }; Returns: undefined };
+      proprietario_registrar_aceite_imovel: {
+        Args: { p_imovel_id: string };
+        Returns: string;
+      };
+      proprietario_salvar_rascunho: {
+        Args: { p_dados?: Json; p_imovel_id?: string };
+        Returns: string;
+      };
+      proprietario_uid_autorizado: { Args: never; Returns: string };
       provision_trial_business: {
         Args: {
           p_imob_nome?: string;
@@ -8277,10 +8295,10 @@ export type Database = {
       recalcular_scores_tenant: { Args: { _tenant: string }; Returns: number };
       registrar_aceite_termos: {
         Args: {
-          p_imovel_id: string;
-          p_ip: unknown;
+          p_imovel_id?: string;
+          p_ip?: unknown;
           p_tipo: string;
-          p_user_agent: string;
+          p_user_agent?: string;
           p_versao: number;
         };
         Returns: string;

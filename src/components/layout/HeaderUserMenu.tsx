@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useAuth, AppRole } from "@/hooks/useAuth";
 import { ROLE_LABEL } from "@/lib/roles";
+import { destinoAnunciar } from "@/lib/anunciarDestino";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -229,7 +230,11 @@ export function HeaderUserMenu() {
 
                   {/* ANNOUNCE PROPERTY */}
                   <Link
-                    to={user ? "/app" : "/signup"}
+                    to={destinoAnunciar({
+                      user,
+                      tenantId,
+                      tipoUsuario: profile?.tipo_usuario ?? null,
+                    })}
                     onClick={() => setIsOpen(false)}
                     className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-muted/70 transition-all group border border-transparent hover:border-border/40"
                   >
@@ -603,10 +608,14 @@ export function HeaderUserMenu() {
                     {/* FULL-WIDTH ACTIONS — fora da coluna estreita pra não truncar "Anunciar novo imóvel" */}
                     <div className="space-y-2 border-t border-border/80 pt-3">
                       <Link
-                        // Cliente final (comprador/locatário) nunca tem tenant — reaproveita
-                        // este CTA como entrada pro onboarding profissional em vez de deixar
-                        // cair em /app/imoveis/novo, que quebraria sem tenant.
-                        to={tenantId ? "/app/imoveis/novo" : "/onboarding"}
+                        // Roteamento por perfil (ver destinoAnunciar): proprietário → meus
+                        // imóveis; cliente → concluir cadastro de proprietário; corretor e
+                        // imobiliária → cadastro de imóvel; sem tipo → onboarding.
+                        to={destinoAnunciar({
+                          user,
+                          tenantId,
+                          tipoUsuario: profile?.tipo_usuario ?? null,
+                        })}
                         onClick={() => setIsOpen(false)}
                         className="block"
                       >

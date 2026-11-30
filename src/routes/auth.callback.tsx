@@ -3,7 +3,10 @@ import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { registerAsClient } from "@/lib/onboarding.functions";
-import { consumeProfessionalSignupIntent } from "@/lib/signupIntent";
+import {
+  consumeProfessionalSignupIntent,
+  consumeProprietarioSignupIntent,
+} from "@/lib/signupIntent";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/auth/callback")({
@@ -32,6 +35,9 @@ function AuthCallback() {
         }
 
         const user = session.user;
+
+        // Veio do cadastro "Tenho um imóvel para anunciar" (lido uma única vez).
+        const anunciarComoProprietario = consumeProprietarioSignupIntent();
 
         const { data: profile, error: profileErr } = await supabase
           .from("profiles")
@@ -65,7 +71,22 @@ function AuthCallback() {
             "Cliente";
 
           await registerAsClientFn({ data: { nome } });
-          void navigate({ to: "/conta", replace: true });
+          void navigate({
+            to: anunciarComoProprietario ? "/conta/concluir-proprietario" : "/conta",
+            replace: true,
+          });
+          return;
+        }
+
+        // Proprietário já concluído: o login sempre passa por aqui, então
+        // não pode cair no painel profissional (/app).
+        if (profile.tipo_usuario === "proprietario") {
+          void navigate({ to: "/conta/meus-imoveis", replace: true });
+          return;
+        }
+
+        if (anunciarComoProprietario && profile.tipo_usuario === "cliente") {
+          void navigate({ to: "/conta/concluir-proprietario", replace: true });
           return;
         }
 

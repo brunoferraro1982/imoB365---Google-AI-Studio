@@ -28,3 +28,29 @@ export function consumeProfessionalSignupIntent(): boolean {
     return false;
   }
 }
+
+// Intenção "quero anunciar meu imóvel" (proprietário PF). O cadastro sem
+// sessão espera a confirmação de e-mail, e o link volta por /auth/callback sem
+// estado React. Gravado só quando o e-mail precisa de confirmação; lido uma
+// única vez no callback.
+const PROPRIETARIO_STORAGE_ITEM_NAME = "imob365_signup_intent_proprietario";
+
+export function markProprietarioSignupIntent() {
+  try {
+    localStorage.setItem(PROPRIETARIO_STORAGE_ITEM_NAME, "1");
+  } catch {
+    // Sem marcador, o callback cria cliente e o usuário conclui depois pelo
+    // CTA "Anunciar Imóvel" (que leva a /conta/concluir-proprietario).
+  }
+}
+
+/** Lê e limpa o marcador de proprietário — uso único. */
+export function consumeProprietarioSignupIntent(): boolean {
+  try {
+    const value = localStorage.getItem(PROPRIETARIO_STORAGE_ITEM_NAME);
+    localStorage.removeItem(PROPRIETARIO_STORAGE_ITEM_NAME);
+    return value === "1";
+  } catch {
+    return false;
+  }
+}

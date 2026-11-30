@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/brand/Logo";
 import { SocialLoginButtons } from "@/components/auth/SocialLoginButtons";
+import { SignupProprietarioForm } from "@/components/auth/SignupProprietarioForm";
 import { registerAsClient } from "@/lib/onboarding.functions";
 import { markProfessionalSignupIntent, consumeProfessionalSignupIntent } from "@/lib/signupIntent";
 import { toast } from "sonner";
@@ -29,6 +30,8 @@ import {
 
 type SearchParams = {
   plano?: string;
+  // "proprietario": vindo do CTA "Anunciar Imóvel" de visitantes; destaca o caminho de anúncio.
+  caminho?: string;
 };
 
 export const Route = createFileRoute("/signup")({
@@ -37,12 +40,13 @@ export const Route = createFileRoute("/signup")({
   }),
   validateSearch: (raw: Record<string, unknown>): SearchParams => ({
     plano: typeof raw.plano === "string" ? raw.plano : undefined,
+    caminho: typeof raw.caminho === "string" ? raw.caminho : undefined,
   }),
   component: SignupPage,
 });
 
 type Step = 1 | 2 | 3 | 4;
-type Mode = "cliente" | "profissional" | null;
+type Mode = "cliente" | "profissional" | "proprietario" | null;
 
 const PLANS = [
   { id: "free", name: "Free", value: "Free", price: 0, desc: "Essencial para começar" },
@@ -80,7 +84,8 @@ function planoFromSlug(slug: string | undefined): string {
 
 function SignupPage() {
   const navigate = useNavigate();
-  const { plano } = Route.useSearch();
+  const { plano, caminho } = Route.useSearch();
+  const destacarAnuncio = caminho === "proprietario";
   // Vindo de /planos (?plano=...) já expressa intenção profissional — pula a
   // tela de escolha. Fora isso, a tela de escolha decide o modo.
   const [mode, setMode] = useState<Mode>(plano ? "profissional" : null);
@@ -285,6 +290,31 @@ function SignupPage() {
 
             <button
               type="button"
+              onClick={() => setMode("proprietario")}
+              className={`flex items-start gap-3 rounded-xl border-2 p-4 text-left transition hover:border-primary/40 hover:bg-muted/30 ${
+                destacarAnuncio
+                  ? "border-primary bg-primary/5 ring-2 ring-primary/30"
+                  : "border-border"
+              }`}
+            >
+              <Home className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+              <span>
+                <span className="block text-sm font-semibold">
+                  Tenho um imóvel para anunciar
+                  {destacarAnuncio && (
+                    <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">
+                      Você está aqui
+                    </span>
+                  )}
+                </span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  Sem CRECI. Anuncie gratuitamente; a imob365 administra o seu imóvel.
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMode("profissional")}
               className="flex items-start gap-3 rounded-xl border-2 border-border p-4 text-left transition hover:border-primary/40 hover:bg-muted/30"
             >
@@ -308,6 +338,9 @@ function SignupPage() {
           </p>
         </div>
       )}
+
+      {/* CADASTRO DE PROPRIETÁRIO PF — aviso de administração, termos, captcha */}
+      {mode === "proprietario" && <SignupProprietarioForm onBack={() => setMode(null)} />}
 
       {/* CADASTRO DE CLIENTE FINAL — simples, sem etapas, sem aprovação manual */}
       {mode === "cliente" && (
