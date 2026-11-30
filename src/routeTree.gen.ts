@@ -58,6 +58,8 @@ import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as CorretorSlugRouteImport } from './routes/corretor.$slug'
 import { Route as ContaVisitasRouteImport } from './routes/conta.visitas'
 import { Route as ContaPerfilRouteImport } from './routes/conta.perfil'
+import { Route as ContaMensagensRouteImport } from './routes/conta.mensagens'
+import { Route as ContaInteracoesRouteImport } from './routes/conta.interacoes'
 import { Route as ContaFavoritosRouteImport } from './routes/conta.favoritos'
 import { Route as ContaContratosRouteImport } from './routes/conta.contratos'
 import { Route as ContaBuscasRouteImport } from './routes/conta.buscas'
@@ -119,6 +121,7 @@ import { Route as AdminAtendimentoIndexRouteImport } from './routes/admin.atendi
 import { Route as SiteSlugLancamentosRouteImport } from './routes/site.$slug_.lancamentos'
 import { Route as SiteSlugImoveisRouteImport } from './routes/site.$slug_.imoveis'
 import { Route as SiteSlugBlogRouteImport } from './routes/site.$slug_.blog'
+import { Route as ContaImovelAndamentoIdRouteImport } from './routes/conta.imovel-andamento.$id'
 import { Route as ContaChatIdRouteImport } from './routes/conta.chat.$id'
 import { Route as AppSiteWidgetsConteudoRouteImport } from './routes/app.site.widgets-conteudo'
 import { Route as AppSitePreviaRouteImport } from './routes/app.site.previa'
@@ -501,6 +504,16 @@ const ContaPerfilRoute = ContaPerfilRouteImport.update({
   path: '/perfil',
   getParentRoute: () => ContaRoute,
 } as any)
+const ContaMensagensRoute = ContaMensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
+  getParentRoute: () => ContaRoute,
+} as any)
+const ContaInteracoesRoute = ContaInteracoesRouteImport.update({
+  id: '/interacoes',
+  path: '/interacoes',
+  getParentRoute: () => ContaRoute,
+} as any)
 const ContaFavoritosRoute = ContaFavoritosRouteImport.update({
   id: '/favoritos',
   path: '/favoritos',
@@ -805,6 +818,11 @@ const SiteSlugBlogRoute = SiteSlugBlogRouteImport.update({
   id: '/site/$slug_/blog',
   path: '/site/$slug/blog',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ContaImovelAndamentoIdRoute = ContaImovelAndamentoIdRouteImport.update({
+  id: '/imovel-andamento/$id',
+  path: '/imovel-andamento/$id',
+  getParentRoute: () => ContaRoute,
 } as any)
 const ContaChatIdRoute = ContaChatIdRouteImport.update({
   id: '/chat/$id',
@@ -1624,6 +1642,8 @@ export interface FileRoutesByFullPath {
   '/conta/buscas': typeof ContaBuscasRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/interacoes': typeof ContaInteracoesRoute
+  '/conta/mensagens': typeof ContaMensagensRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
   '/corretor/$slug': typeof CorretorSlugRoute
@@ -1710,6 +1730,7 @@ export interface FileRoutesByFullPath {
   '/app/site/previa': typeof AppSitePreviaRoute
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
+  '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
   '/site/$slug/blog': typeof SiteSlugBlogRoute
   '/site/$slug/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug/lancamentos': typeof SiteSlugLancamentosRoute
@@ -1866,6 +1887,8 @@ export interface FileRoutesByTo {
   '/conta/buscas': typeof ContaBuscasRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/interacoes': typeof ContaInteracoesRoute
+  '/conta/mensagens': typeof ContaMensagensRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
   '/corretor/$slug': typeof CorretorSlugRoute
@@ -1951,6 +1974,7 @@ export interface FileRoutesByTo {
   '/app/site/previa': typeof AppSitePreviaRoute
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
+  '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
   '/site/$slug/blog': typeof SiteSlugBlogRoute
   '/site/$slug/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug/lancamentos': typeof SiteSlugLancamentosRoute
@@ -2113,6 +2137,8 @@ export interface FileRoutesById {
   '/conta/buscas': typeof ContaBuscasRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/interacoes': typeof ContaInteracoesRoute
+  '/conta/mensagens': typeof ContaMensagensRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
   '/corretor/$slug': typeof CorretorSlugRoute
@@ -2199,6 +2225,7 @@ export interface FileRoutesById {
   '/app/site/previa': typeof AppSitePreviaRoute
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
+  '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
   '/site/$slug_/blog': typeof SiteSlugBlogRoute
   '/site/$slug_/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug_/lancamentos': typeof SiteSlugLancamentosRoute
@@ -2362,6 +2389,8 @@ export interface FileRouteTypes {
     | '/conta/buscas'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/interacoes'
+    | '/conta/mensagens'
     | '/conta/perfil'
     | '/conta/visitas'
     | '/corretor/$slug'
@@ -2448,6 +2477,7 @@ export interface FileRouteTypes {
     | '/app/site/previa'
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
+    | '/conta/imovel-andamento/$id'
     | '/site/$slug/blog'
     | '/site/$slug/imoveis'
     | '/site/$slug/lancamentos'
@@ -2604,6 +2634,8 @@ export interface FileRouteTypes {
     | '/conta/buscas'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/interacoes'
+    | '/conta/mensagens'
     | '/conta/perfil'
     | '/conta/visitas'
     | '/corretor/$slug'
@@ -2689,6 +2721,7 @@ export interface FileRouteTypes {
     | '/app/site/previa'
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
+    | '/conta/imovel-andamento/$id'
     | '/site/$slug/blog'
     | '/site/$slug/imoveis'
     | '/site/$slug/lancamentos'
@@ -2850,6 +2883,8 @@ export interface FileRouteTypes {
     | '/conta/buscas'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/interacoes'
+    | '/conta/mensagens'
     | '/conta/perfil'
     | '/conta/visitas'
     | '/corretor/$slug'
@@ -2936,6 +2971,7 @@ export interface FileRouteTypes {
     | '/app/site/previa'
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
+    | '/conta/imovel-andamento/$id'
     | '/site/$slug_/blog'
     | '/site/$slug_/imoveis'
     | '/site/$slug_/lancamentos'
@@ -3470,6 +3506,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContaPerfilRouteImport
       parentRoute: typeof ContaRoute
     }
+    '/conta/mensagens': {
+      id: '/conta/mensagens'
+      path: '/mensagens'
+      fullPath: '/conta/mensagens'
+      preLoaderRoute: typeof ContaMensagensRouteImport
+      parentRoute: typeof ContaRoute
+    }
+    '/conta/interacoes': {
+      id: '/conta/interacoes'
+      path: '/interacoes'
+      fullPath: '/conta/interacoes'
+      preLoaderRoute: typeof ContaInteracoesRouteImport
+      parentRoute: typeof ContaRoute
+    }
     '/conta/favoritos': {
       id: '/conta/favoritos'
       path: '/favoritos'
@@ -3896,6 +3946,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/site/$slug/blog'
       preLoaderRoute: typeof SiteSlugBlogRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/conta/imovel-andamento/$id': {
+      id: '/conta/imovel-andamento/$id'
+      path: '/imovel-andamento/$id'
+      fullPath: '/conta/imovel-andamento/$id'
+      preLoaderRoute: typeof ContaImovelAndamentoIdRouteImport
+      parentRoute: typeof ContaRoute
     }
     '/conta/chat/$id': {
       id: '/conta/chat/$id'
@@ -5163,10 +5220,13 @@ interface ContaRouteChildren {
   ContaBuscasRoute: typeof ContaBuscasRoute
   ContaContratosRoute: typeof ContaContratosRoute
   ContaFavoritosRoute: typeof ContaFavoritosRoute
+  ContaInteracoesRoute: typeof ContaInteracoesRoute
+  ContaMensagensRoute: typeof ContaMensagensRoute
   ContaPerfilRoute: typeof ContaPerfilRoute
   ContaVisitasRoute: typeof ContaVisitasRoute
   ContaIndexRoute: typeof ContaIndexRoute
   ContaChatIdRoute: typeof ContaChatIdRoute
+  ContaImovelAndamentoIdRoute: typeof ContaImovelAndamentoIdRoute
   ContaChatIndexRoute: typeof ContaChatIndexRoute
   ContaContratosComprovanteContratoIdRoute: typeof ContaContratosComprovanteContratoIdRoute
   ContaContratosLocacaoIdRoute: typeof ContaContratosLocacaoIdRoute
@@ -5178,10 +5238,13 @@ const ContaRouteChildren: ContaRouteChildren = {
   ContaBuscasRoute: ContaBuscasRoute,
   ContaContratosRoute: ContaContratosRoute,
   ContaFavoritosRoute: ContaFavoritosRoute,
+  ContaInteracoesRoute: ContaInteracoesRoute,
+  ContaMensagensRoute: ContaMensagensRoute,
   ContaPerfilRoute: ContaPerfilRoute,
   ContaVisitasRoute: ContaVisitasRoute,
   ContaIndexRoute: ContaIndexRoute,
   ContaChatIdRoute: ContaChatIdRoute,
+  ContaImovelAndamentoIdRoute: ContaImovelAndamentoIdRoute,
   ContaChatIndexRoute: ContaChatIndexRoute,
   ContaContratosComprovanteContratoIdRoute:
     ContaContratosComprovanteContratoIdRoute,

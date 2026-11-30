@@ -512,3 +512,79 @@ export const getUnreadTotal = createServerFn({ method: "POST" })
 
     return { corretor: totalCorretor, interessado: totalInteressado };
   });
+
+/* ============================================================
+ * iniciarConversaProprietario
+ * Proprietário PF fala com a imob365 sobre um dos próprios imóveis.
+ * A conversa nasce no Tenant 0 (imob365) SEM corretor atribuído: cai na fila
+ * de atendimento da imob365 e só ganha corretor quando alguém responde
+ * (mesma regra de deliverMessage: corretor_user_id é preenchido na 1ª resposta).
+ * Só o dono do imóvel (proprietario_user_id = auth.uid()) pode iniciar.
+ * ============================================================ */
+
+const propConversaSchema = z.object({
+  imovelId: uuid,
+  mensagem: z.string().trim().min(2).max(4000),
+});
+
+export const iniciarConversaProprietario = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((i) => propConversaSchema.parse(i))
+  .handler(async ({ data, context }) => {
+    const { userId, supabase } = context;
+
+    const { data: im, error: imErr } = await supabase
+      .from("imoveis")
+      .select("id,tenant_id,titulo,origem,proprietario_user_id")
+      .eq("id", data.imovelId)
+      .maybeSingle();
+    if (imErr) throw new Error(imErr.message);
+    if (!im || im.origem !== "proprietario" || im.proprietario_user_id !== userId) {
+      throw new Error("Imóvel não encontrado");
+    }
+
+    // Rate-limit: máx 10 novas conversas/hora (mesmo critério de startConversationFromImovel)
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const { count } = await supabase
+      .from("chat_conversations")
+      .select("id", { count: "exact", head: true })
+      .eq("interessado_user_id", userId)
+      .gte("created_at", oneHourAgo);
+    if ((count ?? 0) >= 10) {
+      throw new Error("Você iniciou muitas conversas recentemente. Tente novamente em 1 hora.");
+    }
+
+    // Reaproveita a conversa do próprio imóvel, se já existir
+    const { data: existing } = await supabase
+      .from("chat_conversations")
+      .select("id")
+      .eq("imovel_id", im.id)
+      .eq("interessado_user_id", userId)
+      .maybeSingle();
+
+    let convId = existing?.id ?? null;
+    if (!convId) {
+      const { data: created, error } = await supabase
+        .from("chat_conversations")
+        .insert({
+          tenant_id: im.tenant_id,
+          imovel_id: im.id,
+          interessado_user_id: userId,
+          corretor_user_id: null, // fila da imob365: sem corretor até o atendimento
+          assunto: `Proprietário: ${im.titulo}`,
+        })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      convId = created.id;
+    }
+
+    await deliverMessage(supabase, {
+      conversationId: convId!,
+      senderUserId: userId,
+      content: data.mensagem,
+      kind: "text",
+    });
+
+    return { id: convId! };
+  });
