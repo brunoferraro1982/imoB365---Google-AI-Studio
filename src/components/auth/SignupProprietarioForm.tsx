@@ -12,6 +12,11 @@ import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { turnstileHabilitado } from "@/lib/turnstile";
 import { registerAsClient } from "@/lib/onboarding.functions";
 import { markProprietarioSignupIntent } from "@/lib/signupIntent";
+import {
+  contaJaExisteNoCadastro,
+  mensagemContaJaExiste,
+  mensagemErroCadastro,
+} from "@/lib/authErrors";
 
 // Terceiro caminho do /signup: pessoa física com imóvel para anunciar. Cadastro
 // mínimo (nome, e-mail, senha e telefone), sem CPF e sem aceite de termos. Essas
@@ -71,7 +76,15 @@ export function SignupProprietarioForm({ onBack }: { onBack: () => void }) {
       setLoading(false);
       setCaptchaToken(null);
       setCaptchaKey((k) => k + 1);
-      toast.error(error.message);
+      toast.error(mensagemErroCadastro(error));
+      return;
+    }
+
+    if (contaJaExisteNoCadastro(data)) {
+      setLoading(false);
+      setCaptchaToken(null);
+      setCaptchaKey((k) => k + 1);
+      toast.error(mensagemContaJaExiste(), { duration: 8000 });
       return;
     }
 

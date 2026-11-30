@@ -12,6 +12,11 @@ import { registerAsClient } from "@/lib/onboarding.functions";
 import { markProfessionalSignupIntent, consumeProfessionalSignupIntent } from "@/lib/signupIntent";
 import { toast } from "sonner";
 import {
+  contaJaExisteNoCadastro,
+  mensagemContaJaExiste,
+  mensagemErroCadastro,
+} from "@/lib/authErrors";
+import {
   ShieldCheck,
   Fingerprint,
   LockKeyhole,
@@ -178,7 +183,16 @@ function SignupPage() {
 
     if (error) {
       setLoading(false);
-      toast.error(error.message);
+      toast.error(mensagemErroCadastro(error));
+      return;
+    }
+
+    if (contaJaExisteNoCadastro(signUpData)) {
+      // Conta já existente: não enviamos nada novo e não devemos deixar a
+      // intenção profissional pendente (o próximo login levaria ao onboarding).
+      consumeProfessionalSignupIntent();
+      setLoading(false);
+      toast.error(mensagemContaJaExiste(), { duration: 8000 });
       return;
     }
 
@@ -225,7 +239,13 @@ function SignupPage() {
 
     if (error) {
       setLoading(false);
-      toast.error(error.message);
+      toast.error(mensagemErroCadastro(error));
+      return;
+    }
+
+    if (contaJaExisteNoCadastro(signUpData)) {
+      setLoading(false);
+      toast.error(mensagemContaJaExiste(), { duration: 8000 });
       return;
     }
 
