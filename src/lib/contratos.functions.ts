@@ -5,6 +5,24 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { ETAPAS_CHECKLIST } from "@/lib/checklistContratos";
 import { motivoBloqueioCriacaoContrato } from "@/lib/planosContratos";
+import {
+  erroCpfProprietario,
+  exigeCpfProprietario,
+  papelProprietarioDoTipo,
+  validarCpfProprietarioNasPartes,
+} from "@/lib/proprietarioCpfContrato";
+
+// Imóvel vinculado a um proprietário cadastrado (imoveis.proprietario_user_id)?
+// Sem vínculo, a regra de CPF do proprietário não se aplica.
+async function imovelTemProprietario(sb: SupabaseClientLike, imovelId: string | null) {
+  if (!imovelId) return false;
+  const { data } = await sb
+    .from("imoveis")
+    .select("proprietario_user_id")
+    .eq("id", imovelId)
+    .maybeSingle();
+  return Boolean(data?.proprietario_user_id);
+}
 
 // CLM Sprint 10 — Regras de Negócio: hoje contrato é gravado 100% direto do
 // client (ContratoForm.tsx), sem Zod, sem bloqueio nenhum — dá pra ativar um
@@ -149,6 +167,19 @@ export const criarContrato = createServerFn({ method: "POST" })
     // A trigger tg_bloqueia_criacao_contrato_sem_modulo no banco é a barreira final.
     const motivo = await motivoBloqueioDoTenant(context.supabase, dados.tenant_id);
     if (motivo) throw new Error(motivo);
+
+    // CPF do proprietário é pedido na contratação (nunca vem do perfil: lá só há o hash).
+    // Recusa antes de gravar o contrato quando a parte proprietária vem sem CPF válido.
+    if (cliente) {
+      const aplica = exigeCpfProprietario({
+        tipo: dados.tipo,
+        imovelTemProprietario: await imovelTemProprietario(context.supabase, dados.imovel_id),
+      });
+      if (aplica && cliente.papel === papelProprietarioDoTipo(dados.tipo)) {
+        const erroCpf = erroCpfProprietario(cliente.documento);
+        if (erroCpf) throw new Error(erroCpf);
+      }
+    }
 
     const { data: contrato, error } = await context.supabase
       .from("contratos")
@@ -322,16 +353,6 @@ export const atualizarContrato = createServerFn({ method: "POST" })
 // só faz sentido pros tipos com uma contraparte clara (compra/venda e
 // locação); parceria/prestação de serviço/outro não têm um papel canônico
 // de "proprietário" no enum atual, então não são bloqueados por essa regra.
-const PAPEL_PROPRIETARIO: Partial<Record<(typeof CONTRATO_TIPOS)[number], "vendedor" | "locador">> =
-  {
-    venda: "vendedor",
-    permuta: "vendedor",
-    exclusividade: "vendedor",
-    captacao: "vendedor",
-    locacao: "locador",
-    administracao: "locador",
-  };
-
 export const ativarContrato = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ tenant_id: z.string().uuid(), contrato_id: z.string().uuid() }))
@@ -357,7 +378,7 @@ export const ativarContrato = createServerFn({ method: "POST" })
     if (!contrato.corretor_id)
       throw new Error("Contrato sem corretor responsável — não pode ser ativado.");
 
-    const papelProprietario = PAPEL_PROPRIETARIO[contrato.tipo as (typeof CONTRATO_TIPOS)[number]];
+    const papelProprietario = papelProprietarioDoTipo(contrato.tipo);
     if (papelProprietario) {
       const { count } = await supabase
         .from("contrato_partes")
@@ -370,6 +391,20 @@ export const ativarContrato = createServerFn({ method: "POST" })
         );
       }
     }
+
+    // Gate do CPF do proprietário: a parte proprietária precisa de CPF válido (DV)
+    // gravado no próprio contrato. Sem ele, o contrato não ativa.
+    const { data: partesDoc, error: partesDocError } = await supabase
+      .from("contrato_partes")
+      .select("papel, documento")
+      .eq("contrato_id", contrato_id);
+    if (partesDocError) throw new Error(partesDocError.message);
+    const erroCpfAtivacao = validarCpfProprietarioNasPartes({
+      tipo: contrato.tipo,
+      imovelTemProprietario: await imovelTemProprietario(supabase, contrato.imovel_id),
+      partes: partesDoc ?? [],
+    });
+    if (erroCpfAtivacao) throw new Error(erroCpfAtivacao);
 
     if (contrato.tipo === "locacao" || contrato.tipo === "administracao") {
       const { count } = await supabase
@@ -442,7 +477,7 @@ export const ativarContrato = createServerFn({ method: "POST" })
     // CLM Sprint 15 — Marketplace: ativação do contrato é o momento em que a
     // transação de fato se concretiza — imóvel sai de "reservado" (Sprint 3
     // do stepper) pro status final. Mesmo mapeamento de tipo já usado em
-    // PAPEL_PROPRIETARIO acima; parceria/prestação de serviço/captação/
+    // papelProprietarioDoTipo; parceria/prestação de serviço/captação/
     // exclusividade/outro não têm um status final de imóvel associado.
     const statusFinalImovel: Record<string, string> = {
       venda: "vendido",

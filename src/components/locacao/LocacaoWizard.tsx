@@ -29,6 +29,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { isValidCPF, slugify, TIPO_LABEL } from "@/lib/format";
+import { erroCpfProprietario } from "@/lib/proprietarioCpfContrato";
 import { consultarCreditoLocatario, type ConsultaCreditoView } from "@/lib/credito.functions";
 import { LeituraDocumentoIdentidade } from "@/components/locacao/LeituraDocumentoIdentidade";
 import { type ContratoParaOcupacao, idsImoveisOcupados } from "@/lib/locacaoDisponibilidade";
@@ -1062,6 +1063,8 @@ type ImovelOpcao = {
   endereco_bairro: string | null;
   endereco_cidade: string | null;
   preco: number;
+  // Imóvel de proprietário cadastrado: o locador precisa de CPF válido na contratação.
+  proprietario_user_id?: string | null;
 };
 
 // Colunas de chave PIX e endereço estruturado: ainda fora de types.ts (migração de locação).
@@ -1508,7 +1511,7 @@ function CarregarLocacao({ contratoId }: { contratoId: string }) {
         const { data: imovel } = await supabase
           .from("imoveis")
           .select(
-            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco",
+            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco,proprietario_user_id",
           )
           .eq("id", contrato.imovel_id)
           .eq("tenant_id", tenantId)
@@ -1741,7 +1744,7 @@ function FormularioLocacao(props: FormularioProps) {
         supabase
           .from("imoveis")
           .select(
-            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco",
+            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco,proprietario_user_id",
           )
           .eq("tenant_id", tenantId)
           .eq("finalidade", "aluguel")
@@ -1950,6 +1953,17 @@ function FormularioLocacao(props: FormularioProps) {
     }
     const v = rValores.data;
     const { locador, locatario } = rPartes.data;
+
+    // CPF do proprietário (imóvel com proprietário cadastrado): o locador precisa de CPF válido,
+    // não basta CPF/CNPJ. O CPF é gravado em contrato_partes, nunca em proprietarios_perfil.
+    if (imovelSelecionado?.proprietario_user_id) {
+      const erroCpf = erroCpfProprietario(form.locador.documento);
+      if (erroCpf) {
+        toast.error(erroCpf);
+        setEtapa(1);
+        return;
+      }
+    }
 
     const parcelasBase = {
       valor: v.aluguel,

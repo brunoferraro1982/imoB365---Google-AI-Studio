@@ -1021,6 +1021,18 @@ Testes no dev (rollback): admin do T0 bloqueado em imóvel de proprietário (ant
 
 **Pendência de produto**: o dono excluir o próprio rascunho ou rejeitado (se o plano permitir) não foi incluído.
 
+### 🪪 CPF do proprietário na contratação (2026-11-29)
+
+Decisão do dono: o CPF do proprietário PF não fica em claro em `proprietarios_perfil` (só o hash). Quando o imóvel tem `proprietario_user_id` e o tipo tem papel de proprietário (venda/permuta/exclusividade/captação → `vendedor`; locação/administração → `locador`), o CPF é pedido na contratação e gravado em `contrato_partes.documento` (coluna já existente, sem migration).
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `src/lib/proprietarioCpfContrato.ts` (novo) | Regras puras: mapa de papel por tipo, validação de CPF com DV (`isValidCPF`), gate de partes |
+| `src/lib/contratos.functions.ts` | `criarContrato` recusa a parte proprietária sem CPF válido antes de gravar; `ativarContrato` bloqueia a ativação sem CPF válido na parte proprietária |
+| `src/components/locacao/LocacaoWizard.tsx` | Imóvel de proprietário: o locador precisa de CPF (não CNPJ) ao salvar; a busca de imóveis passou a trazer `proprietario_user_id` |
+
+Testes: `src/lib/proprietarioCpfContrato.test.ts` (node:test, 14 casos). Pendente: teste de ponta a ponta com contrato real em dev.
+
 ### 📋 Backlog (próximas versões)
 
 Consolidado por tema em 2026-07-20 (revisão de PO — deduplicado, sem Cloudflare no escopo).
