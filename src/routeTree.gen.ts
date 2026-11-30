@@ -125,6 +125,7 @@ import { Route as AdminAtendimentoIndexRouteImport } from './routes/admin.atendi
 import { Route as SiteSlugLancamentosRouteImport } from './routes/site.$slug_.lancamentos'
 import { Route as SiteSlugImoveisRouteImport } from './routes/site.$slug_.imoveis'
 import { Route as SiteSlugBlogRouteImport } from './routes/site.$slug_.blog'
+import { Route as ContaImovelIdRouteImport } from './routes/conta.imovel.$id'
 import { Route as ContaImovelAndamentoIdRouteImport } from './routes/conta.imovel-andamento.$id'
 import { Route as ContaChatIdRouteImport } from './routes/conta.chat.$id'
 import { Route as AppSiteWidgetsConteudoRouteImport } from './routes/app.site.widgets-conteudo'
@@ -845,6 +846,11 @@ const SiteSlugBlogRoute = SiteSlugBlogRouteImport.update({
   id: '/site/$slug_/blog',
   path: '/site/$slug/blog',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ContaImovelIdRoute = ContaImovelIdRouteImport.update({
+  id: '/imovel/$id',
+  path: '/imovel/$id',
+  getParentRoute: () => ContaRoute,
 } as any)
 const ContaImovelAndamentoIdRoute = ContaImovelAndamentoIdRouteImport.update({
   id: '/imovel-andamento/$id',
@@ -1768,6 +1774,7 @@ export interface FileRoutesByFullPath {
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
   '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
+  '/conta/imovel/$id': typeof ContaImovelIdRoute
   '/site/$slug/blog': typeof SiteSlugBlogRoute
   '/site/$slug/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug/lancamentos': typeof SiteSlugLancamentosRoute
@@ -2017,6 +2024,7 @@ export interface FileRoutesByTo {
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
   '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
+  '/conta/imovel/$id': typeof ContaImovelIdRoute
   '/site/$slug/blog': typeof SiteSlugBlogRoute
   '/site/$slug/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug/lancamentos': typeof SiteSlugLancamentosRoute
@@ -2273,6 +2281,7 @@ export interface FileRoutesById {
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
   '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
+  '/conta/imovel/$id': typeof ContaImovelIdRoute
   '/site/$slug_/blog': typeof SiteSlugBlogRoute
   '/site/$slug_/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug_/lancamentos': typeof SiteSlugLancamentosRoute
@@ -2530,6 +2539,7 @@ export interface FileRouteTypes {
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
     | '/conta/imovel-andamento/$id'
+    | '/conta/imovel/$id'
     | '/site/$slug/blog'
     | '/site/$slug/imoveis'
     | '/site/$slug/lancamentos'
@@ -2779,6 +2789,7 @@ export interface FileRouteTypes {
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
     | '/conta/imovel-andamento/$id'
+    | '/conta/imovel/$id'
     | '/site/$slug/blog'
     | '/site/$slug/imoveis'
     | '/site/$slug/lancamentos'
@@ -3034,6 +3045,7 @@ export interface FileRouteTypes {
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
     | '/conta/imovel-andamento/$id'
+    | '/conta/imovel/$id'
     | '/site/$slug_/blog'
     | '/site/$slug_/imoveis'
     | '/site/$slug_/lancamentos'
@@ -4039,6 +4051,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/site/$slug/blog'
       preLoaderRoute: typeof SiteSlugBlogRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/conta/imovel/$id': {
+      id: '/conta/imovel/$id'
+      path: '/imovel/$id'
+      fullPath: '/conta/imovel/$id'
+      preLoaderRoute: typeof ContaImovelIdRouteImport
+      parentRoute: typeof ContaRoute
     }
     '/conta/imovel-andamento/$id': {
       id: '/conta/imovel-andamento/$id'
@@ -5331,6 +5350,7 @@ interface ContaRouteChildren {
   ContaIndexRoute: typeof ContaIndexRoute
   ContaChatIdRoute: typeof ContaChatIdRoute
   ContaImovelAndamentoIdRoute: typeof ContaImovelAndamentoIdRoute
+  ContaImovelIdRoute: typeof ContaImovelIdRoute
   ContaChatIndexRoute: typeof ContaChatIndexRoute
   ContaContratosComprovanteContratoIdRoute: typeof ContaContratosComprovanteContratoIdRoute
   ContaContratosLocacaoIdRoute: typeof ContaContratosLocacaoIdRoute
@@ -5351,6 +5371,7 @@ const ContaRouteChildren: ContaRouteChildren = {
   ContaIndexRoute: ContaIndexRoute,
   ContaChatIdRoute: ContaChatIdRoute,
   ContaImovelAndamentoIdRoute: ContaImovelAndamentoIdRoute,
+  ContaImovelIdRoute: ContaImovelIdRoute,
   ContaChatIndexRoute: ContaChatIndexRoute,
   ContaContratosComprovanteContratoIdRoute:
     ContaContratosComprovanteContratoIdRoute,
