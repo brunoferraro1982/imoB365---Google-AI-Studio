@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { SiteCtx } from "@/components/site/TenantSiteLayout";
 import type { ImovelCard } from "@/components/site/sections/ImoveisSection";
 import type { EmpreendimentoCard } from "@/components/site/sections/EmpreendimentosSection";
-import { imovelFotoUrl } from "@/lib/format";
+import { buscarFotosPublicas, urlFotoPublica } from "@/lib/fotosPublicas";
 
 // Carregamento comum do site público do tenant (/site/$slug e rotas filhas):
 // tenant + configurações publicadas + páginas + presença de blog/lançamentos
@@ -185,11 +185,15 @@ export async function carregarImoveisSite(tenantId: string, limite?: number): Pr
   const linhas = (data as unknown as Linha[]) ?? [];
   const imoveis: ImovelCard[] = linhas.map(({ imovel_fotos: _fotos, ...imovel }) => imovel);
   const fotosMap: Record<string, string> = {};
+  const mapaFotos = await buscarFotosPublicas(linhas.map((l) => l.id));
   for (const l of linhas) {
     const capa = [...(l.imovel_fotos ?? [])].sort(
       (a, b) => Number(!!b.capa) - Number(!!a.capa) || (a.ordem ?? 0) - (b.ordem ?? 0),
     )[0];
-    if (capa) fotosMap[l.id] = imovelFotoUrl(capa.storage_path);
+    if (capa) {
+      const url = urlFotoPublica(mapaFotos, l.id, capa.storage_path);
+      if (url) fotosMap[l.id] = url;
+    }
   }
   return { imoveis, total: count ?? imoveis.length, fotosMap };
 }

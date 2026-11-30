@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bed, Bath, Car, Maximize2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBRL, imovelFotoUrl } from "@/lib/format";
+import { formatBRL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 
 type Similar = {
   id: string;
@@ -32,6 +33,7 @@ export function ImoveisSimilares({
   cidade: string | null;
 }) {
   const [items, setItems] = useState<Similar[] | null>(null);
+  const fotosMapa = useFotosPublicas((items ?? []).map((i) => i.id));
 
   useEffect(() => {
     (async () => {
@@ -64,8 +66,6 @@ export function ImoveisSimilares({
 
   if (!items || items.length === 0) return null;
 
-  const publicUrl = imovelFotoUrl;
-
   return (
     <section className="mt-10">
       <h2 className="text-lg font-semibold">Imóveis similares</h2>
@@ -78,9 +78,9 @@ export function ImoveisSimilares({
             className="group overflow-hidden rounded-xl border border-border bg-card transition hover:shadow-md"
           >
             <div className="aspect-[4/3] overflow-hidden bg-muted">
-              {i.capa ? (
+              {i.capa && urlFotoPublica(fotosMapa, i.id, i.capa) ? (
                 <img
-                  src={publicUrl(i.capa)}
+                  src={urlFotoPublica(fotosMapa, i.id, i.capa)}
                   alt={i.titulo}
                   className="h-full w-full object-cover transition group-hover:scale-105"
                 />

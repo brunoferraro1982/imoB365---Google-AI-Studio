@@ -36,7 +36,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL, imovelFotoUrl } from "@/lib/format";
+import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import { CORPORATE_TENANT_SLUG } from "@/lib/corporateTenant";
 import { comporDestaques, type TenantMeta } from "@/lib/featuredImoveis";
 import { getVisitorRegion } from "@/lib/geo.functions";
@@ -151,6 +152,7 @@ function Landing() {
   }, [displayText, isDeleting, currentPhraseIndex, typingSpeed]);
 
   const [imoveis, setImoveis] = useState<ImovelCard[]>([]);
+  const fotosMapa = useFotosPublicas(imoveis.map((i) => i.id));
   const [empreendimentos, setEmpreendimentos] = useState<EmpreendCard[]>([]);
   const [tenants, setTenants] = useState<TenantCard[]>([]);
   const [tenantsLoaded, setTenantsLoaded] = useState(false);
@@ -249,11 +251,6 @@ function Landing() {
       setEmpreendimentos((empData as EmpreendCard[]) ?? []);
     })();
   }, []);
-
-  function publicUrl(path: string | null) {
-    if (!path) return null;
-    return imovelFotoUrl(path);
-  }
 
   return (
     <div className="min-h-screen bg-background text-foreground animate-fade-in">
@@ -446,7 +443,7 @@ function Landing() {
               <div key={i} className="h-72 animate-pulse rounded-xl border border-border bg-card" />
             ))}
           {imoveis.map((i) => {
-            const url = publicUrl(i.capa);
+            const url = urlFotoPublica(fotosMapa, i.id, i.capa);
             return (
               <Link
                 key={i.id}

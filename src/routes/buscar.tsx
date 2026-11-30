@@ -20,7 +20,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL, imovelFotoUrl } from "@/lib/format";
+import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import {
   MapPin,
   Bed,
@@ -131,6 +132,7 @@ export const Route = createFileRoute("/buscar")({
 function Buscar() {
   const sp = Route.useSearch();
   const [items, setItems] = useState<any[]>([]);
+  const fotosMapa = useFotosPublicas(items.map((i) => i.id));
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(sp.q || "");
   const [searchDebounced, setSearchDebounced] = useState(search);
@@ -313,11 +315,6 @@ function Buscar() {
     sp.bairro,
   ]);
 
-  function publicUrl(path: string | null) {
-    if (!path) return null;
-    return imovelFotoUrl(path);
-  }
-
   const filtered = items.filter((i) => {
     // Comparação de texto (cidade/bairro/título) já feita no banco — aqui só
     // sobram os filtros avançados que ainda são client-side.
@@ -391,9 +388,9 @@ function Buscar() {
         longitude: Number(i.longitude),
         endereco_bairro: i.endereco_bairro,
         endereco_cidade: i.endereco_cidade,
-        capa_url: publicUrl(i.capa),
+        capa_url: urlFotoPublica(fotosMapa, i.id, i.capa) || null,
       }));
-  }, [filtered]);
+  }, [filtered, fotosMapa]);
 
   async function handleSalvarBusca() {
     if (!user) {
@@ -818,9 +815,9 @@ function Buscar() {
                       params={{ slug: i.slug }}
                       className="block h-full w-full"
                     >
-                      {i.capa ? (
+                      {i.capa && urlFotoPublica(fotosMapa, i.id, i.capa) ? (
                         <img
-                          src={publicUrl(i.capa)!}
+                          src={urlFotoPublica(fotosMapa, i.id, i.capa)}
                           alt={i.titulo}
                           className="h-full w-full object-cover transition-transform group-hover:scale-105"
                         />

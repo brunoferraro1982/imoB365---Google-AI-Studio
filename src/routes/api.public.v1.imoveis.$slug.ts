@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { resolverFotosPublicas } from "@/lib/fotosPublicas.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { FILTRO_CANAL_EXTERNO_OR } from "@/lib/canaisExternos";
@@ -88,10 +89,18 @@ export const Route = createFileRoute("/api/public/v1/imoveis/$slug")({
           .eq("imovel_id", imovel.id)
           .order("capa", { ascending: false })
           .order("ordem");
-        const fotoUrls = (fotos ?? []).map(
-          (f) =>
-            supabaseAdmin.storage.from("imovel-fotos").getPublicUrl(f.storage_path).data.publicUrl,
-        );
+        // Anúncio PF: URL assinada (15 min) só se aprovado; tenant: URL pública.
+        const mapaFotos = await resolverFotosPublicas([imovel.id]);
+        const fotoUrls = (fotos ?? []).flatMap((f) => {
+          const pf = mapaFotos[imovel.id];
+          if (pf === undefined)
+            return [
+              supabaseAdmin.storage.from("imovel-fotos").getPublicUrl(f.storage_path).data
+                .publicUrl,
+            ];
+          const url = pf?.find((x) => x.storage_path === f.storage_path)?.url;
+          return url ? [url] : [];
+        });
 
         return new Response(JSON.stringify({ data: { ...imovel, fotos: fotoUrls } }), {
           headers: { "Content-Type": "application/json", ...CORS },

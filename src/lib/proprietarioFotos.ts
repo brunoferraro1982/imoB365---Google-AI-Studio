@@ -1,7 +1,17 @@
 // Fotos do anúncio do proprietário PF (migração 20261231160000).
-// Caminho no bucket imovel-fotos: proprietario/<auth.uid>/<imovel_id>/<uuid>.webp
+// Caminho no bucket PRIVADO proprietario-fotos (migração 20261231310000):
+// proprietario/<auth.uid>/<imovel_id>/<uuid>.webp
 // As policies do banco são a barreira real; aqui validamos a entrada antes de enviar.
 import { z } from "zod";
+
+export const BUCKET_FOTOS_PF = "proprietario-fotos";
+/** Validade da URL assinada de foto PF (dono e exibição pública aprovada). */
+export const TTL_URL_FOTO_PF_SEGUNDOS = 15 * 60;
+
+/** Bucket de um caminho de foto: anúncio PF fica no bucket privado; tenant no público. */
+export function bucketDaFoto(path: string): string {
+  return path.startsWith("proprietario/") ? BUCKET_FOTOS_PF : "imovel-fotos";
+}
 
 // Limite de fotos vem de proprietario_config.max_fotos (padrão 8), nunca constante fixa.
 export const FOTO_MAX_BYTES = 5 * 1024 * 1024;
