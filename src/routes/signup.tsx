@@ -192,7 +192,7 @@ function SignupPage() {
       // intenção profissional pendente (o próximo login levaria ao onboarding).
       consumeProfessionalSignupIntent();
       setLoading(false);
-      toast.error(mensagemContaJaExiste(), { duration: 8000 });
+      toast.info(mensagemContaJaExiste(), { duration: 8000 });
       return;
     }
 
@@ -245,7 +245,7 @@ function SignupPage() {
 
     if (contaJaExisteNoCadastro(signUpData)) {
       setLoading(false);
-      toast.error(mensagemContaJaExiste(), { duration: 8000 });
+      toast.info(mensagemContaJaExiste(), { duration: 8000 });
       return;
     }
 

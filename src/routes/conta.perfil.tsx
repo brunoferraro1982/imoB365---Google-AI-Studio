@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAnunciante } from "@/hooks/useAnunciante";
 import { uploadTenantBrandingImage } from "@/lib/tenantBranding";
+import { useConfirm } from "@/hooks/useConfirm";
+import { mensagemErroVinculo } from "@/lib/authErrors";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,8 @@ export const Route = createFileRoute("/conta/perfil")({
 
 function PerfilPage() {
   const { user, profile, tenantId, loading } = useAuth();
+  const { confirmDialog, ConfirmDialog } = useConfirm();
+  const temGoogle = !!user?.identities?.some((i) => i.provider === "google");
   const isCorretor = profile?.tipo_usuario === "corretor";
   // Bloco PF (telefone/PIX do anunciante): vale para quem tem anúncio, não só o tipo do perfil.
   const { anunciante: isProprietario } = useAnunciante();
@@ -145,6 +149,20 @@ function PerfilPage() {
     setSaving(false);
     if (error) return toast.error("Não foi possível salvar: " + error.message);
     toast.success("Perfil atualizado");
+  }
+
+  // Vínculo Google só por ação explícita do usuário logado, nunca no login.
+  async function vincularGoogle() {
+    const ok = await confirmDialog(
+      `Você vai vincular a conta Google a este acesso do imob365${user?.email ? ` (${user.email})` : ""}. Depois disso, você poderá entrar também com Google. Confirme somente se a conta Google é sua. Sua senha e seus dados não mudam.`,
+      { title: "Vincular conta Google?", confirmLabel: "Vincular Google" },
+    );
+    if (!ok) return;
+    const { error } = await supabase.auth.linkIdentity({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/conta/perfil` },
+    });
+    if (error) toast.error(mensagemErroVinculo(error));
   }
 
   async function pedirReset() {
@@ -284,6 +302,26 @@ function PerfilPage() {
           Redefinir senha
         </Button>
       </div>
+
+      <div className="mt-6 max-w-lg conta-vidro rounded-2xl p-6">
+        <h2 className="text-sm font-semibold">Entrar com Google</h2>
+        {temGoogle ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Sua conta Google já está vinculada a este acesso.
+          </p>
+        ) : (
+          <>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Vincule sua conta Google para entrar também com ela. Só faça isso com uma conta Google
+              que seja sua.
+            </p>
+            <Button type="button" variant="outline" className="mt-3" onClick={vincularGoogle}>
+              Vincular conta Google
+            </Button>
+          </>
+        )}
+      </div>
+      <ConfirmDialog />
     </div>
   );
 }
