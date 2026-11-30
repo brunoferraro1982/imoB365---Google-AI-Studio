@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "dev:sync": "bash scripts/dev-sync.sh",
     "build": "vite build",
     "postbuild": "node scripts/copy-jsdom-external.mjs && node scripts/smoke-test-sanitize.mjs",
     "build:dev": "vite build --mode development",
