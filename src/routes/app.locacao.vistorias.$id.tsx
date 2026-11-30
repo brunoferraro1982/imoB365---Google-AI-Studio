@@ -704,6 +704,8 @@ function VistoriasLocacao() {
                         >
                           {signed[path] ? (
                             <img
+                              loading="lazy"
+                              decoding="async"
                               src={signed[path]}
                               alt={`Foto de ${it.item} — ${ambiente}`}
                               className="h-full w-full object-cover"
@@ -908,6 +910,8 @@ function CelulaComparacao({
           {item.fotos.map((p) =>
             signed[p] ? (
               <img
+                loading="lazy"
+                decoding="async"
                 key={p}
                 src={signed[p]}
                 alt={`${item.item} — ${item.ambiente}`}

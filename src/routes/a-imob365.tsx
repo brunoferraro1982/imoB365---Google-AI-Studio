@@ -398,7 +398,13 @@ function AImob365Page() {
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${sv.color}`}
                   >
                     {sv.icone_url ? (
-                      <img src={sv.icone_url} alt="" className="h-6 w-6 rounded object-cover" />
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        src={sv.icone_url}
+                        alt=""
+                        className="h-6 w-6 rounded object-cover"
+                      />
                     ) : (
                       <sv.icon className="h-5 w-5" />
                     )}

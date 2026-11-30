@@ -250,6 +250,8 @@ function BlogPostPage() {
               {post.imagem_url && (
                 <div className="mb-8 rounded-xl overflow-hidden aspect-video">
                   <img
+                    decoding="async"
+                    fetchPriority="high"
                     src={post.imagem_url}
                     alt={post.titulo}
                     className="w-full h-full object-cover"
@@ -286,6 +288,8 @@ function BlogPostPage() {
                         >
                           {r.imagem_url && (
                             <img
+                              loading="lazy"
+                              decoding="async"
                               src={r.imagem_url}
                               alt={r.titulo}
                               className="h-28 w-full object-cover group-hover:scale-[1.02] transition-transform duration-300"

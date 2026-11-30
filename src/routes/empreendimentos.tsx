@@ -171,6 +171,7 @@ function EmpreendimentosPublic() {
                       <div className="relative aspect-[16/9] overflow-hidden bg-muted">
                         {foto ? (
                           <img
+                            decoding="async"
                             src={foto}
                             alt={e.nome}
                             loading="lazy"
@@ -195,6 +196,8 @@ function EmpreendimentosPublic() {
                           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                             {e.construtora_ref.logo_url && (
                               <img
+                                loading="lazy"
+                                decoding="async"
                                 src={e.construtora_ref.logo_url}
                                 alt={e.construtora_ref.nome}
                                 className="h-4 w-auto max-w-[72px] object-contain"

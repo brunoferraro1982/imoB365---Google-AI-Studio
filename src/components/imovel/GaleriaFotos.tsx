@@ -45,7 +45,13 @@ export function GaleriaFotos({ fotos, tituloAlt }: { fotos: GaleriaFoto[]; titul
           onClick={() => setOpenIndex(0)}
           className={`block h-72 w-full md:h-full ${heroSpanClass(thumbs.length)}`}
         >
-          <img src={capa.url} alt={capa.alt || tituloAlt} className="h-full w-full object-cover" />
+          <img
+            decoding="async"
+            fetchPriority="high"
+            src={capa.url}
+            alt={capa.alt || tituloAlt}
+            className="h-full w-full object-cover"
+          />
         </button>
         {thumbs.map((f, i) => {
           const isLast = i === thumbs.length - 1;
@@ -56,7 +62,13 @@ export function GaleriaFotos({ fotos, tituloAlt }: { fotos: GaleriaFoto[]; titul
               onClick={() => setOpenIndex(i + 1)}
               className={`relative block h-36 w-full md:h-full ${thumbSpanClass(thumbs.length, i)}`}
             >
-              <img src={f.url} alt={f.alt || tituloAlt} className="h-full w-full object-cover" />
+              <img
+                loading="lazy"
+                decoding="async"
+                src={f.url}
+                alt={f.alt || tituloAlt}
+                className="h-full w-full object-cover"
+              />
               {isLast && restantes > 0 && (
                 <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-lg font-semibold text-white">
                   +{restantes} fotos
@@ -139,6 +151,8 @@ function Lightbox({
           {fotos.map((f, i) => (
             <CarouselItem key={f.url + i} className="flex items-center justify-center">
               <img
+                loading="lazy"
+                decoding="async"
                 src={f.url}
                 alt={f.alt || tituloAlt}
                 className="max-h-[80vh] w-full object-contain"

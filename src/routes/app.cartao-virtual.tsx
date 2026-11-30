@@ -531,6 +531,8 @@ function CartaoVirtualPage() {
             </div>
             {qrDataUrl && (
               <img
+                loading="lazy"
+                decoding="async"
                 src={qrDataUrl}
                 alt="QR Code do cartão público"
                 className="mt-4 h-40 w-40 rounded-lg border border-border"

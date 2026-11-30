@@ -39,6 +39,8 @@ export function TestimonialsSection() {
               <div className="flex items-center gap-3 pt-1">
                 {t.foto_url ? (
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={t.foto_url}
                     alt={t.nome}
                     className="h-10 w-10 rounded-full object-cover"

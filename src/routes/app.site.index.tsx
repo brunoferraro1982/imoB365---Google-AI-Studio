@@ -448,6 +448,8 @@ function SitePage() {
             <div className="flex h-24 w-40 items-center justify-center rounded-lg border border-dashed border-border bg-muted/30">
               {tema.logo_url ? (
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={tema.logo_url}
                   alt={isCorretor ? "Foto" : "Logo"}
                   className="max-h-20 max-w-36 object-contain"
@@ -597,6 +599,8 @@ function SitePage() {
                 <div className="relative h-24 w-40 overflow-hidden rounded-lg border border-border bg-muted">
                   {s.hero_imagem_url ? (
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={s.hero_imagem_url}
                       alt="Capa"
                       className="h-full w-full object-cover"

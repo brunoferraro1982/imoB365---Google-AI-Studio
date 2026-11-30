@@ -294,7 +294,13 @@ const CHIP_CLASS =
 
 function VitrineChip({ it }: { it: VitrineItem }) {
   const inner = it.logoUrl ? (
-    <img src={it.logoUrl} alt={it.nome} className="h-9 w-auto object-contain" />
+    <img
+      loading="lazy"
+      decoding="async"
+      src={it.logoUrl}
+      alt={it.nome}
+      className="h-9 w-auto object-contain"
+    />
   ) : (
     <span className="flex items-center gap-1.5 text-sm font-semibold text-neutral-700">
       {it.tipo === "construtora" ? (

@@ -120,6 +120,8 @@ function TenantBlogPostPage() {
         {post.imagem_url && (
           <div className="mb-8 aspect-video overflow-hidden rounded-xl">
             <img
+              decoding="async"
+              fetchPriority="high"
               src={post.imagem_url}
               alt={post.titulo}
               className="h-full w-full object-cover"

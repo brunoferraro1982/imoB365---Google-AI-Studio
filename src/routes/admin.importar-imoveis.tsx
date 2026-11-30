@@ -999,6 +999,8 @@ function AssistenteImportacaoPage() {
                                       }`}
                                     >
                                       <img
+                                        loading="lazy"
+                                        decoding="async"
                                         src={m.thumbnailUrl!}
                                         alt=""
                                         className="h-full w-full object-cover"

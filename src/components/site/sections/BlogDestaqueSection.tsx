@@ -62,6 +62,7 @@ export function BlogDestaqueSection({
             {p.imagem_url && !compact && (
               <div className="aspect-[16/9] overflow-hidden bg-muted">
                 <img
+                  decoding="async"
                   src={p.imagem_url}
                   alt={p.titulo}
                   loading="lazy"

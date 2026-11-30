@@ -213,6 +213,8 @@ function AdminPerfilTenant() {
         <div className="flex items-center gap-6">
           {logoUrl ? (
             <img
+              loading="lazy"
+              decoding="async"
               src={logoUrl}
               alt=""
               className="h-20 w-20 rounded-xl border border-border bg-white object-contain p-1"
@@ -333,7 +335,13 @@ function AdminPerfilTenant() {
             {corretores.map((c) => (
               <li key={c.id} className="flex items-center gap-3 py-3">
                 {c.foto_url ? (
-                  <img src={c.foto_url} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={c.foto_url}
+                    alt=""
+                    className="h-10 w-10 rounded-full object-cover"
+                  />
                 ) : (
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
                     <UserRound className="h-5 w-5" />

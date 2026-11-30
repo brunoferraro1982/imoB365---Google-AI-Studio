@@ -243,6 +243,8 @@ function EmpreendimentoDetail() {
               >
                 {emp.construtora_ref.logo_url && (
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={emp.construtora_ref.logo_url}
                     alt={emp.construtora_ref.nome}
                     className="h-5 w-auto max-w-[96px] object-contain"
