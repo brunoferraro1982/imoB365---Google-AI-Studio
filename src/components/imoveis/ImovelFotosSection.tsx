@@ -1,4 +1,5 @@
 import { useEffect, useState, type DragEvent } from "react";
+import { bucketDaFoto } from "@/lib/proprietarioFotos";
 import { ImagePlus, Camera } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FotosManager, type Foto } from "@/components/imoveis/FotosManager";
@@ -111,7 +112,7 @@ export function ImovelFotosSection({
           .from("imovel-fotos")
           .upload(origPath, originalFile, { cacheControl: "3600", contentType: originalFile.type });
         if (origErr) {
-          await supabase.storage.from("imovel-fotos").remove([path]);
+          await supabase.storage.from(bucketDaFoto(path)).remove([path]);
           toast.error("Upload do original falhou, foto não registrada: " + origErr.message);
           continue;
         }
@@ -129,7 +130,7 @@ export function ImovelFotosSection({
       if (insErr) {
         toast.error("Erro ao registrar foto: " + insErr.message);
         const toRemove = [path, ...(originalPath ? [originalPath] : [])];
-        await supabase.storage.from("imovel-fotos").remove(toRemove);
+        await supabase.storage.from(bucketDaFoto(toRemove[0] ?? "")).remove(toRemove);
       } else {
         hasCapa = true;
       }

@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { formatBRL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import {
   Bookmark,
   Search as SearchIcon,
@@ -115,6 +116,7 @@ function MinhasBuscasPage() {
 
   const [items, setItems] = useState<Busca[]>([]);
   const [imoveis, setImoveis] = useState<any[]>([]);
+  const fotosMapa = useFotosPublicas(imoveis.map((i: any) => i.id).filter(Boolean));
   const [loading, setLoading] = useState(true);
   const [expandedMatches, setExpandedMatches] = useState<Record<string, boolean>>({});
   const [runningSync, setRunningSync] = useState(false);
@@ -168,11 +170,6 @@ function MinhasBuscasPage() {
     } catch (e: any) {
       toast.error(e?.message ?? "Erro");
     }
-  }
-
-  function publicUrl(path: string | null) {
-    if (!path) return null;
-    return supabase.storage.from("imovel-fotos").getPublicUrl(path).data.publicUrl;
   }
 
   function toggleMatches(buscaId: string) {
@@ -336,9 +333,9 @@ function MinhasBuscasPage() {
                             className="flex gap-3 bg-card border border-border p-3 rounded-lg overflow-hidden shrink-0"
                           >
                             <div className="h-16 w-16 bg-muted rounded-md overflow-hidden relative flex-shrink-0">
-                              {imovel.capa ? (
+                              {imovel.capa && urlFotoPublica(fotosMapa, imovel.id, imovel.capa) ? (
                                 <img
-                                  src={publicUrl(imovel.capa)!}
+                                  src={urlFotoPublica(fotosMapa, imovel.id, imovel.capa)}
                                   alt=""
                                   className="h-full w-full object-cover"
                                 />

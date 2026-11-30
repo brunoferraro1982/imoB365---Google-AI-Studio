@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { consultarCepOficial } from "@/lib/dimobCepConsulta";
+import { BUCKET_FOTOS_PF, TTL_URL_FOTO_PF_SEGUNDOS } from "@/lib/proprietarioFotos";
 import {
   avaliarAnuncio,
   cepGenerico,
@@ -148,11 +149,15 @@ async function carregarFotosParaIa(
 ): Promise<Array<{ mimeType: string; data: string }>> {
   const imagens: Array<{ mimeType: string; data: string }> = [];
   for (const path of paths) {
-    const { data } = supabaseAdmin.storage.from("imovel-fotos").getPublicUrl(path);
+    // Bucket privado (proprietario-fotos): URL assinada curta, gerada só para a análise.
+    const { data, error: errUrl } = await supabaseAdmin.storage
+      .from(BUCKET_FOTOS_PF)
+      .createSignedUrl(path, TTL_URL_FOTO_PF_SEGUNDOS);
+    if (errUrl || !data) throw new Error("foto indisponível para análise");
     const controle = new AbortController();
     const timer = setTimeout(() => controle.abort(), TIMEOUT_FOTO_MS);
     try {
-      const res = await fetch(data.publicUrl, { signal: controle.signal });
+      const res = await fetch(data.signedUrl, { signal: controle.signal });
       if (!res.ok) throw new Error(`foto HTTP ${res.status}`);
       const mimeType = (res.headers.get("content-type") ?? "").split(";")[0].trim();
       if (!(MIMES_IA as readonly string[]).includes(mimeType)) {

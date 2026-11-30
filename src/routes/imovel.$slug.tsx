@@ -2,7 +2,8 @@ import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-ro
 import { useEffect, useState, type FormEvent } from "react";
 import { Bed, Bath, Car, Maximize2, MapPin, Home, MessageCircle, Share2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL, imovelFotoUrl } from "@/lib/format";
+import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import { waLink, imovelMessage } from "@/lib/whatsapp";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -128,6 +129,7 @@ function ImovelDetail() {
   const [fotos, setFotos] = useState<
     { id: string; storage_path: string; capa: boolean; legenda: string | null; ordem: number }[]
   >([]);
+  const fotosMapa = useFotosPublicas([imovel.id]);
   const [tenantNome, setTenantNome] = useState<string>("");
   const [pixels, setPixels] = useState<any>(null);
   const [corretor, setCorretor] = useState<{
@@ -242,10 +244,12 @@ function ImovelDetail() {
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-6 py-10">
         <GaleriaFotos
-          fotos={fotos.map((f) => ({
-            url: imovelFotoUrl(f.storage_path),
-            alt: f.legenda || imovel.titulo,
-          }))}
+          fotos={fotos
+            .map((f) => ({
+              url: urlFotoPublica(fotosMapa, imovel.id, f.storage_path),
+              alt: f.legenda || imovel.titulo,
+            }))
+            .filter((f) => f.url)}
           tituloAlt={imovel.titulo}
         />
 

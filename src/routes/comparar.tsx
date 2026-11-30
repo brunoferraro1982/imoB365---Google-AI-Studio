@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader, SiteFooter } from "@/components/site-layout";
 import { Button } from "@/components/ui/button";
 import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import { X, MapPin } from "lucide-react";
 
 type Search = { ids?: string };
@@ -29,6 +30,7 @@ function CompararPage() {
     [sp.ids],
   );
   const [items, setItems] = useState<any[]>([]);
+  const fotosMapa = useFotosPublicas(items.map((i: any) => i.id).filter(Boolean));
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -64,11 +66,6 @@ function CompararPage() {
       setLoading(false);
     })();
   }, [ids.join(",")]);
-
-  function publicUrl(path: string | null) {
-    if (!path) return null;
-    return supabase.storage.from("imovel-fotos").getPublicUrl(path).data.publicUrl;
-  }
 
   function remove(id: string) {
     const next = ids.filter((x: string) => x !== id).join(",");
@@ -157,11 +154,11 @@ function CompararPage() {
                           </button>
                           <Link to="/imovel/$slug" params={{ slug: i.slug }}>
                             <div className="aspect-[4/3] w-full overflow-hidden bg-muted">
-                              {i.capa ? (
+                              {i.capa && urlFotoPublica(fotosMapa, i.id, i.capa) ? (
                                 <img
                                   loading="lazy"
                                   decoding="async"
-                                  src={publicUrl(i.capa)!}
+                                  src={urlFotoPublica(fotosMapa, i.id, i.capa)}
                                   alt={i.titulo}
                                   className="h-full w-full object-cover"
                                 />

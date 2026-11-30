@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Building2, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBRL, FINALIDADE_LABEL, imovelFotoUrl } from "@/lib/format";
+import { formatBRL, FINALIDADE_LABEL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas, type MapaFotosPublicas } from "@/lib/fotosPublicas";
 
 type Imovel = {
   id: string;
@@ -16,13 +17,17 @@ type Imovel = {
   imovel_fotos?: { storage_path: string; capa: boolean; ordem: number }[];
 };
 
-function capaUrl(fotos: Imovel["imovel_fotos"]): string | null {
+function capaUrl(
+  mapa: MapaFotosPublicas | null,
+  imovelId: string,
+  fotos: Imovel["imovel_fotos"],
+): string | null {
   if (!fotos || fotos.length === 0) return null;
   const ordenadas = [...fotos].sort((a, b) => {
     if (a.capa !== b.capa) return a.capa ? -1 : 1;
     return a.ordem - b.ordem;
   });
-  return imovelFotoUrl(ordenadas[0].storage_path);
+  return urlFotoPublica(mapa, imovelId, ordenadas[0].storage_path) || null;
 }
 
 // Coluna 1 do redesign de /blog: quem chega via conteúdo orgânico também vê
@@ -34,6 +39,7 @@ function capaUrl(fotos: Imovel["imovel_fotos"]): string | null {
 export function BlogImoveisColumn({ onHasContent }: { onHasContent?: (has: boolean) => void }) {
   const [imoveis, setImoveis] = useState<Imovel[]>([]);
   const [loading, setLoading] = useState(true);
+  const fotosMapa = useFotosPublicas(imoveis.map((i) => i.id));
 
   useEffect(() => {
     let cancelled = false;
@@ -72,7 +78,7 @@ export function BlogImoveisColumn({ onHasContent }: { onHasContent?: (has: boole
         {loading
           ? [1, 2, 3].map((i) => <div key={i} className="h-40 animate-pulse rounded-xl bg-muted" />)
           : imoveis.map((i) => {
-              const url = capaUrl(i.imovel_fotos);
+              const url = capaUrl(fotosMapa, i.id, i.imovel_fotos);
               return (
                 <Link
                   key={i.id}

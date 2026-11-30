@@ -4,9 +4,10 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { comprimirImagem } from "@/lib/imageCompress";
-import { imovelFotoUrl } from "@/lib/format";
+import { obterFotosAnuncioProprietario } from "@/lib/fotosPrivadas.functions";
 import { mensagemErroAnuncio } from "@/lib/proprietarioPublicacao";
 import {
+  BUCKET_FOTOS_PF,
   caminhoFoto,
   fotosFaltando,
   novaFotoSchema,
@@ -38,6 +39,8 @@ export function FotosAnuncioSection({
   onTotalChange,
 }: Props) {
   const [fotos, setFotos] = useState<Foto[]>([]);
+  // URLs assinadas (15 min) geradas no servidor: o bucket é privado.
+  const [urls, setUrls] = useState<Record<string, string>>({});
   const [carregando, setCarregando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -56,6 +59,16 @@ export function FotosAnuncioSection({
     setFotos(lista);
     onTotalChange?.(lista.length);
     setCarregando(false);
+    if (lista.length > 0) {
+      try {
+        const assinadas = await obterFotosAnuncioProprietario({ data: { imovelId } });
+        setUrls(Object.fromEntries(assinadas.map((f) => [f.id, f.url])));
+      } catch {
+        toast.error("Não foi possível carregar a prévia das fotos agora.");
+      }
+    } else {
+      setUrls({});
+    }
   }
 
   useEffect(() => {
@@ -114,7 +127,7 @@ export function FotosAnuncioSection({
         }
 
         const { error: upErr } = await supabase.storage
-          .from("imovel-fotos")
+          .from(BUCKET_FOTOS_PF)
           .upload(path, arquivo, { cacheControl: "3600", contentType: "image/webp" });
         if (upErr) {
           toast.error(`${original.name}: falha no envio. Tente novamente`);
@@ -123,7 +136,7 @@ export function FotosAnuncioSection({
 
         const { error: insErr } = await supabase.from("imovel_fotos").insert(valido.data);
         if (insErr) {
-          await supabase.storage.from("imovel-fotos").remove([path]);
+          await supabase.storage.from(BUCKET_FOTOS_PF).remove([path]);
           const msg =
             insErr.code === "42501"
               ? "Não é possível alterar as fotos deste anúncio agora."
@@ -209,7 +222,7 @@ export function FotosAnuncioSection({
         .select("id");
       if (error) throw new Error(error.message);
       if (!data || data.length === 0) throw new Error("Foto não removida.");
-      await supabase.storage.from("imovel-fotos").remove([foto.storage_path]);
+      await supabase.storage.from(BUCKET_FOTOS_PF).remove([foto.storage_path]);
 
       const restantes = fotos.filter((f) => f.id !== foto.id);
       if (foto.capa && restantes.length > 0) {
@@ -293,7 +306,7 @@ export function FotosAnuncioSection({
             <li key={foto.id} className="space-y-2 rounded-lg border border-border p-2">
               <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-muted">
                 <img
-                  src={imovelFotoUrl(foto.storage_path)}
+                  src={urls[foto.id] ?? ""}
                   alt={`Foto ${index + 1} do anúncio`}
                   className="h-full w-full object-cover"
                   loading="lazy"

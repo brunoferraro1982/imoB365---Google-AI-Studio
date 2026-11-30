@@ -17,13 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBRL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 
 type Role = "corretor" | "interessado";
-
-function fotoUrl(path: string | null) {
-  if (!path) return null;
-  return supabase.storage.from("imovel-fotos").getPublicUrl(path).data.publicUrl;
-}
 
 function timeAgo(iso: string) {
   const d = new Date(iso);
@@ -60,6 +56,11 @@ export function ChatModule({
   });
 
   useChatRealtime(selectedId);
+
+  // Fotos de imóvel PF aprovado vêm assinadas do servidor (bucket privado).
+  const fotosMapa = useFotosPublicas(
+    (convsQuery.data?.items ?? []).map((c: any) => c.imovel?.id).filter(Boolean) as string[],
+  );
 
   return (
     <div
@@ -111,7 +112,7 @@ export function ChatModule({
           )}
           {(convsQuery.data?.items ?? []).map((c: any) => {
             const active = c.id === selectedId;
-            const img = fotoUrl(c.imovel?.fotoPath ?? null);
+            const img = urlFotoPublica(fotosMapa, c.imovel?.id ?? "", c.imovel?.fotoPath ?? null);
             return (
               <Link
                 key={c.id}
@@ -255,6 +256,9 @@ function ConversationView({ id, role, basePath }: { id: string; role: Role; base
     sendMut.mutate({ content, kind: "text" });
   }
 
+  // Fotos de imóvel PF aprovado vêm assinadas do servidor (bucket privado).
+  const fotosMapa = useFotosPublicas([convQuery.data?.imovel?.id].filter(Boolean) as string[]);
+
   if (convQuery.isLoading) {
     return <div className="p-6 text-sm text-muted-foreground">Carregando…</div>;
   }
@@ -263,7 +267,7 @@ function ConversationView({ id, role, basePath }: { id: string; role: Role; base
   }
 
   const conv = convQuery.data;
-  const imgUrl = fotoUrl(conv.imovel?.fotoPath ?? null);
+  const imgUrl = urlFotoPublica(fotosMapa, conv.imovel?.id ?? "", conv.imovel?.fotoPath ?? null);
 
   return (
     <>

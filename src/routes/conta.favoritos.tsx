@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import { MapPin, Bed, Bath, Maximize2, Heart, Trash2, Tag } from "lucide-react";
 import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ function FavoritosPage() {
   const remover = useServerFn(removerFavorito);
   const atualizarPasta = useServerFn(atualizarFavoritoPasta);
   const [items, setItems] = useState<any[]>([]);
+  const fotosMapa = useFotosPublicas(items.map((f: any) => f.imoveis?.id).filter(Boolean));
   const [loading, setLoading] = useState(true);
   const [filtro, setFiltro] = useState<string | null>(null);
 
@@ -52,11 +54,6 @@ function FavoritosPage() {
       .catch((e: any) => toast.error(e?.message ?? "Erro ao carregar"))
       .finally(() => setLoading(false));
   }, [user, authLoading, listar, navigate]);
-
-  function publicUrl(path: string | null | undefined) {
-    if (!path) return null;
-    return supabase.storage.from("imovel-fotos").getPublicUrl(path).data.publicUrl;
-  }
 
   async function handleRemove(imovelId: string) {
     try {
@@ -164,9 +161,9 @@ function FavoritosPage() {
                 >
                   <Link to="/imovel/$slug" params={{ slug: i.slug }} className="block">
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
-                      {capa ? (
+                      {capa && urlFotoPublica(fotosMapa, i.id, capa) ? (
                         <img
-                          src={publicUrl(capa)!}
+                          src={urlFotoPublica(fotosMapa, i.id, capa)}
                           alt={i.titulo}
                           className="h-full w-full object-cover transition-transform group-hover:scale-105"
                         />

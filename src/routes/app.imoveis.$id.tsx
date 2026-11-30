@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { bucketDaFoto } from "@/lib/proprietarioFotos";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ExternalLink, ImagePlus, MapPin, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -191,7 +192,7 @@ function EditarImovel() {
           .from("imovel-fotos")
           .upload(origPath, originalFile, { cacheControl: "3600", contentType: originalFile.type });
         if (origErr) {
-          await supabase.storage.from("imovel-fotos").remove([path]);
+          await supabase.storage.from(bucketDaFoto(path)).remove([path]);
           toast.error("Upload do original falhou, foto não registrada: " + origErr.message);
           continue;
         }
@@ -209,7 +210,7 @@ function EditarImovel() {
       if (insErr) {
         toast.error("Erro ao registrar foto: " + insErr.message);
         const toRemove = [path, ...(originalPath ? [originalPath] : [])];
-        await supabase.storage.from("imovel-fotos").remove(toRemove);
+        await supabase.storage.from(bucketDaFoto(toRemove[0] ?? "")).remove(toRemove);
       } else {
         hasCapa = true;
       }
