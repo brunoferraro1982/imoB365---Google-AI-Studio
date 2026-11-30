@@ -231,3 +231,72 @@ export async function pausarAnuncio(imovelId: string): Promise<void> {
   const { error } = await supabase.rpc("proprietario_pausar", { p_imovel_id: imovelId });
   if (error) throw new Error(error.message);
 }
+
+// Mensagem exibida ao proprietário para qualquer erro de publicação/RPC.
+// Nunca mostra o texto cru do banco: conhecidos viram orientação em pt-BR,
+// desconhecidos caem na mensagem genérica.
+const MSG_GENERICA = "Não foi possível concluir agora. Tente novamente em instantes.";
+
+const TRADUCOES_ERRO_ANUNCIO: Array<[RegExp, string]> = [
+  [
+    /sess[aã]o inv[aá]lida|autentica[cç][aã]o obrigat[oó]ria|jwt expired/i,
+    "Sua sessão expirou. Entre novamente para continuar.",
+  ],
+  [/confirme seu e-?mail/i, "Confirme seu e-mail antes de continuar."],
+  [/cpf inv[aá]lido/i, "CPF inválido. Confira o número informado."],
+  [/telefone inv[aá]lido/i, "Telefone inválido. Informe DDD e número."],
+  [
+    /cpf j[aá] est[aá] cadastrado|outro cpf cadastrado|vinculado a outra conta/i,
+    "Este CPF já está vinculado a outra conta. Fale com a imob365 pelo chat.",
+  ],
+  [/aceite .*termos/i, "Aceite os Termos do Proprietário para continuar."],
+  [/cep inv[aá]lido/i, "CEP inválido. Informe os 8 dígitos do CEP."],
+  [
+    /an[uú]ncio em an[aá]lise n[aã]o pode ser editado/i,
+    "O anúncio está em análise e não pode ser alterado agora. Aguarde o resultado.",
+  ],
+  [
+    /somente rascunho pode ser enviado/i,
+    "Este anúncio já foi enviado. Atualize a página para ver a situação atual.",
+  ],
+  [
+    /limite de \d+ fotos|limite de 20 fotos/i,
+    "Este imóvel já tem o máximo de fotos. Remova alguma antes de adicionar outra.",
+  ],
+  [
+    /limite de rascunhos/i,
+    "Você já tem o número máximo de rascunhos. Envie um deles para análise antes de criar outro.",
+  ],
+  [/descri[cç][aã]o muito longa/i, "A descrição passou do limite de 5000 caracteres."],
+  [/t[ií]tulo obrigat[oó]rio/i, "Informe um título para o anúncio (até 120 caracteres)."],
+  [
+    /im[oó]vel n[aã]o encontrado|an[uú]ncio n[aã]o encontrado/i,
+    "Não encontramos este anúncio. Atualize a página e tente de novo.",
+  ],
+  [
+    /permission denied|row-level security|sem permiss[aã]o|n[aã]o foi poss[ií]vel excluir/i,
+    "Você não tem permissão para fazer isso.",
+  ],
+];
+
+const LIMITE_ANUNCIOS =
+  /limite de imoveis (?:em analise ou publicados|publicados do proprietario) atingido \((\d+) de \d+\)/i;
+
+/** Converte um erro de RPC/Supabase na mensagem exibida ao proprietário. */
+export function mensagemErroAnuncio(erro: unknown): string {
+  const texto = (
+    erro instanceof Error ? erro.message : typeof erro === "string" ? erro : ""
+  ).trim();
+  if (!texto) return MSG_GENERICA;
+
+  const limite = texto.match(LIMITE_ANUNCIOS);
+  if (limite) {
+    const n = Number(limite[1]);
+    return `Você já tem ${n} ${n === 1 ? "anúncio" : "anúncios"} no ar. Despublique um para publicar outro.`;
+  }
+
+  for (const [padrao, msg] of TRADUCOES_ERRO_ANUNCIO) {
+    if (padrao.test(texto)) return msg;
+  }
+  return MSG_GENERICA;
+}

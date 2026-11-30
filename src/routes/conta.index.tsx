@@ -25,6 +25,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useAnunciante } from "@/hooks/useAnunciante";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { traduzirMotivoParaDono } from "@/lib/proprietarioModeracao";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/conta/")({
@@ -35,9 +37,32 @@ export const Route = createFileRoute("/conta/")({
 function DashboardConta() {
   const { loading } = useAuth();
   const { anunciante, carregando } = useAnunciante();
-  if (loading || carregando) return null;
+  if (loading || carregando) return <PainelEsqueleto />;
   if (anunciante) return <DashboardProprietario />;
   return <DashboardCliente />;
+}
+
+/** Esqueleto simples enquanto a sessão e o tipo de conta carregam (evita tela em branco). */
+function PainelEsqueleto() {
+  return (
+    <div className="space-y-10" aria-busy="true" aria-label="Carregando sua conta">
+      <div className="space-y-3">
+        <Skeleton className="h-3 w-40" />
+        <Skeleton className="h-9 w-64" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+      </div>
+      <div className="conta-vidro space-y-3 rounded-2xl p-5">
+        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+      </div>
+      <div className="conta-vidro grid grid-cols-3 gap-4 rounded-2xl p-5">
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
+      </div>
+    </div>
+  );
 }
 
 type ImovelResumo = {
@@ -155,7 +180,7 @@ function DashboardProprietario() {
       key: `rej-${i.id}`,
       titulo: `Corrigir e reenviar “${i.titulo}”`,
       detalhe: i.moderacao_motivo
-        ? `Motivo: ${i.moderacao_motivo}`
+        ? `Motivo: ${traduzirMotivoParaDono(i.moderacao_motivo)}`
         : "Veja o motivo e ajuste o anúncio.",
       to: "/conta/imovel-andamento/$id",
       params: { id: i.id },
@@ -342,7 +367,9 @@ function DashboardProprietario() {
                         </span>
                       </div>
                       {i.moderacao_status === "rejeitado" && i.moderacao_motivo && (
-                        <p className="text-xs text-destructive">Motivo: {i.moderacao_motivo}</p>
+                        <p className="text-xs text-destructive">
+                          Motivo: {traduzirMotivoParaDono(i.moderacao_motivo)}
+                        </p>
                       )}
                     </div>
                     <EtapasAnuncio situacao={s} />
