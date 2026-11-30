@@ -88,6 +88,7 @@ import { Route as AdminVitrineParceirosRouteImport } from './routes/admin.vitrin
 import { Route as AdminTenantsRouteImport } from './routes/admin.tenants'
 import { Route as AdminStatusRouteImport } from './routes/admin.status'
 import { Route as AdminSeoRouteImport } from './routes/admin.seo'
+import { Route as AdminProprietariosModeracaoRouteImport } from './routes/admin.proprietarios-moderacao'
 import { Route as AdminPlanosRouteImport } from './routes/admin.planos'
 import { Route as AdminModulosRouteImport } from './routes/admin.modulos'
 import { Route as AdminLimitesRouteImport } from './routes/admin.limites'
@@ -234,6 +235,7 @@ import { Route as ApiPublicCronStatusCheckRouteImport } from './routes/api.publi
 import { Route as ApiPublicCronSnapshotRouteImport } from './routes/api/public/cron.snapshot'
 import { Route as ApiPublicCronReguaCobrancaRouteImport } from './routes/api.public.cron.regua-cobranca'
 import { Route as ApiPublicCronPlanosInadimplenciaRouteImport } from './routes/api.public.cron.planos-inadimplencia'
+import { Route as ApiPublicCronModeracaoProprietariosRouteImport } from './routes/api.public.cron.moderacao-proprietarios'
 import { Route as ApiPublicCronInadimplenciaRouteImport } from './routes/api.public.cron.inadimplencia'
 import { Route as ApiPublicCronGerarRepassesRouteImport } from './routes/api.public.cron.gerar-repasses'
 import { Route as ApiPublicCronGerarCobrancasMercadopagoRouteImport } from './routes/api.public.cron.gerar-cobrancas-mercadopago'
@@ -651,6 +653,12 @@ const AdminSeoRoute = AdminSeoRouteImport.update({
   path: '/seo',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminProprietariosModeracaoRoute =
+  AdminProprietariosModeracaoRouteImport.update({
+    id: '/proprietarios-moderacao',
+    path: '/proprietarios-moderacao',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminPlanosRoute = AdminPlanosRouteImport.update({
   id: '/planos',
   path: '/planos',
@@ -1427,6 +1435,12 @@ const ApiPublicCronPlanosInadimplenciaRoute =
     path: '/api/public/cron/planos-inadimplencia',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronModeracaoProprietariosRoute =
+  ApiPublicCronModeracaoProprietariosRouteImport.update({
+    id: '/api/public/cron/moderacao-proprietarios',
+    path: '/api/public/cron/moderacao-proprietarios',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronInadimplenciaRoute =
   ApiPublicCronInadimplenciaRouteImport.update({
     id: '/api/public/cron/inadimplencia',
@@ -1594,6 +1608,7 @@ export interface FileRoutesByFullPath {
   '/admin/limites': typeof AdminLimitesRoute
   '/admin/modulos': typeof AdminModulosRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/proprietarios-moderacao': typeof AdminProprietariosModeracaoRoute
   '/admin/seo': typeof AdminSeoRoute
   '/admin/status': typeof AdminStatusRoute
   '/admin/tenants': typeof AdminTenantsRoute
@@ -1739,6 +1754,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
@@ -1838,6 +1854,7 @@ export interface FileRoutesByTo {
   '/admin/limites': typeof AdminLimitesRoute
   '/admin/modulos': typeof AdminModulosRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/proprietarios-moderacao': typeof AdminProprietariosModeracaoRoute
   '/admin/seo': typeof AdminSeoRoute
   '/admin/status': typeof AdminStatusRoute
   '/admin/tenants': typeof AdminTenantsRoute
@@ -1980,6 +1997,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
@@ -2083,6 +2101,7 @@ export interface FileRoutesById {
   '/admin/limites': typeof AdminLimitesRoute
   '/admin/modulos': typeof AdminModulosRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/proprietarios-moderacao': typeof AdminProprietariosModeracaoRoute
   '/admin/seo': typeof AdminSeoRoute
   '/admin/status': typeof AdminStatusRoute
   '/admin/tenants': typeof AdminTenantsRoute
@@ -2228,6 +2247,7 @@ export interface FileRoutesById {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
@@ -2332,6 +2352,7 @@ export interface FileRouteTypes {
     | '/admin/limites'
     | '/admin/modulos'
     | '/admin/planos'
+    | '/admin/proprietarios-moderacao'
     | '/admin/seo'
     | '/admin/status'
     | '/admin/tenants'
@@ -2477,6 +2498,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
@@ -2576,6 +2598,7 @@ export interface FileRouteTypes {
     | '/admin/limites'
     | '/admin/modulos'
     | '/admin/planos'
+    | '/admin/proprietarios-moderacao'
     | '/admin/seo'
     | '/admin/status'
     | '/admin/tenants'
@@ -2718,6 +2741,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
@@ -2820,6 +2844,7 @@ export interface FileRouteTypes {
     | '/admin/limites'
     | '/admin/modulos'
     | '/admin/planos'
+    | '/admin/proprietarios-moderacao'
     | '/admin/seo'
     | '/admin/status'
     | '/admin/tenants'
@@ -2965,6 +2990,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
@@ -3093,6 +3119,7 @@ export interface RootRouteChildren {
   ApiPublicCronGerarCobrancasMercadopagoRoute: typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   ApiPublicCronGerarRepassesRoute: typeof ApiPublicCronGerarRepassesRoute
   ApiPublicCronInadimplenciaRoute: typeof ApiPublicCronInadimplenciaRoute
+  ApiPublicCronModeracaoProprietariosRoute: typeof ApiPublicCronModeracaoProprietariosRoute
   ApiPublicCronPlanosInadimplenciaRoute: typeof ApiPublicCronPlanosInadimplenciaRoute
   ApiPublicCronReguaCobrancaRoute: typeof ApiPublicCronReguaCobrancaRoute
   ApiPublicCronSnapshotRoute: typeof ApiPublicCronSnapshotRoute
@@ -3678,6 +3705,13 @@ declare module '@tanstack/react-router' {
       path: '/seo'
       fullPath: '/admin/seo'
       preLoaderRoute: typeof AdminSeoRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/proprietarios-moderacao': {
+      id: '/admin/proprietarios-moderacao'
+      path: '/proprietarios-moderacao'
+      fullPath: '/admin/proprietarios-moderacao'
+      preLoaderRoute: typeof AdminProprietariosModeracaoRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/planos': {
@@ -4702,6 +4736,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronPlanosInadimplenciaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/moderacao-proprietarios': {
+      id: '/api/public/cron/moderacao-proprietarios'
+      path: '/api/public/cron/moderacao-proprietarios'
+      fullPath: '/api/public/cron/moderacao-proprietarios'
+      preLoaderRoute: typeof ApiPublicCronModeracaoProprietariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/inadimplencia': {
       id: '/api/public/cron/inadimplencia'
       path: '/api/public/cron/inadimplencia'
@@ -4859,6 +4900,7 @@ interface AdminRouteChildren {
   AdminLimitesRoute: typeof AdminLimitesRoute
   AdminModulosRoute: typeof AdminModulosRoute
   AdminPlanosRoute: typeof AdminPlanosRoute
+  AdminProprietariosModeracaoRoute: typeof AdminProprietariosModeracaoRoute
   AdminSeoRoute: typeof AdminSeoRoute
   AdminStatusRoute: typeof AdminStatusRoute
   AdminTenantsRoute: typeof AdminTenantsRoute
@@ -4885,6 +4927,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminLimitesRoute: AdminLimitesRoute,
   AdminModulosRoute: AdminModulosRoute,
   AdminPlanosRoute: AdminPlanosRoute,
+  AdminProprietariosModeracaoRoute: AdminProprietariosModeracaoRoute,
   AdminSeoRoute: AdminSeoRoute,
   AdminStatusRoute: AdminStatusRoute,
   AdminTenantsRoute: AdminTenantsRoute,
@@ -5276,6 +5319,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronGerarCobrancasMercadopagoRoute,
   ApiPublicCronGerarRepassesRoute: ApiPublicCronGerarRepassesRoute,
   ApiPublicCronInadimplenciaRoute: ApiPublicCronInadimplenciaRoute,
+  ApiPublicCronModeracaoProprietariosRoute:
+    ApiPublicCronModeracaoProprietariosRoute,
   ApiPublicCronPlanosInadimplenciaRoute: ApiPublicCronPlanosInadimplenciaRoute,
   ApiPublicCronReguaCobrancaRoute: ApiPublicCronReguaCobrancaRoute,
   ApiPublicCronSnapshotRoute: ApiPublicCronSnapshotRoute,
