@@ -6057,6 +6057,7 @@ export type Database = {
           denuncias_para_pausar: number;
           divisao_corretor_locacao_pct: number;
           divisao_corretor_venda_pct: number;
+          faixas_preco: Json;
           id: boolean;
           limite_imoveis: number;
           max_rascunhos: number;
@@ -6069,6 +6070,7 @@ export type Database = {
           denuncias_para_pausar?: number;
           divisao_corretor_locacao_pct?: number;
           divisao_corretor_venda_pct?: number;
+          faixas_preco?: Json;
           id?: boolean;
           limite_imoveis?: number;
           max_rascunhos?: number;
@@ -6081,6 +6083,7 @@ export type Database = {
           denuncias_para_pausar?: number;
           divisao_corretor_locacao_pct?: number;
           divisao_corretor_venda_pct?: number;
+          faixas_preco?: Json;
           id?: boolean;
           limite_imoveis?: number;
           max_rascunhos?: number;
@@ -8097,6 +8100,8 @@ export type Database = {
       };
       is_super_admin_safe: { Args: never; Returns: boolean };
       mascarar_documento_cliente: { Args: { p: string }; Returns: string };
+      mascarar_primeiro_nome: { Args: { p_nome: string }; Returns: string };
+      mascarar_telefone_fim: { Args: { p_telefone: string }; Returns: string };
       move_to_dlq: {
         Args: {
           dlq_name: string;
@@ -8106,6 +8111,19 @@ export type Database = {
         };
         Returns: number;
       };
+      proprietario_aplicar_moderacao: {
+        Args: { p_imovel_id: string; p_motivo?: string; p_status: string };
+        Returns: undefined;
+      };
+      proprietario_atualizar_perfil: {
+        Args: { p_chave_pix: string; p_telefone: string };
+        Returns: Json;
+      };
+      proprietario_denunciar_imovel: {
+        Args: { p_imovel_id: string; p_motivo: string };
+        Returns: Json;
+      };
+      proprietario_meu_perfil: { Args: never; Returns: Json };
       provision_trial_business: {
         Args: {
           p_imob_nome?: string;
@@ -8201,6 +8219,7 @@ export type Database = {
           valor: number;
         }[];
       };
+      public_minhas_interacoes_imoveis: { Args: never; Returns: Json };
       public_minhas_visitas: {
         Args: never;
         Returns: {
