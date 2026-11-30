@@ -36,6 +36,8 @@ type Imovel = {
   preco: number;
   endereco_cep: string | null;
   endereco_logradouro: string | null;
+  endereco_numero: string | null;
+  endereco_complemento: string | null;
   endereco_bairro: string | null;
   endereco_cidade: string | null;
   endereco_uf: string | null;
@@ -55,7 +57,7 @@ type Imovel = {
 type Condicoes = { pct_primeiro_aluguel: number; pct_admin_aluguel: number; pct_venda: number };
 
 const SELECT_IMOVEL =
-  "id,tenant_id,titulo,descricao,tipo,finalidade,preco,endereco_cep,endereco_logradouro,endereco_bairro,endereco_cidade,endereco_uf,quartos,banheiros,vagas,area_util,area_total,condominio,iptu,status,publicado,moderacao_status,moderacao_motivo";
+  "id,tenant_id,titulo,descricao,tipo,finalidade,preco,endereco_cep,endereco_logradouro,endereco_numero,endereco_complemento,endereco_bairro,endereco_cidade,endereco_uf,quartos,banheiros,vagas,area_util,area_total,condominio,iptu,status,publicado,moderacao_status,moderacao_motivo";
 
 const paraForm = (i: Imovel): AnuncioForm => ({
   titulo: i.titulo ?? "",
@@ -65,6 +67,8 @@ const paraForm = (i: Imovel): AnuncioForm => ({
   preco: String(i.preco ?? ""),
   cep: i.endereco_cep ?? "",
   endereco: i.endereco_logradouro ?? "",
+  numero: i.endereco_numero ?? "",
+  complemento: i.endereco_complemento ?? "",
   bairro: i.endereco_bairro ?? "",
   cidade: i.endereco_cidade ?? "",
   uf: i.endereco_uf ?? "",
@@ -399,13 +403,31 @@ function ImovelProprietarioPage() {
             onChange={(e) => set("uf")(e.target.value)}
           />
         </Campo>
-        <Campo label="Endereço (rua e número)" className="md:col-span-2">
+        <Campo label="Endereço (rua)" className="md:col-span-2">
           <input
             className={inputCls}
             maxLength={200}
             value={form.endereco}
             disabled={desabilitado}
             onChange={(e) => set("endereco")(e.target.value)}
+          />
+        </Campo>
+        <Campo label="Número">
+          <input
+            className={inputCls}
+            maxLength={20}
+            value={form.numero}
+            disabled={desabilitado}
+            onChange={(e) => set("numero")(e.target.value)}
+          />
+        </Campo>
+        <Campo label="Complemento">
+          <input
+            className={inputCls}
+            maxLength={60}
+            value={form.complemento}
+            disabled={desabilitado}
+            onChange={(e) => set("complemento")(e.target.value)}
           />
         </Campo>
         <Campo label="Bairro">
