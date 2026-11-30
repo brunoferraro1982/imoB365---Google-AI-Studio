@@ -1,4 +1,5 @@
-import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   Heart,
@@ -12,18 +13,14 @@ import {
   Activity,
   Mail,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { SiteHeader, SiteFooter } from "@/components/site-layout";
 import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/conta")({
-  beforeLoad: async ({ location }) => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      throw redirect({ to: "/login", search: { redirect: location.href } as any });
-    }
-  },
+  // Sem beforeLoad: no SSR a sessão (localStorage) não existe, então um guard
+  // server-side mandava qualquer recarga/deep link de /conta/* para /login. O
+  // controle de acesso fica no cliente, em ContaLayout, como no AppShell de /app.
   component: ContaLayout,
 });
 
@@ -52,8 +49,26 @@ const NAV_PROPRIETARIO: NavItem[] = [
 
 function ContaLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { profile } = useAuth();
+  const { profile, user, loading } = useAuth();
+  const navigate = useNavigate();
   const nav = profile?.tipo_usuario === "proprietario" ? NAV_PROPRIETARIO : NAV;
+  // Destino original, capturado na montagem: o efeito não deve voltar a ler o pathname.
+  const [destino] = useState(pathname);
+
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate({ to: "/login", search: { redirect: destino } as any });
+    }
+  }, [loading, user, destino, navigate]);
+
+  if (loading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <p className="text-sm text-muted-foreground">Carregando…</p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
