@@ -66,6 +66,8 @@ export const anuncioPayloadSchema = z.object({
     .regex(/^\d{5}-?\d{3}$/, "CEP inválido (use 00000-000)")
     .nullable(),
   endereco: z.string().max(200).nullable(),
+  numero: z.string().max(20).nullable(),
+  complemento: z.string().max(60).nullable(),
   bairro: z.string().max(100).nullable(),
   cidade: z.string().max(100).nullable(),
   uf: z
@@ -92,6 +94,8 @@ export type AnuncioForm = {
   preco: string;
   cep: string;
   endereco: string;
+  numero: string;
+  complemento: string;
   bairro: string;
   cidade: string;
   uf: string;
@@ -112,6 +116,8 @@ export const FORM_VAZIO: AnuncioForm = {
   preco: "",
   cep: "",
   endereco: "",
+  numero: "",
+  complemento: "",
   bairro: "",
   cidade: "",
   uf: "",
@@ -143,6 +149,8 @@ export function formParaPayload(
     preco: preco ?? Number.NaN,
     cep: f.cep.trim() === "" ? null : f.cep.trim(),
     endereco: f.endereco.trim() === "" ? null : f.endereco.trim(),
+    numero: f.numero.trim() === "" ? null : f.numero.trim(),
+    complemento: f.complemento.trim() === "" ? null : f.complemento.trim(),
     bairro: f.bairro.trim() === "" ? null : f.bairro.trim(),
     cidade: f.cidade.trim() === "" ? null : f.cidade.trim(),
     uf: f.uf.trim() === "" ? null : f.uf.trim().toUpperCase(),
