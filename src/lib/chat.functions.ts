@@ -266,9 +266,14 @@ const sendSchema = z.object({
  * ============================================================ */
 
 async function notificarFilaProprietario(
-  c: { id: string; tenant_id: string; corretor_user_id: string | null },
+  c: {
+    id: string;
+    tenant_id: string;
+    corretor_user_id: string | null;
+    imovel_id: string | null;
+  },
   senderUserId: string,
-  preview: string,
+  conteudo: string,
 ) {
   try {
     const { data: t0 } = await supabaseAdmin
@@ -278,6 +283,18 @@ async function notificarFilaProprietario(
       .maybeSingle();
     const tenant0Id = t0?.id ?? null;
     if (!tenant0Id || c.tenant_id !== tenant0Id || c.corretor_user_id) return;
+
+    // Só conversas de proprietário PF (imóvel origem 'proprietario') vão para a fila.
+    let origemImovel: string | null = null;
+    if (c.imovel_id) {
+      const { data: im } = await supabaseAdmin
+        .from("imoveis")
+        .select("origem")
+        .eq("id", c.imovel_id)
+        .maybeSingle();
+      origemImovel = im?.origem ?? null;
+    }
+    if (origemImovel !== "proprietario") return;
 
     const { data: roles } = await supabaseAdmin
       .from("user_roles")
@@ -298,7 +315,11 @@ async function notificarFilaProprietario(
     const membrosTenant0 = candidatos.filter((id) => ativosSet.has(id));
 
     const destinatarios = destinatariosFilaProprietario({
-      conversa: c,
+      conversa: {
+        tenant_id: c.tenant_id,
+        corretor_user_id: c.corretor_user_id,
+        origem_imovel: origemImovel,
+      },
       tenant0Id,
       remetenteRole: "interessado",
       remetenteId: senderUserId,
@@ -317,7 +338,7 @@ async function notificarFilaProprietario(
       tenantId: tenant0Id,
       conversationId: c.id,
       nomeProprietario: remetente?.nome,
-      preview,
+      conteudo,
       link: `/app/chat/${c.id}`,
     });
     const { error } = await supabaseAdmin.from("notifications").insert(rows).select("id");
@@ -416,7 +437,7 @@ async function deliverMessage(
 
   // Fila do Tenant 0 (proprietário sem corretor): avisa todos os corretores/admins
   if (senderRole === "interessado") {
-    await notificarFilaProprietario(c, opts.senderUserId, preview);
+    await notificarFilaProprietario(c, opts.senderUserId, opts.content);
   }
 
   return inserted;

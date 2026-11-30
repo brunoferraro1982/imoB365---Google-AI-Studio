@@ -10,6 +10,19 @@ export const TITULO_NOTIF_FILA_PROPRIETARIO = "Nova mensagem de proprietário";
 export interface ConversaFilaInput {
   tenant_id: string;
   corretor_user_id: string | null;
+  /** origem do imóvel da conversa: só 'proprietario' entra na fila de proprietários */
+  origem_imovel?: string | null;
+}
+
+/**
+ * Remove e-mails e CPFs do texto antes de ir para a notificação.
+ * A mascara é aplicada ao conteúdo COMPLETO, antes do corte de tamanho,
+ * para não deixar um e-mail ou CPF pela metade no fim do texto.
+ */
+export function mascararDadosSensiveis(texto: string): string {
+  return texto
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[e-mail]")
+    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, "[documento]");
 }
 
 /**
@@ -46,6 +59,8 @@ export function destinatariosFilaProprietario(p: {
   if (p.remetenteRole !== "interessado") return [];
   if (!p.tenant0Id || p.conversa.tenant_id !== p.tenant0Id) return [];
   if (p.conversa.corretor_user_id) return [];
+  // Cliente comum (ex.: conversa de imóvel da vitrine sem corretor) não entra na fila.
+  if (p.conversa.origem_imovel !== "proprietario") return [];
 
   const limite = p.limite ?? LIMITE_FANOUT_FILA_PROPRIETARIO;
   if (limite <= 0) return [];
@@ -67,11 +82,13 @@ export function montarNotificacoesFila(p: {
   tenantId: string;
   conversationId: string;
   nomeProprietario: string | null | undefined;
-  preview: string;
+  /** conteúdo completo da mensagem (a máscara e o corte são aplicados aqui) */
+  conteudo: string;
   link: string;
 }) {
   const nome = abreviarNomeProprietario(p.nomeProprietario);
-  const mensagem = `${nome}: ${p.preview}`.slice(0, 200);
+  const trecho = mascararDadosSensiveis(p.conteudo).slice(0, 140);
+  const mensagem = `${nome}: ${trecho}`.slice(0, 200);
   return p.destinatarios.map((userId) => ({
     tenant_id: p.tenantId,
     user_id: userId,
