@@ -3,7 +3,7 @@
 // As policies do banco são a barreira real; aqui validamos a entrada antes de enviar.
 import { z } from "zod";
 
-export const FOTOS_MAX_POR_IMOVEL = 20;
+// Limite de fotos vem de proprietario_config.max_fotos (padrão 8), nunca constante fixa.
 export const FOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const FOTO_TIPOS_ACEITOS = ["image/jpeg", "image/png", "image/webp"] as const;
 
@@ -34,11 +34,7 @@ export const novaFotoSchema = z.object({
   imovel_id: z.string().uuid(),
   tenant_id: z.string().uuid(),
   storage_path: z.string().regex(CAMINHO_RE, "Caminho de foto inválido"),
-  ordem: z
-    .number()
-    .int()
-    .min(0)
-    .max(FOTOS_MAX_POR_IMOVEL - 1),
+  ordem: z.number().int().min(0),
   capa: z.boolean(),
 });
 

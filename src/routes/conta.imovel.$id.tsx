@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { FotosAnuncioSection } from "@/components/proprietario/FotosAnuncioSection";
-import { FOTOS_MAX_POR_IMOVEL, fotosFaltando } from "@/lib/proprietarioFotos";
+import { fotosFaltando } from "@/lib/proprietarioFotos";
+import { MoneyInput } from "@/components/ui/money-input";
+import { formatarMoedaBR } from "@/lib/moeda";
 import { consultarCepCliente, digitosCep, formatarCep } from "@/lib/cepBusca";
 import { buscarTermoVigente, useTermoVigente, type TermoVigente } from "@/lib/termosVigentes";
 import { TermoTextoRolavel } from "@/components/termos/TermoTextoRolavel";
@@ -76,7 +78,7 @@ const paraForm = (i: Imovel): AnuncioForm => ({
   descricao: i.descricao ?? "",
   tipo: i.tipo,
   finalidade: i.finalidade,
-  preco: String(i.preco ?? ""),
+  preco: formatarMoedaBR(i.preco),
   cep: i.endereco_cep ?? "",
   endereco: i.endereco_logradouro ?? "",
   numero: i.endereco_numero ?? "",
@@ -89,8 +91,8 @@ const paraForm = (i: Imovel): AnuncioForm => ({
   vagas: i.vagas?.toString() ?? "",
   area_util: i.area_util?.toString() ?? "",
   area_total: i.area_total?.toString() ?? "",
-  condominio: i.condominio?.toString() ?? "",
-  iptu: i.iptu?.toString() ?? "",
+  condominio: formatarMoedaBR(i.condominio),
+  iptu: formatarMoedaBR(i.iptu),
 });
 
 function ImovelProprietarioPage() {
@@ -105,6 +107,7 @@ function ImovelProprietarioPage() {
   const [termoErro, setTermoErro] = useState<string | null>(null);
   const [condicoes, setCondicoes] = useState<Condicoes | null>(null);
   const [minFotos, setMinFotos] = useState(3);
+  const [maxFotos, setMaxFotos] = useState(8);
   const [totalFotos, setTotalFotos] = useState(0);
   const [donoUid, setDonoUid] = useState<string | null>(null);
   const [aceite, setAceite] = useState(false);
@@ -131,17 +134,20 @@ function ImovelProprietarioPage() {
           erro: e instanceof Error ? e.message : "Não foi possível carregar os termos.",
         }),
       ),
-      supabase
-        .from("proprietario_config")
-        .select("pct_primeiro_aluguel,pct_admin_aluguel,pct_venda,min_fotos")
-        .maybeSingle(),
+      supabase.from("proprietario_config").select("*").maybeSingle(),
     ]);
     setTermoImovel(termoRes.termo);
     setTermoErro(termoRes.termo ? null : (termoRes.erro ?? "Termos indisponíveis no momento."));
     if (cfg) {
-      const { min_fotos, ...percentuais } = cfg;
-      setCondicoes(percentuais as Condicoes);
-      setMinFotos(min_fotos);
+      // max_fotos (migração 20261231280000) ainda não está em types.ts; regenerar tipos depois.
+      const c = cfg as Condicoes & { min_fotos: number; max_fotos?: number };
+      setCondicoes({
+        pct_primeiro_aluguel: c.pct_primeiro_aluguel,
+        pct_admin_aluguel: c.pct_admin_aluguel,
+        pct_venda: c.pct_venda,
+      });
+      setMinFotos(c.min_fotos);
+      setMaxFotos(c.max_fotos ?? 8);
     }
 
     const { data: userData } = await supabase.auth.getUser();
@@ -494,30 +500,27 @@ function ImovelProprietarioPage() {
           <Campo
             label={form.finalidade === "aluguel" ? "Valor do aluguel (R$)" : "Preço de venda (R$)"}
           >
-            <input
+            <MoneyInput
               className={inputCls}
-              inputMode="decimal"
               value={form.preco}
               disabled={desabilitado}
-              onChange={(e) => set("preco")(e.target.value)}
+              onChange={set("preco")}
             />
           </Campo>
           <Campo label="Condomínio (R$)">
-            <input
+            <MoneyInput
               className={inputCls}
-              inputMode="decimal"
               value={form.condominio}
               disabled={desabilitado}
-              onChange={(e) => set("condominio")(e.target.value)}
+              onChange={set("condominio")}
             />
           </Campo>
           <Campo label="IPTU (R$)">
-            <input
+            <MoneyInput
               className={inputCls}
-              inputMode="decimal"
               value={form.iptu}
               disabled={desabilitado}
-              onChange={(e) => set("iptu")(e.target.value)}
+              onChange={set("iptu")}
             />
           </Campo>
           <Campo label="Quartos">
@@ -670,6 +673,7 @@ function ImovelProprietarioPage() {
             donoUid={donoUid}
             editavel={fotosEditaveis}
             minFotos={minFotos}
+            maxFotos={maxFotos}
             onTotalChange={setTotalFotos}
           />
         ) : (
@@ -700,7 +704,7 @@ function ImovelProprietarioPage() {
               />
               <Resumo
                 rotulo="Fotos"
-                valor={`${totalFotos} de no mínimo ${minFotos} (máximo ${FOTOS_MAX_POR_IMOVEL})`}
+                valor={`${totalFotos} de no mínimo ${minFotos} (máximo ${maxFotos})`}
               />
             </dl>
             {totalFotos < minFotos ? (

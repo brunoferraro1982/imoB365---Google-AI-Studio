@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { comprimirImagem } from "@/lib/imageCompress";
 import { imovelFotoUrl } from "@/lib/format";
 import {
-  FOTOS_MAX_POR_IMOVEL,
   caminhoFoto,
   fotosFaltando,
   novaFotoSchema,
@@ -22,6 +21,8 @@ type Props = {
   /** Fotos só podem mudar com o anúncio em rascunho ou recusado. */
   editavel: boolean;
   minFotos: number;
+  /** Teto de fotos por anúncio (proprietario_config.max_fotos). */
+  maxFotos: number;
   /** Avisa o pai sempre que a contagem de fotos muda (ex.: revisão antes do envio). */
   onTotalChange?: (total: number) => void;
 };
@@ -32,6 +33,7 @@ export function FotosAnuncioSection({
   donoUid,
   editavel,
   minFotos,
+  maxFotos,
   onTotalChange,
 }: Props) {
   const [fotos, setFotos] = useState<Foto[]>([]);
@@ -61,20 +63,20 @@ export function FotosAnuncioSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imovelId]);
 
-  const restante = FOTOS_MAX_POR_IMOVEL - fotos.length;
+  const restante = maxFotos - fotos.length;
   const faltam = fotosFaltando(fotos.length, minFotos);
 
   async function enviar(arquivos: File[]) {
     if (!editavel || arquivos.length === 0) return;
     if (restante <= 0) {
       toast.error(
-        `Limite de ${FOTOS_MAX_POR_IMOVEL} fotos por imóvel atingido. Remova alguma foto para adicionar outra.`,
+        `Limite de ${maxFotos} fotos por imóvel atingido. Remova alguma foto para adicionar outra.`,
       );
       return;
     }
     if (arquivos.length > restante) {
       toast.error(
-        `Só cabem mais ${restante} foto(s), o limite é ${FOTOS_MAX_POR_IMOVEL} por imóvel. ${arquivos.length - restante} foi(ram) ignorada(s).`,
+        `Só cabem mais ${restante} foto(s), o limite é ${maxFotos} por imóvel. ${arquivos.length - restante} foi(ram) ignorada(s).`,
       );
     }
 
@@ -250,7 +252,7 @@ export function FotosAnuncioSection({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {fotos.length} de {FOTOS_MAX_POR_IMOVEL} fotos.{" "}
+        {fotos.length} enviada(s). Você pode enviar até {maxFotos} fotos.{" "}
         {faltam > 0
           ? `Para enviar para análise, faltam ${faltam} foto(s) (mínimo de ${minFotos}).`
           : `Mínimo de ${minFotos} foto(s) atingido.`}{" "}
