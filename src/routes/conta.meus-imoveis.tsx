@@ -5,6 +5,8 @@ import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { situacaoAnuncio, TIPO_LABEL, type AnuncioPayload } from "@/lib/proprietarioPublicacao";
+import { traduzirMotivoParaDono } from "@/lib/proprietarioModeracao";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/conta/meus-imoveis")({
@@ -38,9 +40,13 @@ const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", curren
 function MeusImoveisPage() {
   const [items, setItems] = useState<ImovelLinha[]>([]);
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let ativo = true;
+    setLoading(true);
+    setErro(false);
     (async () => {
       const { data: userData } = await supabase.auth.getUser();
       const uid = userData.user?.id;
@@ -57,13 +63,21 @@ function MeusImoveisPage() {
         .eq("proprietario_user_id", uid)
         .order("updated_at", { ascending: false });
       if (!ativo) return;
-      if (!error) setItems((data ?? []) as ImovelLinha[]);
+      if (error) {
+        setErro(true);
+      } else {
+        setItems((data ?? []) as ImovelLinha[]);
+      }
       setLoading(false);
-    })();
+    })().catch(() => {
+      if (!ativo) return;
+      setErro(true);
+      setLoading(false);
+    });
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [tentativa]);
 
   return (
     <div>
@@ -87,10 +101,29 @@ function MeusImoveisPage() {
           anúncio quando quiser.
         </p>
       </div>
+      <p className="mt-3 text-sm text-muted-foreground">
+        A análise é automática. Você recebe o resultado aqui em Meus imóveis.
+      </p>
 
       <div className="mt-8">
         {loading ? (
-          <p className="text-center text-sm text-muted-foreground">Carregando…</p>
+          <div className="space-y-3" aria-busy="true" aria-label="Carregando seus imóveis">
+            {[0, 1, 2].map((k) => (
+              <div key={k} className="conta-vidro rounded-2xl p-4">
+                <Skeleton className="h-4 w-2/5" />
+                <Skeleton className="mt-3 h-3 w-3/5" />
+              </div>
+            ))}
+          </div>
+        ) : erro ? (
+          <div className="conta-vidro flex flex-col items-center gap-4 rounded-2xl px-6 py-10 text-center">
+            <p className="text-sm text-muted-foreground">
+              Não foi possível carregar seus imóveis agora.
+            </p>
+            <Button variant="outline" onClick={() => setTentativa((n) => n + 1)}>
+              Tentar de novo
+            </Button>
+          </div>
         ) : items.length === 0 ? (
           <div className="conta-vidro flex flex-col items-center gap-4 rounded-2xl border-dashed px-6 py-14 text-center">
             <ContaIcone icon={Home} tom="primary" tamanho="xl" />
@@ -129,7 +162,7 @@ function MeusImoveisPage() {
                     </div>
                     {imovel.moderacao_status === "rejeitado" && imovel.moderacao_motivo ? (
                       <p className="mt-2 text-sm text-red-700 dark:text-red-300">
-                        Motivo: {imovel.moderacao_motivo}
+                        Motivo: {traduzirMotivoParaDono(imovel.moderacao_motivo)}
                       </p>
                     ) : null}
                   </Link>

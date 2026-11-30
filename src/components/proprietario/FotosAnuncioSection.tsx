@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { comprimirImagem } from "@/lib/imageCompress";
 import { imovelFotoUrl } from "@/lib/format";
+import { mensagemErroAnuncio } from "@/lib/proprietarioPublicacao";
 import {
   caminhoFoto,
   fotosFaltando,
@@ -49,7 +50,7 @@ export function FotosAnuncioSection({
       .order("ordem")
       .order("created_at");
     if (error) {
-      toast.error("Não foi possível carregar as fotos: " + error.message);
+      toast.error("Não foi possível carregar as fotos agora. Tente novamente em instantes.");
     }
     const lista = (data as Foto[] | null) ?? [];
     setFotos(lista);
@@ -116,7 +117,7 @@ export function FotosAnuncioSection({
           .from("imovel-fotos")
           .upload(path, arquivo, { cacheControl: "3600", contentType: "image/webp" });
         if (upErr) {
-          toast.error(`${original.name}: falha no envio (${upErr.message})`);
+          toast.error(`${original.name}: falha no envio. Tente novamente`);
           continue;
         }
 
@@ -126,7 +127,7 @@ export function FotosAnuncioSection({
           const msg =
             insErr.code === "42501"
               ? "Não é possível alterar as fotos deste anúncio agora."
-              : insErr.message;
+              : mensagemErroAnuncio(insErr.message);
           toast.error(msg);
           break;
         }
@@ -173,7 +174,7 @@ export function FotosAnuncioSection({
         nova.map((f, i) => (f.ordem !== i ? atualizarFoto(f.id, { ordem: i }) : null)),
       );
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemErroAnuncio(e));
     } finally {
       setOcupado(false);
       await carregar();
@@ -191,7 +192,7 @@ export function FotosAnuncioSection({
       if (error) throw new Error(error.message);
       await atualizarFoto(id, { capa: true });
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemErroAnuncio(e));
     } finally {
       setOcupado(false);
       await carregar();
@@ -215,7 +216,7 @@ export function FotosAnuncioSection({
         await atualizarFoto(restantes[0].id, { capa: true });
       }
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemErroAnuncio(e));
     } finally {
       setOcupado(false);
       await carregar();

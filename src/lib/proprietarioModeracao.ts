@@ -88,6 +88,39 @@ export type Avaliacao = {
 
 const OK: ResultadoRegra = { aprovado: true, motivos: [], falhaTecnica: false };
 
+// Textos mostrados ao proprietário: orientação, sem jargão técnico.
+const MSG_CEP_INCOMPLETO = "CEP incompleto. Informe os 8 dígitos do CEP";
+const MSG_CEP_NAO_CONFIRMADO =
+  "Não conseguimos confirmar o CEP. Confira o endereço e tente de novo";
+const MSG_PRECO_FORA_FAIXA =
+  "O preço está fora da faixa usual para este tipo de imóvel na sua região. Revise o valor e envie de novo";
+const MSG_ANALISE_INDISPONIVEL =
+  "Não foi possível concluir a análise automática do anúncio agora. Ele será verificado de novo";
+
+/**
+ * Traduz motivos já gravados em versões antigas (texto técnico) para a versão
+ * mostrada ao dono. Motivos novos já chegam em português de orientação e passam direto.
+ */
+export function traduzirMotivoParaDono(motivo: string): string {
+  const m = motivo.trim();
+  if (/Faixa de pre[cç]o n[aã]o configurada|Pre[cç]o fora da faixa esperada/i.test(m)) {
+    return MSG_PRECO_FORA_FAIXA;
+  }
+  if (/Consulta de CEP n[aã]o realizada|Base de CEP indispon[ií]vel/i.test(m)) {
+    return MSG_CEP_NAO_CONFIRMADO;
+  }
+  if (/CEP inv[aá]lido/i.test(m)) return MSG_CEP_INCOMPLETO;
+  if (/CEP inexistente/i.test(m)) return "Não encontramos este CEP. Confira o endereço";
+  if (/An[uú]ncio recebeu \d+ den[uú]ncia/i.test(m)) {
+    return "O anúncio recebeu denúncias e precisa de revisão da imob365";
+  }
+  if (/An[aá]lise autom[aá]tica indispon[ií]vel/i.test(m)) return MSG_ANALISE_INDISPONIVEL;
+  if (/Contato na descri[cç][aã]o/i.test(m)) {
+    return "A descrição contém contato (telefone, e-mail, link ou app de mensagem). Retire esses dados: o contato é feito pela imob365";
+  }
+  return m;
+}
+
 function reprova(...motivos: string[]): ResultadoRegra {
   return { aprovado: false, motivos, falhaTecnica: false };
 }
@@ -190,25 +223,25 @@ export function regraCadastro(e: EntradaModeracao): ResultadoRegra {
   const a = e.anuncio;
   const motivos: string[] = [];
   if (!temTexto(a.titulo) || (a.titulo ?? "").trim().length < 5) {
-    motivos.push("Título obrigatório (mínimo 5 caracteres)");
+    motivos.push("Informe um título com pelo menos 5 caracteres");
   }
   if (!temTexto(a.descricao) || (a.descricao ?? "").trim().length < 30) {
-    motivos.push("Descrição obrigatória (mínimo 30 caracteres)");
+    motivos.push("Escreva uma descrição com pelo menos 30 caracteres");
   }
-  if (!temTexto(a.tipo)) motivos.push("Tipo do imóvel obrigatório");
+  if (!temTexto(a.tipo)) motivos.push("Escolha o tipo do imóvel");
   if (!FINALIDADES_ACEITAS.includes(a.finalidade ?? "")) {
-    motivos.push("Finalidade deve ser venda ou aluguel");
+    motivos.push("Escolha se o imóvel é para venda ou aluguel");
   }
   if (a.preco == null || !Number.isFinite(a.preco) || a.preco <= 0) {
-    motivos.push("Preço obrigatório e maior que zero");
+    motivos.push("Informe o preço do imóvel");
   }
-  if (!temTexto(a.logradouro)) motivos.push("Logradouro obrigatório");
-  if (!temTexto(a.numero)) motivos.push("Número obrigatório");
-  if (!temTexto(a.bairro)) motivos.push("Bairro obrigatório");
-  if (!temTexto(a.cidade)) motivos.push("Cidade obrigatória");
-  if (!/^[A-Za-z]{2}$/.test(a.uf ?? "")) motivos.push("UF obrigatória (2 letras)");
+  if (!temTexto(a.logradouro)) motivos.push("Informe o endereço (rua ou avenida)");
+  if (!temTexto(a.numero)) motivos.push("Informe o número do imóvel");
+  if (!temTexto(a.bairro)) motivos.push("Informe o bairro");
+  if (!temTexto(a.cidade)) motivos.push("Informe a cidade");
+  if (!/^[A-Za-z]{2}$/.test(a.uf ?? "")) motivos.push("Informe o estado (UF)");
   if (somenteDigitos(e.proprietario.telefone).length < 10) {
-    motivos.push("Telefone do proprietário obrigatório (com DDD)");
+    motivos.push("Informe um telefone com DDD na sua conta");
   }
   return motivos.length ? reprova(...motivos) : OK;
 }
@@ -216,15 +249,15 @@ export function regraCadastro(e: EntradaModeracao): ResultadoRegra {
 /** CEP na base oficial (ViaCEP): formato, genérico, inexistente, cidade/UF coerentes. */
 export function regraCep(e: EntradaModeracao): ResultadoRegra {
   const cep8 = somenteDigitos(e.anuncio.cep);
-  if (cep8.length !== 8) return reprova("CEP inválido: informe os 8 dígitos do CEP");
+  if (cep8.length !== 8) return reprova(MSG_CEP_INCOMPLETO);
   if (cepGenerico(cep8)) {
-    return reprova("CEP genérico (termina em 000): informe o CEP exato do logradouro");
+    return reprova("Este CEP é genérico (termina em 000). Informe o CEP exato da rua");
   }
-  if (!e.cep) return falhaTecnica("Consulta de CEP não realizada");
-  if (e.cep.status === "indisponivel") {
-    return falhaTecnica(`Base de CEP indisponível no momento (${e.cep.motivo})`);
+  if (!e.cep) return falhaTecnica(MSG_CEP_NAO_CONFIRMADO);
+  if (e.cep.status === "indisponivel") return falhaTecnica(MSG_CEP_NAO_CONFIRMADO);
+  if (e.cep.status === "inexistente") {
+    return reprova("Não encontramos este CEP. Confira o endereço");
   }
-  if (e.cep.status === "inexistente") return reprova("CEP inexistente na base oficial");
 
   const oficial = e.cep.endereco;
   if (
@@ -234,7 +267,7 @@ export function regraCep(e: EntradaModeracao): ResultadoRegra {
       normalizarTexto(oficial.uf) !== normalizarTexto(e.anuncio.uf))
   ) {
     return reprova(
-      `CEP pertence a ${oficial.cidade}/${oficial.uf}, diferente da cidade/UF informada`,
+      `Este CEP é de ${oficial.cidade}/${oficial.uf}, e não da cidade informada. Confira o endereço`,
     );
   }
   return OK;
@@ -244,14 +277,14 @@ export function regraCep(e: EntradaModeracao): ResultadoRegra {
 export function regraCpf(e: EntradaModeracao): ResultadoRegra {
   const motivos: string[] = [];
   if (!e.proprietario.cpfHashCadastrado) {
-    motivos.push("CPF do proprietário não cadastrado");
+    motivos.push("Confirme seu CPF na sua conta antes de enviar o anúncio");
   }
   const cpf = e.proprietario.cpfDigitos;
   if (cpf !== undefined && cpf !== null && !cpfDvValido(cpf)) {
-    motivos.push("CPF inválido (dígito verificador não confere)");
+    motivos.push("O CPF informado não é válido. Revise seus dados");
   }
   if (e.proprietario.cpfDuplicado) {
-    motivos.push("CPF já vinculado a outra conta");
+    motivos.push("Este CPF já está vinculado a outra conta. Fale com a imob365 pelo chat");
   }
   return motivos.length ? reprova(...motivos) : OK;
 }
@@ -259,7 +292,7 @@ export function regraCpf(e: EntradaModeracao): ResultadoRegra {
 /** Quantidade mínima de fotos (proprietario_config.min_fotos). */
 export function regraFotos(e: EntradaModeracao, minFotos: number): ResultadoRegra {
   if (e.anuncio.fotos < minFotos) {
-    return reprova(`São necessárias pelo menos ${minFotos} fotos (enviadas: ${e.anuncio.fotos})`);
+    return reprova(`Envie pelo menos ${minFotos} fotos do imóvel (você enviou ${e.anuncio.fotos})`);
   }
   return OK;
 }
@@ -268,18 +301,15 @@ export function regraFotos(e: EntradaModeracao, minFotos: number): ResultadoRegr
 export function regraPreco(e: EntradaModeracao, faixasPreco: unknown): ResultadoRegra {
   const a = e.anuncio;
   if (a.preco == null || !Number.isFinite(a.preco) || a.preco <= 0) {
-    return reprova("Preço inválido");
+    return reprova("Informe um preço válido");
   }
   const faixa = buscarFaixaPreco(faixasPreco, a.finalidade ?? "", a.tipo ?? "", a.cidade, a.uf);
   if (!faixa) {
-    return falhaTecnica(
-      `Faixa de preço não configurada para ${a.finalidade ?? "?"}/${a.tipo ?? "?"}`,
-    );
+    return falhaTecnica(MSG_PRECO_FORA_FAIXA);
   }
   if (a.preco < faixa.min || a.preco > faixa.max) {
     return reprova(
-      `Preço fora da faixa esperada para ${a.tipo}/${a.finalidade} nesta região ` +
-        `(entre R$ ${faixa.min.toLocaleString("pt-BR")} e R$ ${faixa.max.toLocaleString("pt-BR")}). Revise o valor.`,
+      `O preço está fora da faixa usual para este tipo de imóvel na sua região (entre R$ ${faixa.min.toLocaleString("pt-BR")} e R$ ${faixa.max.toLocaleString("pt-BR")}). Revise o valor e envie de novo`,
     );
   }
   return OK;
@@ -288,7 +318,7 @@ export function regraPreco(e: EntradaModeracao, faixasPreco: unknown): Resultado
 /** Outro anúncio ativo ou em análise com o mesmo endereço (CEP + número + complemento). */
 export function regraDuplicidade(e: EntradaModeracao): ResultadoRegra {
   return e.enderecoDuplicado
-    ? reprova("Já existe outro anúncio ativo ou em análise para este endereço")
+    ? reprova("Já existe outro anúncio no ar ou em análise para este endereço")
     : OK;
 }
 
@@ -329,7 +359,7 @@ export function regraContato(e: EntradaModeracao): ResultadoRegra {
   const tipos = detectarContato(texto);
   if (tipos.length === 0) return OK;
   return reprova(
-    `Contato na descrição (${tipos.join(", ")}). Remova: o contato é feito pela plataforma`,
+    `A descrição contém ${tipos.join(", ")}. Retire esses dados: o contato com interessados é feito pela imob365`,
   );
 }
 
@@ -337,20 +367,20 @@ export function regraContato(e: EntradaModeracao): ResultadoRegra {
 export function regraIa(e: EntradaModeracao): ResultadoRegra {
   const ia = e.ia;
   if (ia.status === "indisponivel") {
-    return falhaTecnica(`Análise automática indisponível (${ia.motivo})`);
+    return falhaTecnica(MSG_ANALISE_INDISPONIVEL);
   }
   if (ia.aprovado) return OK;
   return reprova(
     ...(ia.motivos.length
       ? ia.motivos
-      : ["Conteúdo considerado impróprio ou suspeito pela análise automática"]),
+      : ["O texto ou as fotos não seguem as diretrizes da plataforma. Revise o anúncio"]),
   );
 }
 
 /** Denúncias acumuladas no anúncio, contra proprietario_config.denuncias_para_pausar. */
 export function regraDenuncias(denuncias: number, limiar: number): ResultadoRegra {
   if (denuncias >= limiar) {
-    return reprova(`Anúncio recebeu ${denuncias} denúncia(s) (limite: ${limiar})`);
+    return reprova(`O anúncio recebeu ${denuncias} denúncia(s) e precisa de revisão da imob365`);
   }
   return OK;
 }

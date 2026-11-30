@@ -20,12 +20,14 @@ import {
   TIPOS_IMOVEL_PROPRIETARIO,
   enviarParaAnalise,
   formParaPayload,
+  mensagemErroAnuncio,
   pausarAnuncio,
   registrarAceiteImovel,
   salvarRascunhoAnuncio,
   situacaoAnuncio,
   type AnuncioForm,
 } from "@/lib/proprietarioPublicacao";
+import { traduzirMotivoParaDono } from "@/lib/proprietarioModeracao";
 
 export const Route = createFileRoute("/conta/imovel/$id")({
   head: () => ({ meta: [{ title: "Anúncio do imóvel — imob365" }] }),
@@ -243,7 +245,7 @@ function ImovelProprietarioPage() {
       }
       if (proxima !== null) setEtapa(proxima);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemErroAnuncio(e));
     } finally {
       setOcupado(false);
     }
@@ -344,7 +346,7 @@ function ImovelProprietarioPage() {
         await carregar();
       }
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemErroAnuncio(e));
     } finally {
       setOcupado(false);
     }
@@ -358,7 +360,7 @@ function ImovelProprietarioPage() {
       toast.success("Anúncio pausado. Nada foi apagado.");
       await carregar();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(mensagemErroAnuncio(e));
     } finally {
       setOcupado(false);
     }
@@ -413,7 +415,7 @@ function ImovelProprietarioPage() {
 
       {imovel?.moderacao_status === "rejeitado" && imovel.moderacao_motivo ? (
         <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:bg-red-950/30 dark:text-red-200">
-          <strong>Anúncio recusado.</strong> {imovel.moderacao_motivo}
+          <strong>Anúncio recusado.</strong> {traduzirMotivoParaDono(imovel.moderacao_motivo)}
           <p className="mt-1">Corrija os dados abaixo e envie de novo.</p>
         </div>
       ) : null}
@@ -806,6 +808,12 @@ function ImovelProprietarioPage() {
             </section>
           ) : null}
         </div>
+      ) : null}
+
+      {etapa === ultima && podeEditar ? (
+        <p className="text-sm text-muted-foreground">
+          A análise é automática. Você recebe o resultado aqui em Meus imóveis.
+        </p>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, Circle, Clock, FileSignature } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { traduzirMotivoParaDono } from "@/lib/proprietarioModeracao";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/conta/imovel-andamento/$id")({
@@ -146,7 +147,7 @@ function AndamentoImovel() {
           </p>
           {imovel.moderacao_status === "rejeitado" && imovel.moderacao_motivo && (
             <p className="mt-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-              Motivo: {imovel.moderacao_motivo}
+              Motivo: {traduzirMotivoParaDono(imovel.moderacao_motivo)}
             </p>
           )}
         </section>
@@ -206,7 +207,7 @@ function AndamentoImovel() {
       </section>
 
       <p className="mt-6 text-xs text-muted-foreground">
-        Dúvidas sobre este imóvel? Fale com a imob365 pela aba Mensagens.
+        Dúvidas sobre este imóvel? Use Fale com a imob365, no menu da conta.
       </p>
     </div>
   );

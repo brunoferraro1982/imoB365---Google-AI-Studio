@@ -11,7 +11,6 @@ import {
   Headset,
   Home,
   Activity,
-  Mail,
   Menu,
   type LucideIcon,
 } from "lucide-react";
@@ -84,7 +83,15 @@ const GRUPOS_PROPRIETARIO: NavGroup[] = [
         icon: Activity,
         tom: "azul",
       },
-      { to: "/conta/mensagens", label: "Mensagens", curto: "Mensagens", icon: Mail, tom: "azul" },
+      // Canal único com a imob365 (conversas por imóvel + chamados). Substitui os
+      // antigos itens "Mensagens" e "Conversas" do anunciante.
+      {
+        to: "/conta/mensagens",
+        label: "Fale com a imob365",
+        curto: "Fale com a imob365",
+        icon: MessageCircle,
+        tom: "azul",
+      },
     ],
   },
   {
