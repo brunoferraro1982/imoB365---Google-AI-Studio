@@ -47,15 +47,23 @@ function DashboardProprietario() {
 
   useEffect(() => {
     let ativo = true;
-    supabase
-      .from("imoveis")
-      .select("id,titulo,publicado,status,moderacao_status,moderacao_motivo")
-      .eq("origem", "proprietario")
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then(({ data }) => {
-        if (ativo) setImoveis((data ?? []) as ImovelResumo[]);
-      });
+    // A RLS também libera imóveis aprovados de outros proprietários (vitrine
+    // pública), então o painel filtra pelo dono, igual a conta.meus-imoveis.
+    supabase.auth.getUser().then(async ({ data: userData }) => {
+      const uid = userData.user?.id;
+      if (!uid) {
+        if (ativo) setImoveis([]);
+        return;
+      }
+      const { data } = await supabase
+        .from("imoveis")
+        .select("id,titulo,publicado,status,moderacao_status,moderacao_motivo")
+        .eq("origem", "proprietario")
+        .eq("proprietario_user_id", uid)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (ativo) setImoveis((data ?? []) as ImovelResumo[]);
+    });
     supabase.rpc("public_minhas_interacoes_imoveis").then(({ data }: any) => {
       if (ativo) setRecentes(((data?.interessados ?? []) as Interessado[]).slice(0, 5));
     });

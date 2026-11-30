@@ -439,7 +439,7 @@ export const listarAnunciosProprietarioModeracao = createServerFn({ method: "GET
         "id, titulo, endereco_cidade, endereco_uf, preco, finalidade, moderacao_status, moderacao_motivo, moderado_em, created_at",
       )
       .eq("origem", "proprietario")
-      .in("moderacao_status", ["em_analise", "rejeitado", "pausado"])
+      .in("moderacao_status", ["em_analise", "aprovado", "rejeitado", "pausado"])
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);

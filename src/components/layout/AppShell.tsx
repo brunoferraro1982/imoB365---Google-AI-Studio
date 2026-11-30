@@ -61,17 +61,17 @@ export function AppShell({ variant }: { variant: "tenant" | "admin" }) {
     }
   }, [loading, user, profile, isSuperAdmin, navigate]);
 
-  // Cliente final (comprador/locatário) nunca tem tenant — deixá-lo cair em
-  // /app quebraria silenciosamente em queries que assumem tenantId. A área
-  // dele é /conta; virar profissional é opt-in via "Anunciar Imóvel" →
-  // /onboarding, não uma variação de /app.
+  // Cliente final (comprador/locatário) e proprietário PF nunca têm tenant —
+  // deixá-los cair em /app quebraria silenciosamente em queries que assumem
+  // tenantId. A área deles é /conta; virar profissional é opt-in via
+  // "Anunciar Imóvel" → /onboarding, não uma variação de /app.
   useEffect(() => {
     if (
       !loading &&
       user &&
       profile &&
       !isSuperAdmin &&
-      profile.tipo_usuario === "cliente" &&
+      (profile.tipo_usuario === "cliente" || profile.tipo_usuario === "proprietario") &&
       !tenantId
     ) {
       navigate({ to: "/conta", replace: true });

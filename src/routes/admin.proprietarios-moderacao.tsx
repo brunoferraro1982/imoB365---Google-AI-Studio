@@ -12,12 +12,14 @@ export const Route = createFileRoute("/admin/proprietarios-moderacao")({
 
 const STATUS_LABEL: Record<string, string> = {
   em_analise: "Em análise",
+  aprovado: "Aprovado",
   rejeitado: "Rejeitado",
   pausado: "Pausado",
 };
 
 const STATUS_TONE: Record<string, string> = {
   em_analise: "bg-amber-100 text-amber-800",
+  aprovado: "bg-emerald-100 text-emerald-800",
   rejeitado: "bg-rose-100 text-rose-800",
   pausado: "bg-slate-200 text-slate-800",
 };
