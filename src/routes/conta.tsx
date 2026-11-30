@@ -8,6 +8,7 @@ import {
   User,
   FileSignature,
   Headset,
+  Building2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ const NAV: NavItem[] = [
   { to: "/conta/favoritos", label: "Favoritos", icon: Heart },
   { to: "/conta/buscas", label: "Buscas salvas", icon: Bookmark },
   { to: "/conta/visitas", label: "Visitas", icon: Calendar },
+  { to: "/conta/meus-imoveis", label: "Meus imóveis", icon: Building2 },
   { to: "/conta/contratos", label: "Meus contratos", icon: FileSignature },
   { to: "/conta/atendimento", label: "Meus chamados", icon: Headset },
   { to: "/conta/chat", label: "Conversas", icon: MessageCircle },
