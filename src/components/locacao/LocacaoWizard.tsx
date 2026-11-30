@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -1721,6 +1721,10 @@ function FormularioLocacao(props: FormularioProps) {
   const { user, tenantId } = useAuth();
   const navigate = useNavigate();
   const [etapa, setEtapa] = useState(0);
+  // Instante da última troca de etapa. O botão "Próximo" some e dá lugar ao
+  // "Confirmar locação" (submit) na mesma posição: o mouseup de um clique no
+  // Próximo pode cair nele e disparar o envio antes do usuário ver o Resumo.
+  const etapaMudouEm = useRef(0);
   const [form, setForm] = useState<LocacaoForm>(inicial);
   const [erros, setErros] = useState<Record<string, string>>({});
   // Imóveis disponíveis para locação (seletor único da etapa Imóvel).
@@ -1892,6 +1896,7 @@ function FormularioLocacao(props: FormularioProps) {
     }
     if (!validarEtapa(etapa)) return;
     setErros({});
+    etapaMudouEm.current = Date.now();
     setEtapa((e) => Math.min(e + 1, STEPS.length - 1));
   }
 
@@ -1905,6 +1910,7 @@ function FormularioLocacao(props: FormularioProps) {
         return;
       }
     }
+    etapaMudouEm.current = Date.now();
     setEtapa((e) => Math.max(e - 1, 0));
   }
 
@@ -1938,6 +1944,8 @@ function FormularioLocacao(props: FormularioProps) {
   // planoConfirmado: plano de recálculo já confirmado pelo usuário na tela de confirmação.
   async function confirmar(e: FormEvent | null, planoConfirmado?: ItemRecalculo[]) {
     e?.preventDefault();
+    // Submit disparado logo após a troca de etapa (ver etapaMudouEm): ignora.
+    if (e && Date.now() - etapaMudouEm.current < 600) return;
     if (!tenantId || !user) return toast.error("Sessão inválida. Entre novamente.");
 
     // Revalida o formulário inteiro antes de gravar.
