@@ -8,11 +8,14 @@ import {
   User,
   FileSignature,
   Headset,
-  Building2,
+  Home,
+  Activity,
+  Mail,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { SiteHeader, SiteFooter } from "@/components/site-layout";
+import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/conta")({
   beforeLoad: async ({ location }) => {
@@ -30,21 +33,33 @@ const NAV: NavItem[] = [
   { to: "/conta/favoritos", label: "Favoritos", icon: Heart },
   { to: "/conta/buscas", label: "Buscas salvas", icon: Bookmark },
   { to: "/conta/visitas", label: "Visitas", icon: Calendar },
-  { to: "/conta/meus-imoveis", label: "Meus imóveis", icon: Building2 },
   { to: "/conta/contratos", label: "Meus contratos", icon: FileSignature },
   { to: "/conta/atendimento", label: "Meus chamados", icon: Headset },
   { to: "/conta/chat", label: "Conversas", icon: MessageCircle },
   { to: "/conta/perfil", label: "Perfil", icon: User },
 ];
 
+// Proprietário PF: só o que se aplica a quem anuncia imóvel administrado pela imob365.
+// Favoritos, buscas salvas, visitas do cliente final e chamados ficam de fora.
+const NAV_PROPRIETARIO: NavItem[] = [
+  { to: "/conta", label: "Painel", icon: LayoutDashboard, exact: true },
+  { to: "/conta/meus-imoveis", label: "Meus imóveis", icon: Home },
+  { to: "/conta/interacoes", label: "Interações", icon: Activity },
+  { to: "/conta/mensagens", label: "Mensagens", icon: Mail },
+  { to: "/conta/contratos", label: "Contratos", icon: FileSignature },
+  { to: "/conta/perfil", label: "Perfil", icon: User },
+];
+
 function ContaLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { profile } = useAuth();
+  const nav = profile?.tipo_usuario === "proprietario" ? NAV_PROPRIETARIO : NAV;
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main className="mx-auto grid max-w-6xl gap-8 px-6 py-10 lg:grid-cols-[220px_1fr]">
         <nav className="space-y-1">
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const active = item.exact ? pathname === item.to : pathname.startsWith(item.to);
             return (
               <Link
