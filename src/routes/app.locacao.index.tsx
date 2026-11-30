@@ -11,6 +11,7 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { moduleGuard } from "@/lib/routeGuard";
 import { formatBRL } from "@/lib/format";
 import { STATUS_LABEL, STATUS_VARIANT } from "@/lib/contratosLabels";
+import { flagsEncargos } from "@/lib/locacaoEncargos";
 import {
   FILTROS_ALERTA,
   obterAlertasLocacao,
@@ -170,6 +171,7 @@ type ContratoRow = {
   valor_iptu: number | null;
   valor_condominio: number | null;
   valor_seguro: number | null;
+  encargos_na_cobranca?: unknown;
   imovel_id: string | null;
   numero_parcelas: number | null;
   imovel: { titulo: string | null } | null;
@@ -287,8 +289,15 @@ function fmtPct(n: number | null | undefined): string {
   return `${Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 }
 
+// Aluguel + só os encargos marcados como "incluir na cobrança" (os desmarcados são informativos).
 function totalMensal(l: ContratoRow): number {
-  return (l.valor ?? 0) + (l.valor_iptu ?? 0) + (l.valor_condominio ?? 0) + (l.valor_seguro ?? 0);
+  const flags = flagsEncargos(l.encargos_na_cobranca);
+  return (
+    (l.valor ?? 0) +
+    (flags.valor_iptu === true ? (l.valor_iptu ?? 0) : 0) +
+    (flags.valor_condominio === true ? (l.valor_condominio ?? 0) : 0) +
+    (flags.valor_seguro === true ? (l.valor_seguro ?? 0) : 0)
+  );
 }
 
 function plural(n: number, singular: string, plural: string): string {
@@ -347,7 +356,7 @@ function LocacaoIndex() {
       (supabase as any)
         .from("contratos")
         .select(
-          "id,numero,valor,status,data_inicio,data_fim,dia_vencimento,indice_reajuste,taxa_administracao_percentual,valor_iptu,valor_condominio,valor_seguro,imovel_id,numero_parcelas,imovel:imoveis(titulo)",
+          "id,numero,valor,status,data_inicio,data_fim,dia_vencimento,indice_reajuste,taxa_administracao_percentual,valor_iptu,valor_condominio,valor_seguro,encargos_na_cobranca,imovel_id,numero_parcelas,imovel:imoveis(titulo)",
         )
         .eq("tenant_id", tenantId)
         .eq("tipo", "locacao")
