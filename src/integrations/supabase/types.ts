@@ -6097,7 +6097,7 @@ export type Database = {
       proprietarios_perfil: {
         Row: {
           chave_pix: string | null;
-          cpf_cifrado: string;
+          cpf_cifrado: string | null;
           cpf_hash: string;
           created_at: string;
           telefone: string | null;
@@ -6106,7 +6106,7 @@ export type Database = {
         };
         Insert: {
           chave_pix?: string | null;
-          cpf_cifrado: string;
+          cpf_cifrado?: string | null;
           cpf_hash: string;
           created_at?: string;
           telefone?: string | null;
@@ -6115,7 +6115,7 @@ export type Database = {
         };
         Update: {
           chave_pix?: string | null;
-          cpf_cifrado?: string;
+          cpf_cifrado?: string | null;
           cpf_hash?: string;
           created_at?: string;
           telefone?: string | null;
@@ -8008,6 +8008,8 @@ export type Database = {
         Args: { _cadencia: string; _lead: string };
         Returns: number;
       };
+      _proprietario_sem_tenant: { Args: { p_uid: string }; Returns: undefined };
+      _proprietario_uid_confirmado: { Args: never; Returns: string };
       _recalcular_scores: { Args: { _tenant: string }; Returns: number };
       aplicar_cadencia_lead: {
         Args: { _cadencia: string; _lead: string };
@@ -8015,9 +8017,14 @@ export type Database = {
       };
       assign_lead_round_robin: { Args: { _tenant_id: string }; Returns: string };
       auth_tenant_id: { Args: never; Returns: string };
+      become_proprietario: { Args: never; Returns: string };
       broker_pode_editar_locacao: {
         Args: { p_contrato_id: string; p_tenant_id: string };
         Returns: boolean;
+      };
+      cadastrar_cpf_proprietario: {
+        Args: { p_cpf: string; p_telefone: string };
+        Returns: Json;
       };
       compute_lead_matches: { Args: { _lead_id: string }; Returns: number };
       concluir_tarefa_cadencia: {
@@ -8036,6 +8043,7 @@ export type Database = {
         Args: { p_corretor_id: string; p_tenant_id: string };
         Returns: boolean;
       };
+      cpf_dv_valido: { Args: { p: string }; Returns: boolean };
       criar_imovel_e_locacao: {
         Args: {
           p_contrato?: Json;
@@ -8267,6 +8275,16 @@ export type Database = {
         }[];
       };
       recalcular_scores_tenant: { Args: { _tenant: string }; Returns: number };
+      registrar_aceite_termos: {
+        Args: {
+          p_imovel_id: string;
+          p_ip: unknown;
+          p_tipo: string;
+          p_user_agent: string;
+          p_versao: number;
+        };
+        Returns: string;
+      };
       registrar_evento_lead: {
         Args: { _evento: string; _lead: string; _ref?: string };
         Returns: undefined;
