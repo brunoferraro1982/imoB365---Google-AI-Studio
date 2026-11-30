@@ -123,7 +123,13 @@ export function ChatModule({
               >
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
                   {img ? (
-                    <img src={img} alt="" className="h-full w-full object-cover" />
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={img}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                       <MessageCircle className="h-5 w-5" />
@@ -289,7 +295,13 @@ function ConversationView({ id, role, basePath }: { id: string; role: Role; base
             <div className="flex items-center gap-3 min-w-0">
               <div className="h-10 w-10 shrink-0 overflow-hidden rounded bg-muted border border-border">
                 {imgUrl ? (
-                  <img src={imgUrl} alt="" className="h-full w-full object-cover" />
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={imgUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                     <MessageCircle className="h-4 w-4" />
@@ -433,7 +445,15 @@ function ConversationView({ id, role, basePath }: { id: string; role: Role; base
       <aside className="hidden flex-col border-l border-border bg-card xl:flex h-full min-h-0">
         {conv.imovel ? (
           <>
-            {imgUrl && <img src={imgUrl} alt="" className="h-48 w-full object-cover" />}
+            {imgUrl && (
+              <img
+                loading="lazy"
+                decoding="async"
+                src={imgUrl}
+                alt=""
+                className="h-48 w-full object-cover"
+              />
+            )}
             <div className="p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 {conv.imovel.finalidade === "venda" ? "Venda" : "Locação"}

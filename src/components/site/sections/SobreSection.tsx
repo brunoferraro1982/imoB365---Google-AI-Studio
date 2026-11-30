@@ -44,6 +44,8 @@ export function SobreSection({
         <div className="relative mx-auto w-full max-w-[280px]">
           <div className="absolute -inset-3 rounded-[32px] bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--primary)_35%,transparent),transparent)]" />
           <img
+            loading="lazy"
+            decoding="async"
             src={ctx.logoUrl!}
             alt={ctx.tenantNome}
             className="relative aspect-[4/5] w-full rounded-[26px] object-cover shadow-xl ring-4 ring-white/80"

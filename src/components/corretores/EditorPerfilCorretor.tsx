@@ -153,7 +153,13 @@ export function EditorPerfilCorretor({
         <h2 className="mb-4 text-lg font-semibold">Foto</h2>
         <div className="flex items-center gap-6">
           {fotoUrl ? (
-            <img src={fotoUrl} alt="" className="h-24 w-24 rounded-full object-cover" />
+            <img
+              loading="lazy"
+              decoding="async"
+              src={fotoUrl}
+              alt=""
+              className="h-24 w-24 rounded-full object-cover"
+            />
           ) : (
             <div className="flex h-24 w-24 items-center justify-center rounded-full bg-muted text-xl font-medium text-muted-foreground">
               {(initial.nome ?? "")

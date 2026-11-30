@@ -284,7 +284,13 @@ function AdminVitrineParceirosPage() {
               </div>
               <div className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md border border-border/60 bg-white">
                 {item.logoUrl ? (
-                  <img src={item.logoUrl} alt={item.nome} className="h-7 w-auto object-contain" />
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={item.logoUrl}
+                    alt={item.nome}
+                    className="h-7 w-auto object-contain"
+                  />
                 ) : item.tipo === "construtora" ? (
                   <Factory className="h-4 w-4 text-neutral-400" />
                 ) : (

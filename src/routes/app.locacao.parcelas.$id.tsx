@@ -358,6 +358,8 @@ function ParcelasLocacao() {
                         )}
                         {p.pix_qrcode_url && (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={p.pix_qrcode_url}
                             alt={`QR Code PIX da parcela ${p.numero}`}
                             className="mt-1 h-24 w-24 rounded border bg-white p-1"

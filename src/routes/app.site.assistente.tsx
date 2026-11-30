@@ -445,6 +445,8 @@ function SiteWizard() {
               <div className="flex h-24 w-40 items-center justify-center rounded-lg border border-dashed border-border bg-muted/30">
                 {logoUrl ? (
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={logoUrl}
                     alt={isCorretor ? "Foto" : "Logo"}
                     className="max-h-20 max-w-36 object-contain"

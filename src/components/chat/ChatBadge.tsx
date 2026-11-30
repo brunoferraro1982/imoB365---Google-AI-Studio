@@ -6,19 +6,28 @@ import { getUnreadTotal } from "@/lib/chat.functions";
 import { useChatRealtime } from "@/hooks/useChatRealtime";
 
 /**
- * Atalho do chat na barra superior do /app. Principal canal de contato do
- * cliente com o corretor: fica sempre visível, com rótulo, e ganha destaque
- * e alerta pulsante quando há mensagens não lidas.
+ * Fonte única do contador de não lidas do chat. Barra superior (ChatBadge) e
+ * trilho (ChatUnreadBadge) usam a mesma chave do React Query, então a consulta
+ * roda uma vez por intervalo e o resultado é compartilhado entre os dois.
  */
-export function ChatBadge({ to = "/app/chat" }: { to?: string }) {
+export function useChatUnreadTotal(): number {
   const fn = useServerFn(getUnreadTotal);
   const { data } = useQuery({
     queryKey: ["chat", "unread"],
     queryFn: () => fn({ data: undefined as any }),
     refetchInterval: 60_000,
   });
+  return (data?.corretor ?? 0) + (data?.interessado ?? 0);
+}
+
+/**
+ * Atalho do chat na barra superior do /app. Principal canal de contato do
+ * cliente com o corretor: fica sempre visível, com rótulo, e ganha destaque
+ * e alerta pulsante quando há mensagens não lidas.
+ */
+export function ChatBadge({ to = "/app/chat" }: { to?: string }) {
+  const total = useChatUnreadTotal();
   useChatRealtime();
-  const total = (data?.corretor ?? 0) + (data?.interessado ?? 0);
   const contagem = total > 99 ? "99+" : String(total);
   return (
     <Link
@@ -49,13 +58,7 @@ export function ChatBadge({ to = "/app/chat" }: { to?: string }) {
 
 /** Contador de não lidas para o item de chat no trilho (sem novo canal realtime: o ChatBadge do topo já assina). */
 export function ChatUnreadBadge() {
-  const fn = useServerFn(getUnreadTotal);
-  const { data } = useQuery({
-    queryKey: ["chat", "unread"],
-    queryFn: () => fn({ data: undefined }),
-    refetchInterval: 60_000,
-  });
-  const total = (data?.corretor ?? 0) + (data?.interessado ?? 0);
+  const total = useChatUnreadTotal();
   if (total <= 0) return null;
   return (
     <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-white px-1 text-[10px] font-bold text-primary shadow">

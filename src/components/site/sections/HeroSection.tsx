@@ -21,6 +21,7 @@ function Identidade({ ctx, claro }: { ctx: SiteCtx; claro: boolean }) {
       {ctx.logoUrl &&
         (isCorretor ? (
           <img
+            decoding="async"
             src={ctx.logoUrl}
             alt={ctx.tenantNome}
             className={`h-20 w-20 shrink-0 rounded-full object-cover shadow-xl md:h-24 md:w-24 ${
@@ -32,6 +33,7 @@ function Identidade({ ctx, claro }: { ctx: SiteCtx; claro: boolean }) {
             className={`grid h-16 shrink-0 place-items-center rounded-2xl px-4 ${claro ? "glass-fosco" : "bg-white/95"}`}
           >
             <img
+              decoding="async"
               src={ctx.logoUrl}
               alt={ctx.tenantNome}
               className="h-10 max-w-[140px] object-contain"
@@ -84,7 +86,12 @@ export function HeroSection({
   const fundo = claro ? (
     <>
       {foto && (
-        <img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+        <img
+          decoding="async"
+          src={foto}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover opacity-30"
+        />
       )}
       <div className="absolute inset-0 bg-gradient-to-br from-white/85 via-white/70 to-white/40 dark:from-[#0b1220]/90 dark:via-[#0b1220]/75 dark:to-[#0b1220]/50" />
       <div className="site-mesh absolute inset-0" />
@@ -94,7 +101,13 @@ export function HeroSection({
       <div className="site-hero-fundo absolute inset-0" />
       {foto && (
         <>
-          <img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <img
+            decoding="async"
+            fetchPriority="high"
+            src={foto}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
           <div className="site-hero-veu absolute inset-0" />
         </>
       )}

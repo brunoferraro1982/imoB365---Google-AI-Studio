@@ -344,6 +344,7 @@ export function BlogManager({
                   <div className="relative aspect-video w-full bg-muted overflow-hidden">
                     {post.imagem_url ? (
                       <img
+                        decoding="async"
                         src={post.imagem_url}
                         alt={post.titulo}
                         className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -559,6 +560,8 @@ export function BlogManager({
                       </div>
                       {currentPost.imagem_url && (
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={currentPost.imagem_url}
                           alt="capa"
                           className="mt-2 h-24 w-full rounded-lg object-cover border border-border"

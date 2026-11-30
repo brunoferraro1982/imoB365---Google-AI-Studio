@@ -304,7 +304,13 @@ function ConsultoriaPage() {
                   <div className="flex items-center gap-3">
                     <span className={`grid h-12 w-12 place-items-center rounded-2xl ${d.cor}`}>
                       {s.icone_url ? (
-                        <img src={s.icone_url} alt="" className="h-7 w-7 rounded object-cover" />
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={s.icone_url}
+                          alt=""
+                          className="h-7 w-7 rounded object-cover"
+                        />
                       ) : (
                         <d.icon className="h-6 w-6" />
                       )}

@@ -83,6 +83,7 @@ export function BlogImoveisColumn({ onHasContent }: { onHasContent?: (has: boole
                   <div className="relative aspect-[4/3] overflow-hidden bg-muted">
                     {url ? (
                       <img
+                        decoding="async"
                         src={url}
                         alt={i.titulo}
                         loading="lazy"

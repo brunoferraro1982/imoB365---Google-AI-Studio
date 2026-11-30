@@ -512,6 +512,8 @@ export function ImovelRedesSociaisSection({
         {previewUrl && (
           <div className="relative">
             <img
+              loading="lazy"
+              decoding="async"
               src={previewUrl}
               alt="Prévia do post"
               className="h-48 rounded-lg border border-border object-cover"

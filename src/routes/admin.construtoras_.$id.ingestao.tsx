@@ -848,6 +848,8 @@ function IngestaoRevisaoPage() {
                                 >
                                   {m.thumbnail_url ? (
                                     <img
+                                      loading="lazy"
+                                      decoding="async"
                                       src={m.thumbnail_url}
                                       alt={m.legenda_ia ?? ""}
                                       className="aspect-square w-full object-cover"
