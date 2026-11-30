@@ -15,6 +15,38 @@ const onboardingInput = z.object({
   regiaoAtuacao: z.string().trim().max(120).optional(),
 });
 
+export const MENSAGEM_PESSOA_FISICA =
+  "Sua conta é de pessoa física, então o cadastro profissional não se aplica a ela. Para anunciar um imóvel, use Meus imóveis na sua área. O cadastro de corretor e de imobiliária é para quem atua profissionalmente no mercado.";
+
+/**
+ * Pessoa física (cliente ou anunciante) sem tenant. Não confia só no tipo do perfil:
+ * anúncio ou linha em proprietarios_perfil também identifica o anunciante.
+ */
+async function ehPessoaFisicaNoServidor(
+  userId: string,
+  existing: { tipo_usuario: string | null; tenant_id: string | null } | null,
+): Promise<boolean> {
+  if (existing?.tenant_id) return false;
+  if (existing?.tipo_usuario === "cliente" || existing?.tipo_usuario === "proprietario") {
+    return true;
+  }
+  const [perfil, imovel] = await Promise.all([
+    supabaseAdmin
+      .from("proprietarios_perfil")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("imoveis")
+      .select("id")
+      .eq("origem", "proprietario")
+      .eq("proprietario_user_id", userId)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  return Boolean(perfil.data) || Boolean(imovel.data);
+}
+
 export const completeOnboarding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(onboardingInput)
@@ -29,6 +61,18 @@ export const completeOnboarding = createServerFn({ method: "POST" })
 
     if (existing?.tipo_usuario && existing?.aprovado && existing?.tenant_id) {
       return { success: true, already: true };
+    }
+
+    // Pessoa física (cliente ou anunciante) não vira profissional por esta tela: o
+    // onboarding é só para corretor e imobiliária. Checa também o anúncio/perfil de
+    // proprietário, caso o tipo do perfil esteja vazio ou fora de sincronia.
+    if (await ehPessoaFisicaNoServidor(userId, existing ?? null)) {
+      return {
+        success: false,
+        bloqueado: true as const,
+        motivo: "pessoa_fisica" as const,
+        mensagem: MENSAGEM_PESSOA_FISICA,
+      };
     }
 
     const modulesCSV = data.modulosInteresse.join(",");

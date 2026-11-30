@@ -159,7 +159,7 @@ function GuiaNotaFiscalPage() {
             No imob365, acesse <strong>Configurações → Nota Fiscal</strong>, cole o token, seu CNPJ,
             Inscrição Municipal e o código IBGE do seu município (tem um link direto pra consultar
             na própria tela). Deixe o item de serviço padrão <strong>10.05</strong> (corretagem
-            imobiliária) e comece com o ambiente em <strong>Homologação</strong>.
+            imobiliária) e comece com o ambiente em <strong>Teste</strong>.
           </p>
         </Passo>
 
@@ -174,7 +174,7 @@ function GuiaNotaFiscalPage() {
 
         <Passo numero={6} titulo="Passe pra produção">
           <p>
-            Depois de confirmar que uma nota de teste saiu certo em Homologação, volte em{" "}
+            Depois de confirmar que uma nota de teste saiu certo no ambiente de Teste, volte em{" "}
             <strong>Configurações → Nota Fiscal</strong> e ligue o interruptor de{" "}
             <strong>Ambiente de produção</strong>. A partir daí, toda nota emitida tem valor fiscal
             real e é comunicada à prefeitura.
