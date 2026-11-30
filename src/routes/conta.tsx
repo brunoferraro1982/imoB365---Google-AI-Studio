@@ -19,6 +19,10 @@ import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/conta")({
   beforeLoad: async ({ location }) => {
+    // A sessão do Supabase fica no localStorage: no SSR não há usuário, então o
+    // redirect só vale no cliente (mesmo padrão de routeGuard.ts). Sem isso, todo
+    // carregamento direto de /conta/* caía no login.
+    if (typeof window === "undefined") return;
     const { data } = await supabase.auth.getUser();
     if (!data.user) {
       throw redirect({ to: "/login", search: { redirect: location.href } as any });
