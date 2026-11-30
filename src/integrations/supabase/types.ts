@@ -8008,6 +8008,22 @@ export type Database = {
         Args: { _cadencia: string; _lead: string };
         Returns: number;
       };
+      _imovel_foto_escrita_ok: {
+        Args: { p_imovel_id: string };
+        Returns: boolean;
+      };
+      _proprietario_e_dono_imovel: {
+        Args: { p_imovel_id: string };
+        Returns: boolean;
+      };
+      _proprietario_imovel_do_path: {
+        Args: { p_name: string };
+        Returns: string;
+      };
+      _proprietario_imovel_editavel: {
+        Args: { p_imovel_id: string };
+        Returns: boolean;
+      };
       _proprietario_sem_tenant: { Args: { p_uid: string }; Returns: undefined };
       _proprietario_uid_confirmado: { Args: never; Returns: string };
       _proprietario_validar_campos: {
@@ -8015,6 +8031,7 @@ export type Database = {
         Returns: undefined;
       };
       _recalcular_scores: { Args: { _tenant: string }; Returns: number };
+      _uuid_seguro: { Args: { p: string }; Returns: string };
       aplicar_cadencia_lead: {
         Args: { _cadencia: string; _lead: string };
         Returns: number;
