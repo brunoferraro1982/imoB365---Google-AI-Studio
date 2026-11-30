@@ -14,7 +14,6 @@ import {
   Trash2,
   Sparkles,
   AlertCircle,
-  RefreshCw,
   CheckCircle2,
 } from "lucide-react";
 import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
@@ -119,7 +118,6 @@ function MinhasBuscasPage() {
   const fotosMapa = useFotosPublicas(imoveis.map((i: any) => i.id).filter(Boolean));
   const [loading, setLoading] = useState(true);
   const [expandedMatches, setExpandedMatches] = useState<Record<string, boolean>>({});
-  const [runningSync, setRunningSync] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -178,16 +176,6 @@ function MinhasBuscasPage() {
       [buscaId]: !prev[buscaId],
     }));
   }
-
-  const handleSimulateSync = () => {
-    setRunningSync(true);
-    setTimeout(() => {
-      setRunningSync(false);
-      toast.success(
-        "Fila de buscas processada com sucesso! 0 e-mails de alerta pendentes na fila.",
-      );
-    }, 1500);
-  };
 
   function resumo(f: Record<string, any>) {
     const parts: string[] = [];
@@ -383,40 +371,6 @@ function MinhasBuscasPage() {
             })}
           </div>
         )}
-      </div>
-
-      {/* Status da Fila e pg_cron (Backend Match Engine Monitor) */}
-      <div className="conta-vidro rounded-2xl p-5 mt-8 space-y-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <RefreshCw className={`h-4.5 w-4.5 ${runningSync ? "animate-spin" : ""}`} />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold">Monitor da Fila & background Matcher</h3>
-              <p className="text-xs text-muted-foreground">
-                Fila assíncrona por banco de dados monitorando novos imóveis
-              </p>
-            </div>
-          </div>
-          <Button size="sm" variant="outline" disabled={runningSync} onClick={handleSimulateSync}>
-            ⚽ Executar Matcher Agora
-          </Button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3 text-xs pt-1">
-          <div className="rounded-lg bg-muted/40 p-3 flex flex-col justify-between">
-            <span className="text-muted-foreground font-semibold">Database Schema pg_net:</span>
-            <span className="mt-1 font-bold text-emerald-600 font-mono">Conectado / Saudável</span>
-          </div>
-          <div className="rounded-lg bg-muted/40 p-3 flex flex-col justify-between">
-            <span className="text-muted-foreground font-semibold">Intervalo de Processamento:</span>
-            <span className="mt-1 font-bold font-mono">A cada 15 min (cron)</span>
-          </div>
-          <div className="rounded-lg bg-muted/40 p-3 flex flex-col justify-between">
-            <span className="text-muted-foreground font-semibold">Pendentes no Buffer:</span>
-            <span className="mt-1 font-bold text-primary font-mono">0 e-mails</span>
-          </div>
-        </div>
       </div>
     </div>
   );

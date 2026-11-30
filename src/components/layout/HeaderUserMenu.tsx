@@ -283,29 +283,31 @@ export function HeaderUserMenu() {
                     </div>
                   </Link>
 
-                  {/* ANNOUNCE PROPERTY */}
-                  <Link
-                    to={destinoAnunciar({
-                      user,
-                      tenantId,
-                      tipoUsuario: profile?.tipo_usuario ?? null,
-                    })}
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-muted/70 transition-all group border border-transparent hover:border-border/40"
-                  >
-                    <div className="bg-emerald-500/10 text-emerald-600 p-1.5 rounded-lg group-hover:scale-105 transition-transform shrink-0">
-                      <PlusCircle className="h-4 w-4" />
-                    </div>
-                    <div className="space-y-0.5">
-                      <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors block font-sans">
-                        Quero Anunciar Grátis
-                      </span>
-                      <span className="text-[9.5px] text-muted-foreground/80 leading-normal block font-sans">
-                        Insira seu portfólio de imóveis e anuncie no maior portal imobiliário
-                        parceiro em segundos.
-                      </span>
-                    </div>
-                  </Link>
+                  {/* ANNOUNCE PROPERTY (só para quem está no fluxo de anúncio) */}
+                  {(!pessoaFisica || anunciante) && (
+                    <Link
+                      to={destinoAnunciar({
+                        user,
+                        tenantId,
+                        tipoUsuario: profile?.tipo_usuario ?? null,
+                      })}
+                      onClick={() => setIsOpen(false)}
+                      className="flex items-start gap-2.5 p-2 rounded-xl hover:bg-muted/70 transition-all group border border-transparent hover:border-border/40"
+                    >
+                      <div className="bg-emerald-500/10 text-emerald-600 p-1.5 rounded-lg group-hover:scale-105 transition-transform shrink-0">
+                        <PlusCircle className="h-4 w-4" />
+                      </div>
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors block font-sans">
+                          Quero Anunciar Grátis
+                        </span>
+                        <span className="text-[9.5px] text-muted-foreground/80 leading-normal block font-sans">
+                          Insira seu portfólio de imóveis e anuncie no maior portal imobiliário
+                          parceiro em segundos.
+                        </span>
+                      </div>
+                    </Link>
+                  )}
 
                   {/* EXPLORAR IMÓVEIS */}
                   <Link
@@ -536,6 +538,14 @@ export function HeaderUserMenu() {
                               descricao="Dados pessoais e segurança da sua conta."
                               onNavigate={() => setIsOpen(false)}
                             />
+                            <ItemMenuPessoaFisica
+                              to="/conta/atendimento"
+                              icone={Headset}
+                              classeIcone="text-primary"
+                              titulo="Meus chamados"
+                              descricao="Acompanhe seus pedidos de atendimento."
+                              onNavigate={() => setIsOpen(false)}
+                            />
                           </>
                         ) : (
                           <>
@@ -693,7 +703,7 @@ export function HeaderUserMenu() {
 
                     {/* FULL-WIDTH ACTIONS — fora da coluna estreita pra não truncar "Anunciar novo imóvel" */}
                     <div className="space-y-2 border-t border-border/80 pt-3">
-                      {!pessoaFisica && (
+                      {(!pessoaFisica || anunciante) && (
                         <Link
                           // Roteamento por perfil (ver destinoAnunciar): proprietário → meus
                           // imóveis; cliente → concluir cadastro de proprietário; corretor e
