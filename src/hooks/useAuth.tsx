@@ -46,7 +46,12 @@ export function useAuth() {
         // FIX [QA-04]: setTimeout(0) para defer fora do callback síncrono do Supabase.
         // O setLoading(false) é controlado pelo getSession().then() com Promise.all abaixo.
         setTimeout(() => {
-          void Promise.all([loadRoles(s.user.id), loadProfile(s.user.id, s.user)]);
+          // Sem catch, uma falha aqui deixava `profile` nulo para sempre, com `user` já
+          // preenchido. Cai no perfil mínimo, igual ao caminho de linha ausente.
+          Promise.all([loadRoles(s.user.id), loadProfile(s.user.id, s.user)]).catch((err) => {
+            console.error("[useAuth] Falha ao carregar perfil após mudança de sessão:", err);
+            aplicarPerfilMinimo(s.user);
+          });
         }, 0);
       } else {
         setRoles([]);
@@ -166,19 +171,25 @@ export function useAuth() {
       // RLS falhava silenciosamente com "row-level security policy".
       // Tratar como perfil incompleto força o mesmo redirecionamento para
       // /onboarding que um profile com tipo_usuario nulo já recebe.
-      setTenantId(null);
-      setProfile({
-        nome: currentUser?.user_metadata?.nome ?? currentUser?.email ?? null,
-        avatar_url: null,
-        tipo_usuario: null,
-        plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
-        imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
-        aprovado: false,
-        pagamento_validado: false,
-        pagamento_metodo: currentUser?.user_metadata?.pagamento_metodo ?? null,
-      });
-      setEnabledModules(["imobiliario", "ajustes"]);
+      aplicarPerfilMinimo(currentUser);
     }
+  }
+
+  /** Perfil mínimo (sem tenant, tipo desconhecido). Usado quando não há linha em `profiles`
+   * ou quando a consulta falha: `profile` nunca fica nulo com `user` já preenchido. */
+  function aplicarPerfilMinimo(currentUser?: User) {
+    setTenantId(null);
+    setProfile({
+      nome: currentUser?.user_metadata?.nome ?? currentUser?.email ?? null,
+      avatar_url: null,
+      tipo_usuario: null,
+      plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
+      imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
+      aprovado: false,
+      pagamento_validado: false,
+      pagamento_metodo: currentUser?.user_metadata?.pagamento_metodo ?? null,
+    });
+    setEnabledModules(["imobiliario", "ajustes"]);
   }
 
   const isSuperAdmin = roles.includes("super_admin");

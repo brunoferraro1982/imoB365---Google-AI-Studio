@@ -35,9 +35,11 @@ export const Route = createFileRoute("/conta/")({
 });
 
 function DashboardConta() {
-  const { loading } = useAuth();
+  const { loading, user, profile } = useAuth();
   const { anunciante, carregando } = useAnunciante();
-  if (loading || carregando) return <PainelEsqueleto />;
+  // Com usuário mas sem perfil ainda, não dá para decidir entre painel de cliente e de
+  // anunciante: o tipo vem do perfil. Espera o perfil em vez de renderizar o errado.
+  if (loading || carregando || (user && !profile)) return <PainelEsqueleto />;
   if (anunciante) return <DashboardProprietario />;
   return <DashboardCliente />;
 }
