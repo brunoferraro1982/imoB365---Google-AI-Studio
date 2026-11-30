@@ -1,4 +1,11 @@
-import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  redirect,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
@@ -40,7 +47,44 @@ export const Route = createFileRoute("/conta")({
     }
   },
   component: ContaLayout,
+  // Sem isto um erro de render dentro da área da conta deixava a tela em branco, sem
+  // mensagem nem saída. Agora mostra a falha e deixa tentar de novo.
+  errorComponent: ContaErro,
 });
+
+function ContaErro({ error, reset }: { error: unknown; reset: () => void }) {
+  const router = useRouter();
+  console.error("[conta] Erro ao renderizar a área da conta:", error);
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center px-4 py-16">
+      <div role="alert" className="max-w-md text-center">
+        <h1 className="text-xl font-semibold tracking-tight">Não foi possível abrir sua conta</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Ocorreu um problema ao carregar esta página. Tente novamente; se continuar, entre em
+          contato com a imob365.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              reset();
+              void router.invalidate();
+            }}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Tentar de novo
+          </button>
+          <Link
+            to="/"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            Ir para o início
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 type NavItem = {
   to: string;
