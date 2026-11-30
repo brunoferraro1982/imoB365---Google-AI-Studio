@@ -88,6 +88,11 @@ export const completeOnboarding = createServerFn({ method: "POST" })
 
 const clientSignupInput = z.object({
   nome: z.string().min(1),
+  // Opcional: o cadastro de proprietário PF coleta telefone; o de cliente comum, não.
+  telefone: z
+    .string()
+    .regex(/^\d{10,11}$/)
+    .optional(),
 });
 
 // Cadastro de cliente final (comprador/locatário) — deliberadamente sem
@@ -115,10 +120,14 @@ export const registerAsClient = createServerFn({ method: "POST" })
       return { success: true, already: true };
     }
 
+    // Tipo 'cliente' + aprovado (auto-aprovação do cliente com plano gratuito).
+    // A troca de tipo passa pelo protect_profile_privileged_cols como caminho
+    // de servidor (service role); usuário comum não consegue fazer isso por UPDATE.
     const { error } = await supabaseAdmin.from("profiles").upsert(
       {
         id: userId,
         nome: data.nome,
+        ...(data.telefone ? { telefone: data.telefone } : {}),
         tipo_usuario: "cliente",
         aprovado: true,
       },

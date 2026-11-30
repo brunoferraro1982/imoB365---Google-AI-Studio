@@ -1033,6 +1033,23 @@ Decisão do dono: o CPF do proprietário PF não fica em claro em `proprietarios
 
 Testes: `src/lib/proprietarioCpfContrato.test.ts` (node:test, 14 casos). Pendente: teste de ponta a ponta com contrato real em dev.
 
+### 🔐 Cadastro: onboarding obrigatório para profissional + tipo_usuario protegido (2026-11-30)
+
+Decisões do dono: corretor/imobiliária sempre passam pelo onboarding (CRECI/CNPJ, trial Business, aprovação automática); proprietário PF cadastra só nome, e-mail, senha e telefone; CPF e aceites são pedidos só no envio do anúncio para análise; usuário comum não troca o próprio `tipo_usuario` por UPDATE.
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `supabase/migrations/20261231230000_tipo_usuario_protegido.sql` | `protect_profile_privileged_cols` bloqueia troca de `tipo_usuario` por usuário comum (bypass `app.system_op` e service role do servidor). `handle_new_user` ignora `tipo_usuario` dos metadados (só o e-mail do super admin recebe tipo) |
+| `supabase/migrations/20261231230100_proprietario_rascunho_cliente.sql` | Cliente com e-mail confirmado cria e edita o rascunho do anúncio; `proprietario_enviar_para_analise` exige `tipo_usuario = 'proprietario'` (só entra via `become_proprietario`) |
+| `src/routes/signup.tsx` | Cadastro profissional não envia `tipo_usuario` nos metadados; grava `intencao_cadastro: 'profissional'` e leva ao onboarding após confirmar o e-mail |
+| `src/routes/auth.callback.tsx` | Intenção profissional (localStorage ou metadado) vai para `/onboarding`; proprietário vai para `/conta/meus-imoveis` |
+| `src/components/auth/SignupProprietarioForm.tsx` | Cadastro mínimo: nome, e-mail, telefone, senha (sem CPF nem aceite de termos) |
+| `src/routes/conta.imovel.$id.tsx` | No envio para análise, quem ainda não é proprietário informa CPF, telefone e aceita os Termos do Proprietário (`concluirCadastroProprietario`) antes do aceite do imóvel |
+| `src/routes/conta.concluir-proprietario.tsx` | Virou redirecionamento para `/conta/meus-imoveis` |
+| `src/hooks/useAuth.tsx`, `src/lib/anunciarDestino.ts`, `src/lib/onboarding.functions.ts` | `tipo_usuario` vem só do perfil (sem fallback de metadados); CTA "Anunciar" de cliente vai para `/conta/meus-imoveis`; `registerAsClient` aceita telefone opcional |
+
+Testes no dev (contas fictícias, apagadas): cliente comum não troca tipo por UPDATE (corretor, imobiliária, proprietário e sem tipo); become_proprietario funciona e não vira corretor depois; onboarding do servidor cria tenant trial Business e aprova; cliente segue aprovado automaticamente; rascunho como cliente funciona e envio exige proprietário. UI: cadastro de corretor pelo /signup leva ao /onboarding, onboarding concluído pela tela cria tenant trial; cadastro de proprietário pede só os 4 campos e o CPF/aceite aparecem no envio. Pendente: envio completo do anúncio com fotos e CPF em dev.
+
 ### 📋 Backlog (próximas versões)
 
 Consolidado por tema em 2026-07-20 (revisão de PO — deduplicado, sem Cloudflare no escopo).

@@ -151,6 +151,13 @@ function SignupPage() {
     const computedImobiliariaNome =
       tipoUsuario === "imobiliaria" ? imobiliariaNome || nome : agenciaInformada;
 
+    // Cadastro profissional NÃO define tipo_usuario nem tenant: o tipo só nasce
+    // no onboarding (CRECI/CNPJ, trial Business, aprovação automática), feito
+    // pelo servidor. Aqui só guardamos a intenção, para o /auth/callback levar o
+    // usuário ao /onboarding depois de confirmar o e-mail e logar (inclusive se
+    // o link de confirmação abrir em outro navegador, por isso vai no metadado).
+    markProfessionalSignupIntent();
+
     const { data: signUpData, error } = await supabase.auth.signUp({
       email,
       password,
@@ -158,11 +165,9 @@ function SignupPage() {
         emailRedirectTo: redirectUrl,
         data: {
           nome,
-          tipo_usuario: tipoUsuario,
+          intencao_cadastro: "profissional",
           plano_pretendido: planoPretendido,
           imobiliaria_nome: computedImobiliariaNome,
-          aprovado: false,
-          pagamento_validado: false,
           pagamento_metodo: planoPretendido === "Free" ? "Isento" : pagamentoMetodo,
           creci: tipoUsuario === "corretor" ? creci : creciJuridico,
           telefone: telefone,
@@ -177,28 +182,13 @@ function SignupPage() {
       return;
     }
 
-    // Try to execute a fallback write in profiles table directly to guarantee database sync
-    if (signUpData?.user) {
-      try {
-        await supabase
-          .from("profiles")
-          .update({
-            tipo_usuario: tipoUsuario,
-            plano_pretendido: planoPretendido,
-            imobiliaria_nome: computedImobiliariaNome,
-            aprovado: false,
-            pagamento_validado: false,
-            pagamento_metodo: planoPretendido === "Free" ? "Isento" : pagamentoMetodo,
-            telefone: telefone || null,
-          } as any)
-          .eq("id", signUpData.user.id);
-      } catch (e) {
-        console.warn("Direct profile update skipped (using trigger instead)", e);
-      }
-    }
-
     setLoading(false);
-    toast.success("Cadastro recebido! Sua conta foi enviada para aprovação do Super Admin.");
+    if (signUpData?.session) {
+      // Sem confirmação de e-mail: já há sessão, segue direto pelo callback.
+      navigate({ to: "/auth/callback", replace: true });
+      return;
+    }
+    toast.success("Cadastro recebido! Confirme seu e-mail para continuar no onboarding.");
     navigate({ to: "/login" });
   }
 

@@ -40,7 +40,7 @@ export function markProprietarioSignupIntent() {
     localStorage.setItem(PROPRIETARIO_STORAGE_ITEM_NAME, "1");
   } catch {
     // Sem marcador, o callback cria cliente e o usuário conclui depois pelo
-    // CTA "Anunciar Imóvel" (que leva a /conta/concluir-proprietario).
+    // CTA "Anunciar Imóvel" (que leva a /conta/meus-imoveis).
   }
 }
 
