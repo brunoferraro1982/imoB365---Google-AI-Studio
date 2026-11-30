@@ -12,7 +12,12 @@ import {
   Info,
   AlertTriangle,
   Plus,
+  LayoutDashboard,
+  Globe,
+  Clock,
+  type LucideIcon,
 } from "lucide-react";
+import { ContaIcone, ContaVazio, type TomConta } from "@/components/conta/ContaVisual";
 import { useServerFn } from "@tanstack/react-start";
 import { listarFavoritoIds } from "@/lib/favoritos.functions";
 import { listarBuscas } from "@/lib/buscas-salvas.functions";
@@ -177,16 +182,19 @@ function DashboardProprietario() {
 
   return (
     <div className="space-y-10">
-      <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Painel do anunciante
-        </p>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl">
-          {primeiroNome ? `Olá, ${primeiroNome}` : "Olá"}
-        </h1>
-        <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-          Veja em que etapa está cada anúncio e o que ainda falta para colocá-lo no ar.
-        </p>
+      <header className="flex items-start gap-4">
+        <ContaIcone icon={LayoutDashboard} tamanho="lg" />
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            Painel do anunciante
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl">
+            {primeiroNome ? `Olá, ${primeiroNome}` : "Olá"}
+          </h1>
+          <p className="mt-2 max-w-prose text-sm text-muted-foreground">
+            Veja em que etapa está cada anúncio e o que ainda falta para colocá-lo no ar.
+          </p>
+        </div>
       </header>
 
       <p className="flex items-start gap-3 border-l-2 border-primary/50 pl-4 text-sm text-muted-foreground">
@@ -208,13 +216,13 @@ function DashboardProprietario() {
           <h2 id="proximos-passos" className="text-sm font-semibold">
             Próximos passos
           </h2>
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          <ul className="divide-y divide-border overflow-hidden conta-vidro rounded-2xl">
             {passos.map((p) => (
               <li key={p.key}>
                 <Link
                   to={p.to as any}
                   params={p.params as any}
-                  className="group flex min-h-[56px] items-center gap-4 px-4 py-3 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+                  className="group flex min-h-[56px] items-center gap-4 px-4 py-3 transition-colors hover:bg-white/40 dark:hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                 >
                   <span
                     aria-hidden
@@ -245,18 +253,23 @@ function DashboardProprietario() {
 
       {/* Resumo dos anúncios: uma faixa só, sem três cartões soltos */}
       <section aria-label="Resumo dos anúncios">
-        <dl className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <dl className="grid grid-cols-3 divide-x divide-border overflow-hidden conta-vidro rounded-2xl">
           <ResumoCelula
+            icon={Globe}
             label="No ar"
             value={carregando ? "–" : ativos.length}
             to="/conta/meus-imoveis"
           />
           <ResumoCelula
+            icon={Clock}
+            tom="ambar"
             label="Em análise"
             value={carregando ? "–" : emAnalise.length}
             to="/conta/meus-imoveis"
           />
           <ResumoCelula
+            icon={AlertTriangle}
+            tom="neutro"
             label="Não aprovados"
             value={carregando ? "–" : rejeitados.length}
             to="/conta/meus-imoveis"
@@ -282,24 +295,25 @@ function DashboardProprietario() {
         </div>
 
         {carregando ? (
-          <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
+          <p className="conta-vidro rounded-2xl p-6 text-sm text-muted-foreground">
             Carregando anúncios…
           </p>
         ) : lista.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center sm:p-8">
-            <p className="font-display text-lg font-semibold">Nenhum imóvel cadastrado ainda</p>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-              Cadastre um imóvel para ele passar pela análise da imob365 e ir ao ar.
-            </p>
-            <Button asChild className="mt-5 min-h-[44px]">
+          <ContaVazio
+            icon={Home}
+            tom="primary"
+            titulo="Nenhum imóvel cadastrado ainda"
+            texto="Cadastre um imóvel para ele passar pela análise da imob365 e ir ao ar."
+          >
+            <Button asChild className="min-h-[44px]">
               <Link to="/conta/meus-imoveis">
                 <Plus className="mr-1.5 h-4 w-4" />
                 Cadastrar imóvel
               </Link>
             </Button>
-          </div>
+          </ContaVazio>
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          <ul className="divide-y divide-border overflow-hidden conta-vidro rounded-2xl">
             {anunciosRecentes.map((i) => {
               const s = situacaoAnuncio(i);
               return (
@@ -311,7 +325,7 @@ function DashboardProprietario() {
                         : ("/conta/meus-imoveis" as any)
                     }
                     params={i.moderacao_status === "rejeitado" ? ({ id: i.id } as any) : undefined}
-                    className="group grid gap-3 px-4 py-4 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:grid-cols-[minmax(0,1fr)_200px] sm:items-center"
+                    className="group grid gap-3 px-4 py-4 transition-colors hover:bg-white/40 dark:hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:grid-cols-[minmax(0,1fr)_200px] sm:items-center"
                   >
                     <div className="min-w-0 space-y-2">
                       <div className="flex min-w-0 items-center gap-2">
@@ -339,7 +353,7 @@ function DashboardProprietario() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <section className="conta-vidro rounded-2xl p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Interessados recentes</h2>
             <Link
@@ -370,7 +384,7 @@ function DashboardProprietario() {
           )}
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <section className="conta-vidro rounded-2xl p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Contratos ativos</h2>
             <Link
@@ -405,19 +419,26 @@ function ResumoCelula({
   value,
   to,
   alerta = false,
+  icon,
+  tom = "primary",
 }: {
   label: string;
   value: number | string;
   to: string;
   alerta?: boolean;
+  icon?: LucideIcon;
+  tom?: TomConta;
 }) {
   return (
     <div className="min-w-0">
       <Link
         to={to as any}
-        className="group flex min-h-[88px] flex-col justify-between gap-1 p-4 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:p-5"
+        className="group flex min-h-[88px] flex-col justify-between gap-2 p-4 transition-colors hover:bg-white/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring dark:hover:bg-white/5 sm:p-5"
       >
-        <dt className="text-xs text-muted-foreground">{label}</dt>
+        <dt className="flex items-center gap-2 text-xs text-muted-foreground">
+          {icon && <ContaIcone icon={icon} tom={tom} tamanho="sm" />}
+          {label}
+        </dt>
         <dd
           className={cn(
             "font-display text-3xl font-bold tabular-nums tracking-[-0.02em]",
@@ -499,28 +520,55 @@ function DashboardCliente() {
 
   return (
     <div className="space-y-10">
-      <header>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Sua conta
-        </p>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl">
-          {primeiroNome ? `Olá, ${primeiroNome}` : "Olá"}
-        </h1>
-        <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-          Acompanhe seus imóveis salvos, buscas, visitas e conversas.
-        </p>
+      <header className="flex items-start gap-4">
+        <ContaIcone icon={LayoutDashboard} tamanho="lg" />
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            Sua conta
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-bold tracking-[-0.02em] sm:text-4xl">
+            {primeiroNome ? `Olá, ${primeiroNome}` : "Olá"}
+          </h1>
+          <p className="mt-2 max-w-prose text-sm text-muted-foreground">
+            Acompanhe seus imóveis salvos, buscas, visitas e conversas.
+          </p>
+        </div>
       </header>
 
       <section aria-label="Resumo da conta">
-        <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-4 sm:divide-y-0">
-          <ResumoCelula label="Favoritos" value={favoritos} to="/conta/favoritos" />
-          <ResumoCelula label="Buscas salvas" value={buscas} to="/conta/buscas" />
-          <ResumoCelula label="Visitas" value={visitas} to="/conta/visitas" />
-          <ResumoCelula label="Conversas" value={conversas} to="/conta/chat" />
+        <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden conta-vidro rounded-2xl sm:grid-cols-4 sm:divide-y-0">
+          <ResumoCelula
+            icon={Heart}
+            tom="primary"
+            label="Favoritos"
+            value={favoritos}
+            to="/conta/favoritos"
+          />
+          <ResumoCelula
+            icon={Bookmark}
+            tom="azul"
+            label="Buscas salvas"
+            value={buscas}
+            to="/conta/buscas"
+          />
+          <ResumoCelula
+            icon={Calendar}
+            tom="ambar"
+            label="Visitas"
+            value={visitas}
+            to="/conta/visitas"
+          />
+          <ResumoCelula
+            icon={MessageCircle}
+            tom="azul"
+            label="Conversas"
+            value={conversas}
+            to="/conta/chat"
+          />
         </dl>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-xl border border-dashed border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+      <section className="flex flex-col gap-4 conta-vidro rounded-2xl border-dashed p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div>
           <p className="font-display text-lg font-semibold">Procurando um imóvel novo?</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -545,18 +593,21 @@ function DashboardCliente() {
         <Atalho
           to="/conta/chat"
           icon={MessageCircle}
+          tom="azul"
           titulo="Conversas"
           texto="Fale com o corretor responsável."
         />
         <Atalho
           to="/conta/visitas"
           icon={Calendar}
+          tom="ambar"
           titulo="Visitas"
           texto="Acompanhe as visitas agendadas."
         />
         <Atalho
           to="/conta/buscas"
           icon={Bookmark}
+          tom="azul"
           titulo="Buscas salvas"
           texto="Receba avisos de imóveis novos."
         />
@@ -568,22 +619,23 @@ function DashboardCliente() {
 function Atalho({
   to,
   icon: Icon,
+  tom = "primary",
   titulo,
   texto,
 }: {
   to: string;
-  icon: typeof Heart;
+  icon: LucideIcon;
+  tom?: TomConta;
   titulo: string;
   texto: string;
 }) {
   return (
     <Link
       to={to as any}
-      className="group flex min-h-[64px] items-center gap-4 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="group flex min-h-[64px] items-center gap-4 conta-vidro rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-        <Icon className="h-4 w-4" aria-hidden />
-      </span>
+      <ContaIcone icon={Icon} tom={tom} />
+      {/* ícone de seção em tile de vidro */}
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{titulo}</span>
         <span className="block truncate text-xs text-muted-foreground">{texto}</span>

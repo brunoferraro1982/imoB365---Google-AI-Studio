@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Mail, Send } from "lucide-react";
+import { ContaCabecalho } from "@/components/conta/ContaVisual";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -64,7 +65,7 @@ function MensagensProprietario() {
     <div>
       <div className="flex items-center gap-2">
         <Mail className="h-6 w-6 text-primary" />
-        <h1 className="text-3xl font-bold tracking-tight">Mensagens</h1>
+        <ContaCabecalho icon={Mail} tom="azul" titulo="Mensagens" />
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
         Fale com a imob365 sobre seus imóveis. Suas mensagens entram na fila de atendimento da
@@ -72,10 +73,7 @@ function MensagensProprietario() {
       </p>
 
       {!loading && proprietario && imoveis.length > 0 && (
-        <form
-          onSubmit={enviar}
-          className="mt-8 max-w-2xl space-y-4 rounded-xl border border-border bg-card p-6"
-        >
+        <form onSubmit={enviar} className="mt-8 max-w-2xl space-y-4 conta-vidro rounded-2xl p-6">
           <div>
             <label className="text-xs font-medium" htmlFor="imovel-msg">
               Sobre qual imóvel?

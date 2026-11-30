@@ -351,3 +351,116 @@
     }
   }
 }
+
+/* ===== /conta · Liquid Glass (mesmos tokens e raios de /app) ========== */
+@layer components {
+  /* Fundo da área logada: o mesh de marca dá o que o vidro desfocar. */
+  .conta-fundo {
+    background-color: var(--color-background);
+    background-image:
+      radial-gradient(520px 340px at 92% 0%, rgb(237 125 49 / 0.2), transparent 70%),
+      radial-gradient(560px 380px at 0% 100%, rgb(90 150 235 / 0.2), transparent 70%);
+  }
+  .dark .conta-fundo {
+    background-image:
+      radial-gradient(520px 340px at 92% 0%, rgb(242 118 46 / 0.16), transparent 70%),
+      radial-gradient(560px 380px at 0% 100%, rgb(52 110 214 / 0.22), transparent 70%);
+  }
+
+  /* Superfície de vidro: fosco translúcido, borda de luz e reflexo diagonal
+     estático (sem animação). O reflexo é um ::before atrás do conteúdo. */
+  .conta-vidro {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(135deg, rgb(255 255 255 / 0.74), rgb(255 255 255 / 0.56));
+    -webkit-backdrop-filter: blur(20px) saturate(1.7);
+    backdrop-filter: blur(20px) saturate(1.7);
+    border: 1px solid rgb(255 255 255 / 0.72);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 12px 32px -16px rgb(15 30 58 / 0.22);
+  }
+  .conta-vidro::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(115deg, rgb(255 255 255 / 0.38) 0%, transparent 42%);
+  }
+  .dark .conta-vidro {
+    background:
+      linear-gradient(135deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03)), rgb(15 30 58 / 0.6);
+    border-color: rgb(255 255 255 / 0.12);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 14px 34px -16px rgb(0 0 0 / 0.6);
+  }
+  .dark .conta-vidro::before {
+    background: linear-gradient(115deg, rgb(255 255 255 / 0.07) 0%, transparent 42%);
+  }
+
+  /* Ícones de seção: tile tintado com a cor de apoio da marca. O texto do
+     ícone é escurecido no claro para manter 3:1 sobre o vidro. */
+  .conta-tom-primary {
+    background-color: rgb(242 118 46 / 0.14);
+    color: oklch(0.5 0.15 40);
+  }
+  .conta-tom-azul {
+    background-color: rgb(52 110 214 / 0.12);
+    color: rgb(36 84 180);
+  }
+  .conta-tom-ambar {
+    background-color: rgb(237 160 40 / 0.18);
+    color: oklch(0.5 0.12 60);
+  }
+  .conta-tom-neutro {
+    background-color: var(--muted);
+    color: var(--foreground);
+  }
+  .dark .conta-tom-primary {
+    background-color: rgb(242 118 46 / 0.2);
+    color: var(--primary);
+  }
+  .dark .conta-tom-azul {
+    background-color: rgb(90 150 235 / 0.2);
+    color: rgb(150 190 250);
+  }
+  .dark .conta-tom-ambar {
+    background-color: rgb(237 160 40 / 0.2);
+    color: rgb(245 190 95);
+  }
+
+  /* Fallbacks: sem backdrop-filter, ou com "reduzir transparência" ativo,
+     a superfície vira sólida e o fundo perde o mesh. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .conta-vidro {
+      background: var(--card);
+    }
+    .dark .conta-vidro {
+      background: rgb(15 30 58 / 0.96);
+    }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .conta-vidro,
+    .dark .conta-vidro {
+      background: var(--card);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    .dark .conta-vidro {
+      background: rgb(15 30 58 / 0.96);
+    }
+    .conta-fundo {
+      background-image: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .conta-vidro,
+    .conta-vidro * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}

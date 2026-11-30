@@ -16,6 +16,7 @@ import {
   RefreshCw,
   CheckCircle2,
 } from "lucide-react";
+import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/conta/buscas")({
@@ -228,7 +229,7 @@ function MinhasBuscasPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Bookmark className="h-6 w-6 text-primary" />
-          <h1 className="text-3xl font-bold tracking-tight">Minhas buscas</h1>
+          <ContaCabecalho icon={Bookmark} tom="azul" titulo="Minhas buscas" />
         </div>
         <div className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           <CheckCircle2 className="h-3.5 w-3.5" /> Fila de Alertas: Ativa
@@ -244,7 +245,8 @@ function MinhasBuscasPage() {
         {loading ? (
           <p className="text-center text-sm text-muted-foreground">Carregando…</p>
         ) : items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-16 text-center">
+          <div className="conta-vidro flex flex-col items-center gap-4 rounded-2xl border-dashed px-6 py-14 text-center">
+            <ContaIcone icon={Bookmark} tom="azul" tamanho="xl" />
             <p className="text-sm text-muted-foreground">
               Você ainda não salvou nenhuma busca no catálogo.
             </p>
@@ -267,7 +269,7 @@ function MinhasBuscasPage() {
               const isExpanded = !!expandedMatches[b.id];
 
               return (
-                <div key={b.id} className="rounded-xl border border-border bg-card overflow-hidden">
+                <div key={b.id} className="conta-vidro rounded-2xl overflow-hidden">
                   <div className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -387,7 +389,7 @@ function MinhasBuscasPage() {
       </div>
 
       {/* Status da Fila e pg_cron (Backend Match Engine Monitor) */}
-      <div className="rounded-xl border border-border bg-card p-5 mt-8 space-y-4 shadow-sm">
+      <div className="conta-vidro rounded-2xl p-5 mt-8 space-y-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">

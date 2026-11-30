@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Building2, Plus, ShieldCheck } from "lucide-react";
+import { Building2, Home, Plus, ShieldCheck } from "lucide-react";
+import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { situacaoAnuncio, TIPO_LABEL, type AnuncioPayload } from "@/lib/proprietarioPublicacao";
@@ -69,7 +70,7 @@ function MeusImoveisPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Building2 className="h-6 w-6 text-primary" />
-          <h1 className="text-3xl font-bold tracking-tight">Meus imóveis</h1>
+          <ContaCabecalho icon={Home} tom="primary" titulo="Meus imóveis" />
         </div>
         <Link to="/conta/imovel/$id" params={{ id: "novo" }}>
           <Button>
@@ -91,7 +92,8 @@ function MeusImoveisPage() {
         {loading ? (
           <p className="text-center text-sm text-muted-foreground">Carregando…</p>
         ) : items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-16 text-center">
+          <div className="conta-vidro flex flex-col items-center gap-4 rounded-2xl border-dashed px-6 py-14 text-center">
+            <ContaIcone icon={Home} tom="primary" tamanho="xl" />
             <p className="text-sm text-muted-foreground">Você ainda não anunciou nenhum imóvel.</p>
           </div>
         ) : (
@@ -103,7 +105,7 @@ function MeusImoveisPage() {
                   <Link
                     to="/conta/imovel/$id"
                     params={{ id: imovel.id }}
-                    className="block rounded-xl border border-border bg-card p-4 transition hover:border-primary/50"
+                    className="block conta-vidro rounded-2xl p-4 transition hover:border-primary/50"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">

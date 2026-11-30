@@ -373,7 +373,7 @@ function ImovelProprietarioPage() {
         </p>
       ) : null}
 
-      <section className="grid gap-4 rounded-xl border border-border bg-card p-6 md:grid-cols-2">
+      <section className="grid gap-4 conta-vidro rounded-2xl p-6 md:grid-cols-2">
         <Campo label="Título do anúncio" className="md:col-span-2">
           <input
             className={inputCls}
@@ -574,7 +574,7 @@ function ImovelProprietarioPage() {
       )}
 
       {podeEditar && !ehProprietario ? (
-        <section className="space-y-4 rounded-xl border border-border bg-card p-6">
+        <section className="space-y-4 conta-vidro rounded-2xl p-6">
           <h2 className="font-semibold">Dados do proprietário</h2>
           <p className="text-sm text-muted-foreground">
             Para enviar o anúncio para análise, precisamos do seu CPF (usado no repasse, guardado de
@@ -627,7 +627,7 @@ function ImovelProprietarioPage() {
       ) : null}
 
       {podeEditar ? (
-        <section className="space-y-4 rounded-xl border border-border bg-card p-6">
+        <section className="space-y-4 conta-vidro rounded-2xl p-6">
           <h2 className="font-semibold">Termos de administração do imóvel</h2>
           <TermoTextoRolavel
             termo={termoImovel}

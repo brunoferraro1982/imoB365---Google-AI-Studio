@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Headset } from "lucide-react";
+import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { STATUS_LABEL, STATUS_VARIANT, CATEGORIA_LABEL } from "@/lib/chamadosLabels";
@@ -40,7 +41,7 @@ function MeusChamadosPage() {
     <div>
       <div className="flex items-center gap-2">
         <Headset className="h-6 w-6 text-primary" />
-        <h1 className="text-3xl font-bold tracking-tight">Meus chamados</h1>
+        <ContaCabecalho icon={Headset} tom="neutro" titulo="Meus chamados" />
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
         Chamados que você abriu com a imoB365 ou com uma imobiliária parceira.
@@ -50,7 +51,8 @@ function MeusChamadosPage() {
         {loading ? (
           <p className="text-center text-sm text-muted-foreground">Carregando…</p>
         ) : itens.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-16 text-center">
+          <div className="conta-vidro flex flex-col items-center gap-4 rounded-2xl border-dashed px-6 py-14 text-center">
+            <ContaIcone icon={Headset} tom="neutro" tamanho="xl" />
             <p className="text-sm text-muted-foreground">
               Você ainda não abriu nenhum chamado.{" "}
               <a href="/atendimento" className="text-primary underline">
@@ -62,7 +64,7 @@ function MeusChamadosPage() {
         ) : (
           <div className="space-y-3">
             {itens.map((c) => (
-              <div key={c.id} className="rounded-xl border border-border bg-card p-5">
+              <div key={c.id} className="conta-vidro rounded-2xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

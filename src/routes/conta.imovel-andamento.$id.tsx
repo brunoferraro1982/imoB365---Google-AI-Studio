@@ -139,7 +139,7 @@ function AndamentoImovel() {
       <h1 className="text-3xl font-bold tracking-tight">{imovel?.titulo ?? "Carregando…"}</h1>
 
       {imovel && (
-        <section className="mt-6 rounded-xl border border-border bg-card p-6">
+        <section className="mt-6 conta-vidro rounded-2xl p-6">
           <h2 className="text-sm font-semibold">Situação do anúncio</h2>
           <p className="mt-2 text-sm">
             {STATUS_ANUNCIO[imovel.moderacao_status ?? ""] ?? "Em andamento"}
@@ -152,7 +152,7 @@ function AndamentoImovel() {
         </section>
       )}
 
-      <section className="mt-6 rounded-xl border border-border bg-card p-6">
+      <section className="mt-6 conta-vidro rounded-2xl p-6">
         <h2 className="text-sm font-semibold">Contrato</h2>
         {contratos === null && <p className="mt-2 text-sm text-muted-foreground">Carregando…</p>}
         {contratos !== null && contratos.length === 0 && (

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { User as UserIcon, Save, Upload } from "lucide-react";
+import { ContaCabecalho } from "@/components/conta/ContaVisual";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { uploadTenantBrandingImage } from "@/lib/tenantBranding";
@@ -157,14 +158,11 @@ function PerfilPage() {
     <div>
       <div className="flex items-center gap-2">
         <UserIcon className="h-6 w-6 text-primary" />
-        <h1 className="text-3xl font-bold tracking-tight">Meu perfil</h1>
+        <ContaCabecalho icon={UserIcon} tom="neutro" titulo="Meu perfil" />
       </div>
       <p className="mt-2 text-sm text-muted-foreground">Atualize seus dados pessoais e senha.</p>
 
-      <form
-        onSubmit={salvar}
-        className="mt-8 max-w-lg space-y-4 rounded-xl border border-border bg-card p-6"
-      >
+      <form onSubmit={salvar} className="mt-8 max-w-lg space-y-4 conta-vidro rounded-2xl p-6">
         <div>
           <Label className="text-xs">Nome</Label>
           <Input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={200} />
@@ -185,7 +183,7 @@ function PerfilPage() {
       {isProprietario && (
         <form
           onSubmit={salvarPerfilPf}
-          className="mt-6 max-w-lg space-y-4 rounded-xl border border-border bg-card p-6"
+          className="mt-6 max-w-lg space-y-4 conta-vidro rounded-2xl p-6"
         >
           <div>
             <h2 className="text-sm font-semibold">Dados do proprietário</h2>
@@ -235,7 +233,7 @@ function PerfilPage() {
       )}
 
       {isCorretor && (
-        <div className="mt-6 max-w-lg rounded-xl border border-border bg-card p-6">
+        <div className="mt-6 max-w-lg conta-vidro rounded-2xl p-6">
           <h2 className="text-sm font-semibold">Sua foto</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             Aparece no seu site público e na home do portal.
@@ -249,7 +247,7 @@ function PerfilPage() {
               )}
             </div>
             <div>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm hover:bg-muted">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm hover:bg-white/40 dark:hover:bg-white/5">
                 <Upload className="h-4 w-4" />
                 {uploadingFoto ? "Enviando…" : "Enviar foto"}
                 <input
@@ -275,7 +273,7 @@ function PerfilPage() {
         </div>
       )}
 
-      <div className="mt-6 max-w-lg rounded-xl border border-border bg-card p-6">
+      <div className="mt-6 max-w-lg conta-vidro rounded-2xl p-6">
         <h2 className="text-sm font-semibold">Senha</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Enviaremos um link de redefinição para seu e-mail.
