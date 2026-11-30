@@ -138,10 +138,21 @@ function ImovelProprietarioPage() {
     if (uid) {
       const { data: perfil } = await supabase
         .from("profiles")
-        .select("tipo_usuario")
+        .select("tipo_usuario, telefone")
         .eq("id", uid)
         .maybeSingle();
       setEhProprietario(perfil?.tipo_usuario === "proprietario");
+      // Pré-preenche o telefone do cadastro (só se o campo ainda estiver vazio).
+      const telDigitos = (perfil?.telefone ?? "").replace(/\D/g, "");
+      if (telDigitos.length >= 10) {
+        const ddd = telDigitos.slice(0, 2);
+        const resto = telDigitos.slice(2);
+        const formatado =
+          resto.length === 9
+            ? `(${ddd}) ${resto.slice(0, 5)}-${resto.slice(5)}`
+            : `(${ddd}) ${resto.slice(0, 4)}-${resto.slice(4)}`;
+        setTelefoneProp((atual) => atual || formatado);
+      }
     }
 
     if (novo) return;
