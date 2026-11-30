@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { SiteHeader, SiteFooter } from "@/components/site-layout";
 import { ContaIcone, type TomConta } from "@/components/conta/ContaVisual";
 import { useAuth } from "@/hooks/useAuth";
+import { useAnunciante } from "@/hooks/useAnunciante";
 import {
   Sheet,
   SheetContent,
@@ -139,6 +140,14 @@ const GRUPOS_CLIENTE: NavGroup[] = [
 ];
 
 /** Atalhos fixos da barra inferior do celular (o resto fica no botão "Menu"). */
+/** Base enquanto a checagem de anunciante carrega: só o que vale para os dois lados. */
+const GRUPOS_BASE: NavGroup[] = [
+  {
+    titulo: "Minha conta",
+    itens: [{ to: "/conta/perfil", label: "Perfil", icon: User, tom: "neutro" }],
+  },
+];
+
 const ATALHOS_PROPRIETARIO = ["/conta/meus-imoveis", "/conta/interacoes", "/conta/mensagens"];
 const ATALHOS_CLIENTE = ["/conta/favoritos", "/conta/visitas", "/conta/chat"];
 
@@ -150,11 +159,16 @@ function estaAtivo(item: NavItem, pathname: string) {
 function ContaLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { profile, user } = useAuth();
+  const { anunciante, carregando: checandoAnunciante } = useAnunciante();
   const [menuAberto, setMenuAberto] = useState(false);
 
-  const anunciante = profile?.tipo_usuario === "proprietario";
-  const grupos = anunciante ? GRUPOS_PROPRIETARIO : GRUPOS_CLIENTE;
-  const atalhos = anunciante ? ATALHOS_PROPRIETARIO : ATALHOS_CLIENTE;
+  // Enquanto a checagem carrega, mostra a base comum; nunca o menu de um dos lados.
+  const grupos = checandoAnunciante
+    ? GRUPOS_BASE
+    : anunciante
+      ? GRUPOS_PROPRIETARIO
+      : GRUPOS_CLIENTE;
+  const atalhos = checandoAnunciante ? [] : anunciante ? ATALHOS_PROPRIETARIO : ATALHOS_CLIENTE;
   const todosItens = grupos.flatMap((g) => g.itens);
   const barra: NavItem[] = [
     PAINEL,
@@ -208,7 +222,7 @@ function ContaLayout() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{nome || "Minha conta"}</p>
                 <p className="text-xs text-muted-foreground">
-                  {anunciante ? "Proprietário" : "Cliente"}
+                  {checandoAnunciante ? "Minha conta" : anunciante ? "Proprietário" : "Cliente"}
                 </p>
               </div>
             </div>
@@ -278,7 +292,10 @@ function ContaLayout() {
         >
           <SheetHeader className="text-left">
             <SheetTitle>Minha conta</SheetTitle>
-            <SheetDescription>{nome || (anunciante ? "Proprietário" : "Cliente")}</SheetDescription>
+            <SheetDescription>
+              {nome ||
+                (checandoAnunciante ? "Minha conta" : anunciante ? "Proprietário" : "Cliente")}
+            </SheetDescription>
           </SheetHeader>
           <div className="mt-6 px-1">{navegacao(() => setMenuAberto(false))}</div>
         </SheetContent>

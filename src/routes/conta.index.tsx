@@ -23,6 +23,7 @@ import { listarFavoritoIds } from "@/lib/favoritos.functions";
 import { listarBuscas } from "@/lib/buscas-salvas.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useAnunciante } from "@/hooks/useAnunciante";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -32,9 +33,10 @@ export const Route = createFileRoute("/conta/")({
 });
 
 function DashboardConta() {
-  const { profile, loading } = useAuth();
-  if (loading) return null;
-  if (profile?.tipo_usuario === "proprietario") return <DashboardProprietario />;
+  const { loading } = useAuth();
+  const { anunciante, carregando } = useAnunciante();
+  if (loading || carregando) return null;
+  if (anunciante) return <DashboardProprietario />;
   return <DashboardCliente />;
 }
 

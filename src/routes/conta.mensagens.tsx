@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useAnunciante } from "@/hooks/useAnunciante";
 import { ChatModule } from "@/components/chat/ChatModule";
 import { iniciarConversaProprietario } from "@/lib/chat.functions";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,8 @@ export const Route = createFileRoute("/conta/mensagens")({
 type ImovelOpcao = { id: string; titulo: string };
 
 function MensagensProprietario() {
-  const { loading, profile } = useAuth();
+  const { loading } = useAuth();
+  const { anunciante } = useAnunciante();
   const iniciar = useServerFn(iniciarConversaProprietario);
   const navigate = useNavigate();
   const [imoveis, setImoveis] = useState<ImovelOpcao[]>([]);
@@ -59,8 +61,6 @@ function MensagensProprietario() {
     }
   }
 
-  const proprietario = profile?.tipo_usuario === "proprietario";
-
   return (
     <div>
       <div className="flex items-center gap-2">
@@ -72,7 +72,7 @@ function MensagensProprietario() {
         imob365 e serão respondidas por nossa equipe.
       </p>
 
-      {!loading && proprietario && imoveis.length > 0 && (
+      {!loading && anunciante && imoveis.length > 0 && (
         <form onSubmit={enviar} className="mt-8 max-w-2xl space-y-4 conta-vidro rounded-2xl p-6">
           <div>
             <label className="text-xs font-medium" htmlFor="imovel-msg">

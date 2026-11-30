@@ -7,6 +7,7 @@ import { FaturamentoNavBadge } from "@/components/admin/FaturamentoNavBadge";
 import { LogOut, Menu, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { useAuth } from "@/hooks/useAuth";
+import { useAnunciante } from "@/hooks/useAnunciante";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/layout/NotificationBell";
@@ -34,6 +35,11 @@ export function AppShell({ variant }: { variant: "tenant" | "admin" }) {
   const showForbidden = searchParams.forbidden === "1";
   const navigate = useNavigate();
   const router = useRouterState();
+  // Anunciante (proprietário PF) sem tenant não é profissional: vai para /conta,
+  // mesmo que o tipo do perfil esteja vazio ou fora de sincronia.
+  const { anunciante, carregando: checandoAnunciante } = useAnunciante({
+    enabled: !tenantId && !isSuperAdmin,
+  });
   const [mfaGate, setMfaGate] = useState<"checking" | "ok" | "pending">("checking");
   // Submenu recolhível (desktop). Preferência salva no navegador.
   const [submenuAberto, setSubmenuAberto] = useState(
@@ -56,10 +62,18 @@ export function AppShell({ variant }: { variant: "tenant" | "admin" }) {
   }, [user, loading, variant, isSuperAdmin, navigate]);
 
   useEffect(() => {
-    if (!loading && user && profile && !isSuperAdmin && !profile.tipo_usuario) {
+    if (
+      !loading &&
+      user &&
+      profile &&
+      !isSuperAdmin &&
+      !profile.tipo_usuario &&
+      !checandoAnunciante &&
+      !anunciante
+    ) {
       navigate({ to: "/onboarding", replace: true });
     }
-  }, [loading, user, profile, isSuperAdmin, navigate]);
+  }, [loading, user, profile, isSuperAdmin, navigate, anunciante, checandoAnunciante]);
 
   // Cliente final (comprador/locatário) e proprietário PF nunca têm tenant —
   // deixá-los cair em /app quebraria silenciosamente em queries que assumem
@@ -71,12 +85,15 @@ export function AppShell({ variant }: { variant: "tenant" | "admin" }) {
       user &&
       profile &&
       !isSuperAdmin &&
-      (profile.tipo_usuario === "cliente" || profile.tipo_usuario === "proprietario") &&
-      !tenantId
+      (profile.tipo_usuario === "cliente" ||
+        profile.tipo_usuario === "proprietario" ||
+        anunciante) &&
+      !tenantId &&
+      !checandoAnunciante
     ) {
       navigate({ to: "/conta", replace: true });
     }
-  }, [loading, user, profile, isSuperAdmin, tenantId, navigate]);
+  }, [loading, user, profile, isSuperAdmin, tenantId, navigate, anunciante, checandoAnunciante]);
 
   // Achado de segurança de 2026-07-24: MFA era exigido só na tela de login,
   // não na sessão em si — uma sessão aal1 (senha, sem o desafio TOTP) já
