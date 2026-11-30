@@ -117,9 +117,8 @@ export function NotaFiscalConfigSection() {
             (Integrações → API).
           </li>
           <li>
-            <strong>3.</strong> Preencha os dados abaixo e comece testando em{" "}
-            <strong>Homologação</strong> — só mude pra Produção depois de confirmar que uma nota de
-            teste saiu certo.
+            <strong>3.</strong> Preencha os dados abaixo e comece testando em <strong>Teste</strong>{" "}
+            — só mude pra Produção depois de confirmar que uma nota de teste saiu certo.
           </li>
         </ol>
       </div>

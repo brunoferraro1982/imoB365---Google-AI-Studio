@@ -228,7 +228,7 @@ function IntegracoesHubPage() {
             d.configured && d.ativo
               ? {
                   state: "conectado",
-                  detalhe: d.ambiente === "producao" ? "Produção" : "Homologação",
+                  detalhe: d.ambiente === "producao" ? "Produção" : "Teste",
                 }
               : {
                   state: "nao_configurado",

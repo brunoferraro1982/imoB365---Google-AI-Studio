@@ -18,7 +18,6 @@ import {
   CreditCard,
   Calculator,
   Layers,
-  Terminal,
   BookOpen,
   PlusCircle,
   Truck,
@@ -32,7 +31,6 @@ import {
   Quote,
   Receipt,
   MapPinned,
-  ServerCog,
   LayoutGrid,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
@@ -265,42 +263,6 @@ function buildCorporateNavConfig(
                 label: "Plataforma & Recursos",
                 desc: "Veja tudo que está incluído: imóveis, financeiro, marketing, jurídico e e-learning.",
                 icon: LayoutGrid,
-              },
-            ],
-          },
-        ],
-      },
-      {
-        key: "tecnico",
-        label: "Área Técnica",
-        mobileLabel: "Área Técnica (Devs)",
-        flatMobileStyle: true,
-        panelClassName:
-          "absolute right-0 top-full mt-2 w-[280px] rounded-2xl border border-border bg-background p-4.5 shadow-xl flex flex-col gap-3.5 z-50 overflow-hidden",
-        columns: [
-          {
-            eyebrow: "Recursos Integradores",
-            leaves: [
-              {
-                key: "ajuda",
-                to: "/ajuda",
-                label: "Central de Ajuda",
-                desc: "Guias rápidos por jornada: cadastro, comissões, portais e contratos.",
-                icon: BookOpen,
-              },
-              {
-                key: "docs-api",
-                to: "/docs/api",
-                label: "Documentação API",
-                desc: "Disparadores REST e webhooks técnicos para ERPs de imobiliárias.",
-                icon: Terminal,
-              },
-              {
-                key: "status",
-                to: "/status",
-                label: "Servidores & APIs",
-                desc: "Verificação em tempo real da integridade de bancos de dados.",
-                icon: ServerCog,
               },
             ],
           },

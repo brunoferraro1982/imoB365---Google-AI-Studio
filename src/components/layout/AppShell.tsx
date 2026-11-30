@@ -158,8 +158,7 @@ export function AppShell({ variant }: { variant: "tenant" | "admin" }) {
           <h1 className="text-xl font-bold tracking-tight">Cadastro em Análise</h1>
           <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
             Olá, <span className="font-semibold text-foreground">{profile.nome || user.email}</span>
-            ! Sua conta foi criada com sucesso e está aguardando homologação do Administrador Geral
-            imob365.
+            . Sua conta foi criada com sucesso e está aguardando aprovação da equipe imob365.
           </p>
 
           <div className="mt-5 border border-border/80 rounded-xl p-4 bg-muted/20 text-left text-xs space-y-3">
