@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit, getClientIpFromRequest } from "@/lib/rateLimit";
+import { FILTRO_CANAL_EXTERNO_OR } from "@/lib/canaisExternos";
 
 // Catálogo de produtos (vertical "Real Estate") pro Commerce Manager da
 // Meta — o tenant cola esta URL como "Data Feed" agendado no próprio painel
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/api/public/feeds/$tenantSlug/meta-catalog
           .eq("tenant_id", tenant.id)
           .eq("publicado", true)
           .eq("status", "ativo")
+          .or(FILTRO_CANAL_EXTERNO_OR)
           .order("updated_at", { ascending: false })
           .limit(1000);
 

@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit, getClientIpFromRequest } from "@/lib/rateLimit";
+import { FILTRO_CANAL_EXTERNO_OR } from "@/lib/canaisExternos";
 
 export const Route = createFileRoute("/api/public/sitemap/$tenantSlug/sitemap.xml")({
   server: {
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/api/public/sitemap/$tenantSlug/sitemap.xm
             .eq("tenant_id", tenant.id)
             .eq("publicado", true)
             .eq("status", "ativo")
+            .or(FILTRO_CANAL_EXTERNO_OR)
             .limit(5000),
           supabaseAdmin
             .from("tenant_pages")

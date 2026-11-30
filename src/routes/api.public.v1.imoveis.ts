@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { FILTRO_CANAL_EXTERNO_OR } from "@/lib/canaisExternos";
 
 async function sha256Hex(s: string) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -73,6 +74,7 @@ export const Route = createFileRoute("/api/public/v1/imoveis")({
           .eq("tenant_id", auth.tenant_id)
           .eq("publicado", true)
           .eq("status", "ativo")
+          .or(FILTRO_CANAL_EXTERNO_OR)
           .order("publicado_em", { ascending: false, nullsFirst: false })
           .range(offset, offset + limit - 1);
         if (finalidade) q = q.eq("finalidade", finalidade as any);
