@@ -1,12 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, ShieldCheck } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { FotosAnuncioSection } from "@/components/proprietario/FotosAnuncioSection";
-import { fotosFaltando } from "@/lib/proprietarioFotos";
+import { FOTOS_MAX_POR_IMOVEL, fotosFaltando } from "@/lib/proprietarioFotos";
+import { consultarCepCliente, digitosCep, formatarCep } from "@/lib/cepBusca";
 import { buscarTermoVigente, useTermoVigente, type TermoVigente } from "@/lib/termosVigentes";
 import { TermoTextoRolavel } from "@/components/termos/TermoTextoRolavel";
 import { concluirCadastroProprietario } from "@/lib/proprietario.functions";
@@ -59,6 +60,14 @@ type Imovel = {
 
 type Condicoes = { pct_primeiro_aluguel: number; pct_admin_aluguel: number; pct_venda: number };
 
+// Etapas do wizard. A partir da 2ª só há o que enviar depois que o rascunho existe.
+const ETAPAS = [
+  { key: "imovel", titulo: "Imóvel" },
+  { key: "endereco", titulo: "Endereço" },
+  { key: "fotos", titulo: "Fotos" },
+  { key: "revisao", titulo: "Revisão e envio" },
+] as const;
+
 const SELECT_IMOVEL =
   "id,tenant_id,titulo,descricao,tipo,finalidade,preco,endereco_cep,endereco_logradouro,endereco_numero,endereco_complemento,endereco_bairro,endereco_cidade,endereco_uf,quartos,banheiros,vagas,area_util,area_total,condominio,iptu,status,publicado,moderacao_status,moderacao_motivo";
 
@@ -91,15 +100,19 @@ function ImovelProprietarioPage() {
 
   const [imovel, setImovel] = useState<Imovel | null>(null);
   const [form, setForm] = useState<AnuncioForm>(FORM_VAZIO);
+  const [etapa, setEtapa] = useState(0);
   const [termoImovel, setTermoImovel] = useState<TermoVigente | null>(null);
   const [termoErro, setTermoErro] = useState<string | null>(null);
   const [condicoes, setCondicoes] = useState<Condicoes | null>(null);
   const [minFotos, setMinFotos] = useState(3);
+  const [totalFotos, setTotalFotos] = useState(0);
   const [donoUid, setDonoUid] = useState<string | null>(null);
   const [aceite, setAceite] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [carregando, setCarregando] = useState(!novo);
   const [naoEncontrado, setNaoEncontrado] = useState(false);
+  const [buscandoCep, setBuscandoCep] = useState(false);
+  const [cepMsg, setCepMsg] = useState<string | null>(null);
   // CPF e aceite dos Termos do Proprietário só são pedidos no envio, para quem
   // ainda não é proprietário. Rascunho é livre.
   const concluirFn = useServerFn(concluirCadastroProprietario);
@@ -168,6 +181,11 @@ function ImovelProprietarioPage() {
     }
     setImovel(data as unknown as Imovel);
     setForm(paraForm(data as unknown as Imovel));
+    const { count } = await supabase
+      .from("imovel_fotos")
+      .select("id", { count: "exact", head: true })
+      .eq("imovel_id", id);
+    setTotalFotos(count ?? 0);
   };
 
   useEffect(() => {
@@ -205,7 +223,8 @@ function ImovelProprietarioPage() {
     return count ?? 0;
   };
 
-  const onSalvar = async () => {
+  // Salva o rascunho (cria o anúncio na primeira vez) e, se pedido, avança a etapa.
+  const salvarEAvancar = async (proxima: number | null) => {
     setOcupado(true);
     try {
       const salvoId = await salvar();
@@ -216,12 +235,39 @@ function ImovelProprietarioPage() {
       } else {
         await carregar();
       }
+      if (proxima !== null) setEtapa(proxima);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
       setOcupado(false);
     }
   };
+
+  const buscarCep = async (valor: string) => {
+    const digitos = digitosCep(valor);
+    if (digitos.length !== 8) return;
+    setBuscandoCep(true);
+    setCepMsg(null);
+    const r = await consultarCepCliente(digitos);
+    setBuscandoCep(false);
+    if (r.status === "encontrado") {
+      const e = r.endereco;
+      setForm((f) => ({
+        ...f,
+        cep: formatarCep(digitos),
+        endereco: e.logradouro || f.endereco,
+        bairro: e.bairro || f.bairro,
+        cidade: e.cidade || f.cidade,
+        uf: e.uf || f.uf,
+      }));
+    } else if (r.status === "inexistente") {
+      setCepMsg("CEP não encontrado. Preencha o endereço manualmente.");
+    } else {
+      setCepMsg("Não foi possível consultar o CEP agora. Preencha o endereço manualmente.");
+    }
+  };
+
+  const onSalvar = () => salvarEAvancar(null);
 
   const onEnviar = async () => {
     if (!termoImovel) {
@@ -255,8 +301,8 @@ function ImovelProprietarioPage() {
     try {
       const salvoId = await salvar();
       if (!salvoId) return;
-      const totalFotos = await contarFotos(salvoId);
-      const faltam = fotosFaltando(totalFotos, minFotos);
+      const contagem = await contarFotos(salvoId);
+      const faltam = fotosFaltando(contagem, minFotos);
       if (faltam > 0) {
         toast.error(
           `Faltam ${faltam} foto(s) para enviar para análise. O mínimo é ${minFotos} foto(s).`,
@@ -266,6 +312,7 @@ function ImovelProprietarioPage() {
         } else {
           await carregar();
         }
+        setEtapa(2);
         return;
       }
       if (!ehProprietario && termoProp.termo) {
@@ -326,6 +373,9 @@ function ImovelProprietarioPage() {
   }
 
   const desabilitado = !podeEditar || ocupado;
+  // Antes do primeiro rascunho só a etapa 1 existe; o restante libera ao salvar.
+  const etapaLiberada = (i: number) => i === 0 || !novo;
+  const ultima = ETAPAS.length - 1;
 
   return (
     <div className="space-y-6">
@@ -373,299 +423,416 @@ function ImovelProprietarioPage() {
         </p>
       ) : null}
 
-      <section className="grid gap-4 conta-vidro rounded-2xl p-6 md:grid-cols-2">
-        <Campo label="Título do anúncio" className="md:col-span-2">
-          <input
-            className={inputCls}
-            maxLength={120}
-            value={form.titulo}
-            disabled={desabilitado}
-            onChange={(e) => set("titulo")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Descrição" className="md:col-span-2">
-          <textarea
-            className={`${inputCls} min-h-28`}
-            maxLength={5000}
-            value={form.descricao}
-            disabled={desabilitado}
-            onChange={(e) => set("descricao")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Tipo">
-          <select
-            className={inputCls}
-            value={form.tipo}
-            disabled={desabilitado}
-            onChange={(e) => set("tipo")(e.target.value)}
+      <nav aria-label="Etapas do anúncio" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {ETAPAS.map((e, i) => {
+          const ativa = i === etapa;
+          const feita = i < etapa;
+          const liberada = etapaLiberada(i);
+          return (
+            <button
+              key={e.key}
+              type="button"
+              disabled={!liberada}
+              aria-current={ativa ? "step" : undefined}
+              onClick={() => setEtapa(i)}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                ativa
+                  ? "border-primary bg-primary/10 font-semibold"
+                  : "border-border bg-card hover:bg-muted"
+              }`}
+            >
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${
+                  feita || ativa ? "bg-primary text-primary-foreground" : "bg-muted"
+                }`}
+              >
+                {feita ? <Check className="h-3.5 w-3.5" /> : i + 1}
+              </span>
+              <span className="truncate">{e.titulo}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {etapa === 0 ? (
+        <section className="grid gap-4 conta-vidro rounded-2xl p-6 md:grid-cols-2">
+          <h2 className="font-semibold md:col-span-2">Dados do imóvel</h2>
+          <Campo label="Título do anúncio" className="md:col-span-2">
+            <input
+              className={inputCls}
+              maxLength={120}
+              value={form.titulo}
+              disabled={desabilitado}
+              onChange={(e) => set("titulo")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Tipo">
+            <select
+              className={inputCls}
+              value={form.tipo}
+              disabled={desabilitado}
+              onChange={(e) => set("tipo")(e.target.value)}
+            >
+              {TIPOS_IMOVEL_PROPRIETARIO.map((t) => (
+                <option key={t} value={t}>
+                  {TIPO_LABEL[t]}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Finalidade">
+            <select
+              className={inputCls}
+              value={form.finalidade}
+              disabled={desabilitado}
+              onChange={(e) => set("finalidade")(e.target.value)}
+            >
+              <option value="venda">Venda</option>
+              <option value="aluguel">Aluguel</option>
+            </select>
+          </Campo>
+          <Campo
+            label={form.finalidade === "aluguel" ? "Valor do aluguel (R$)" : "Preço de venda (R$)"}
           >
-            {TIPOS_IMOVEL_PROPRIETARIO.map((t) => (
-              <option key={t} value={t}>
-                {TIPO_LABEL[t]}
-              </option>
-            ))}
-          </select>
-        </Campo>
-        <Campo label="Finalidade">
-          <select
-            className={inputCls}
-            value={form.finalidade}
-            disabled={desabilitado}
-            onChange={(e) => set("finalidade")(e.target.value)}
-          >
-            <option value="venda">Venda</option>
-            <option value="aluguel">Aluguel</option>
-          </select>
-        </Campo>
-        <Campo
-          label={form.finalidade === "aluguel" ? "Valor do aluguel (R$)" : "Preço de venda (R$)"}
-        >
-          <input
-            className={inputCls}
-            inputMode="decimal"
-            value={form.preco}
-            disabled={desabilitado}
-            onChange={(e) => set("preco")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Condomínio (R$)">
-          <input
-            className={inputCls}
-            inputMode="decimal"
-            value={form.condominio}
-            disabled={desabilitado}
-            onChange={(e) => set("condominio")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="IPTU (R$)">
-          <input
-            className={inputCls}
-            inputMode="decimal"
-            value={form.iptu}
-            disabled={desabilitado}
-            onChange={(e) => set("iptu")(e.target.value)}
-          />
-        </Campo>
-
-        <Campo label="CEP">
-          <input
-            className={inputCls}
-            inputMode="numeric"
-            placeholder="00000-000"
-            value={form.cep}
-            disabled={desabilitado}
-            onChange={(e) => set("cep")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="UF">
-          <input
-            className={inputCls}
-            maxLength={2}
-            value={form.uf}
-            disabled={desabilitado}
-            onChange={(e) => set("uf")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Endereço (rua)" className="md:col-span-2">
-          <input
-            className={inputCls}
-            maxLength={200}
-            value={form.endereco}
-            disabled={desabilitado}
-            onChange={(e) => set("endereco")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Número">
-          <input
-            className={inputCls}
-            maxLength={20}
-            value={form.numero}
-            disabled={desabilitado}
-            onChange={(e) => set("numero")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Complemento">
-          <input
-            className={inputCls}
-            maxLength={60}
-            value={form.complemento}
-            disabled={desabilitado}
-            onChange={(e) => set("complemento")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Bairro">
-          <input
-            className={inputCls}
-            maxLength={100}
-            value={form.bairro}
-            disabled={desabilitado}
-            onChange={(e) => set("bairro")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Cidade">
-          <input
-            className={inputCls}
-            maxLength={100}
-            value={form.cidade}
-            disabled={desabilitado}
-            onChange={(e) => set("cidade")(e.target.value)}
-          />
-        </Campo>
-
-        <Campo label="Quartos">
-          <input
-            className={inputCls}
-            inputMode="numeric"
-            value={form.quartos}
-            disabled={desabilitado}
-            onChange={(e) => set("quartos")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Banheiros">
-          <input
-            className={inputCls}
-            inputMode="numeric"
-            value={form.banheiros}
-            disabled={desabilitado}
-            onChange={(e) => set("banheiros")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Vagas">
-          <input
-            className={inputCls}
-            inputMode="numeric"
-            value={form.vagas}
-            disabled={desabilitado}
-            onChange={(e) => set("vagas")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Área útil (m²)">
-          <input
-            className={inputCls}
-            inputMode="decimal"
-            value={form.area_util}
-            disabled={desabilitado}
-            onChange={(e) => set("area_util")(e.target.value)}
-          />
-        </Campo>
-        <Campo label="Área total (m²)">
-          <input
-            className={inputCls}
-            inputMode="decimal"
-            value={form.area_total}
-            disabled={desabilitado}
-            onChange={(e) => set("area_total")(e.target.value)}
-          />
-        </Campo>
-      </section>
-
-      {imovel && donoUid ? (
-        <FotosAnuncioSection
-          imovelId={imovel.id}
-          tenantId={imovel.tenant_id}
-          donoUid={donoUid}
-          editavel={fotosEditaveis}
-          minFotos={minFotos}
-        />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Salve o rascunho para adicionar fotos ao anúncio.
-        </p>
-      )}
-
-      {podeEditar && !ehProprietario ? (
-        <section className="space-y-4 conta-vidro rounded-2xl p-6">
-          <h2 className="font-semibold">Dados do proprietário</h2>
-          <p className="text-sm text-muted-foreground">
-            Para enviar o anúncio para análise, precisamos do seu CPF (usado no repasse, guardado de
-            forma protegida e não exibido no anúncio) e do aceite dos Termos do Proprietário. Você
-            pode salvar o rascunho sem eles.
-          </p>
-          <Campo label="CPF">
+            <input
+              className={inputCls}
+              inputMode="decimal"
+              value={form.preco}
+              disabled={desabilitado}
+              onChange={(e) => set("preco")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Condomínio (R$)">
+            <input
+              className={inputCls}
+              inputMode="decimal"
+              value={form.condominio}
+              disabled={desabilitado}
+              onChange={(e) => set("condominio")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="IPTU (R$)">
+            <input
+              className={inputCls}
+              inputMode="decimal"
+              value={form.iptu}
+              disabled={desabilitado}
+              onChange={(e) => set("iptu")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Quartos">
             <input
               className={inputCls}
               inputMode="numeric"
-              autoComplete="off"
-              value={cpf}
+              value={form.quartos}
               disabled={desabilitado}
-              placeholder="000.000.000-00"
-              onChange={(e) => setCpf(maskCPF(e.target.value))}
+              onChange={(e) => set("quartos")(e.target.value)}
             />
           </Campo>
-          <Campo label="Telefone com DDD">
+          <Campo label="Banheiros">
             <input
               className={inputCls}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={telefoneProp}
+              inputMode="numeric"
+              value={form.banheiros}
               disabled={desabilitado}
-              placeholder="(11) 99999-9999"
-              onChange={(e) => setTelefoneProp(e.target.value)}
+              onChange={(e) => set("banheiros")(e.target.value)}
             />
           </Campo>
-          <TermoTextoRolavel
-            termo={termoProp.termo}
-            carregando={termoProp.carregando}
-            erro={termoProp.erro}
-            rotulo="Termos do Proprietário"
-          />
-          <label className="flex items-start gap-2 text-sm">
+          <Campo label="Vagas">
             <input
-              type="checkbox"
-              className="mt-1"
-              checked={aceiteProp}
-              disabled={desabilitado || !termoProp.termo}
-              onChange={(e) => setAceiteProp(e.target.checked)}
+              className={inputCls}
+              inputMode="numeric"
+              value={form.vagas}
+              disabled={desabilitado}
+              onChange={(e) => set("vagas")(e.target.value)}
             />
-            <span>
-              Li e aceito os Termos do Proprietário, incluindo a administração do imóvel pela
-              imob365.
-            </span>
-          </label>
+          </Campo>
+          <Campo label="Área útil (m²)">
+            <input
+              className={inputCls}
+              inputMode="decimal"
+              value={form.area_util}
+              disabled={desabilitado}
+              onChange={(e) => set("area_util")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Área total (m²)">
+            <input
+              className={inputCls}
+              inputMode="decimal"
+              value={form.area_total}
+              disabled={desabilitado}
+              onChange={(e) => set("area_total")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Descrição" className="md:col-span-2">
+            <textarea
+              className={`${inputCls} min-h-28`}
+              maxLength={5000}
+              value={form.descricao}
+              disabled={desabilitado}
+              onChange={(e) => set("descricao")(e.target.value)}
+            />
+          </Campo>
         </section>
       ) : null}
 
-      {podeEditar ? (
-        <section className="space-y-4 conta-vidro rounded-2xl p-6">
-          <h2 className="font-semibold">Termos de administração do imóvel</h2>
-          <TermoTextoRolavel
-            termo={termoImovel}
-            carregando={carregando}
-            erro={termoErro}
-            rotulo="Termos de administração do imóvel"
+      {etapa === 1 ? (
+        <section className="grid gap-4 conta-vidro rounded-2xl p-6 md:grid-cols-2">
+          <h2 className="font-semibold md:col-span-2">Endereço do imóvel</h2>
+          <p className="text-sm text-muted-foreground md:col-span-2">
+            Digite o CEP e saia do campo: o logradouro, bairro, cidade e UF são preenchidos
+            automaticamente. Confira o número e o complemento.
+          </p>
+          <Campo label="CEP">
+            <div className="relative">
+              <input
+                className={inputCls}
+                inputMode="numeric"
+                placeholder="00000-000"
+                autoComplete="postal-code"
+                value={form.cep}
+                disabled={desabilitado}
+                onChange={(e) => {
+                  setCepMsg(null);
+                  set("cep")(formatarCep(e.target.value));
+                }}
+                onBlur={(e) => buscarCep(e.target.value)}
+              />
+              {buscandoCep ? (
+                <span className="mt-1 block text-xs text-muted-foreground">Buscando CEP…</span>
+              ) : null}
+              {cepMsg ? <span className="mt-1 block text-xs text-amber-700">{cepMsg}</span> : null}
+            </div>
+          </Campo>
+          <Campo label="UF">
+            <input
+              className={inputCls}
+              maxLength={2}
+              value={form.uf}
+              disabled={desabilitado}
+              onChange={(e) => set("uf")(e.target.value.toUpperCase())}
+            />
+          </Campo>
+          <Campo label="Endereço (rua)" className="md:col-span-2">
+            <input
+              className={inputCls}
+              maxLength={200}
+              value={form.endereco}
+              disabled={desabilitado}
+              onChange={(e) => set("endereco")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Número">
+            <input
+              className={inputCls}
+              maxLength={20}
+              value={form.numero}
+              disabled={desabilitado}
+              onChange={(e) => set("numero")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Complemento">
+            <input
+              className={inputCls}
+              maxLength={60}
+              value={form.complemento}
+              disabled={desabilitado}
+              onChange={(e) => set("complemento")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Bairro">
+            <input
+              className={inputCls}
+              maxLength={100}
+              value={form.bairro}
+              disabled={desabilitado}
+              onChange={(e) => set("bairro")(e.target.value)}
+            />
+          </Campo>
+          <Campo label="Cidade">
+            <input
+              className={inputCls}
+              maxLength={100}
+              value={form.cidade}
+              disabled={desabilitado}
+              onChange={(e) => set("cidade")(e.target.value)}
+            />
+          </Campo>
+        </section>
+      ) : null}
+
+      {etapa === 2 ? (
+        imovel && donoUid ? (
+          <FotosAnuncioSection
+            imovelId={imovel.id}
+            tenantId={imovel.tenant_id}
+            donoUid={donoUid}
+            editavel={fotosEditaveis}
+            minFotos={minFotos}
+            onTotalChange={setTotalFotos}
           />
-          {condicoes ? (
-            <ul className="list-disc space-y-1 pl-5 text-sm">
-              <li>
-                Locação: {condicoes.pct_primeiro_aluguel}% do primeiro aluguel e{" "}
-                {condicoes.pct_admin_aluguel}% de administração sobre cada aluguel.
-              </li>
-              <li>Venda: {condicoes.pct_venda}% sobre o valor de venda.</li>
-              <li>
-                Nada é cobrado do proprietário além desses percentuais. Os percentuais ficam
-                registrados no envio.
-              </li>
-            </ul>
+        ) : (
+          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+            Salve os dados do imóvel na etapa 1 para liberar o envio de fotos.
+          </p>
+        )
+      ) : null}
+
+      {etapa === ultima ? (
+        <div className="space-y-6">
+          <section className="space-y-3 conta-vidro rounded-2xl p-6">
+            <h2 className="font-semibold">Resumo do anúncio</h2>
+            <dl className="grid gap-2 text-sm sm:grid-cols-2">
+              <Resumo rotulo="Título" valor={form.titulo || "—"} />
+              <Resumo rotulo="Tipo" valor={TIPO_LABEL[form.tipo]} />
+              <Resumo
+                rotulo={form.finalidade === "aluguel" ? "Aluguel" : "Preço de venda"}
+                valor={form.preco ? `R$ ${form.preco}` : "—"}
+              />
+              <Resumo
+                rotulo="Endereço"
+                valor={
+                  [form.endereco, form.numero, form.bairro, form.cidade, form.uf]
+                    .filter(Boolean)
+                    .join(", ") || "—"
+                }
+              />
+              <Resumo
+                rotulo="Fotos"
+                valor={`${totalFotos} de no mínimo ${minFotos} (máximo ${FOTOS_MAX_POR_IMOVEL})`}
+              />
+            </dl>
+            {totalFotos < minFotos ? (
+              <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                Faltam {fotosFaltando(totalFotos, minFotos)} foto(s) para enviar para análise. Volte
+                à etapa de fotos.
+              </p>
+            ) : null}
+          </section>
+
+          {podeEditar && !ehProprietario ? (
+            <section className="space-y-4 conta-vidro rounded-2xl p-6">
+              <h2 className="font-semibold">Dados do proprietário</h2>
+              <p className="text-sm text-muted-foreground">
+                Para enviar o anúncio para análise, precisamos do seu CPF (usado no repasse,
+                guardado de forma protegida e não exibido no anúncio) e do aceite dos Termos do
+                Proprietário. Você pode salvar o rascunho sem eles.
+              </p>
+              <Campo label="CPF">
+                <input
+                  className={inputCls}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={cpf}
+                  disabled={desabilitado}
+                  placeholder="000.000.000-00"
+                  onChange={(e) => setCpf(maskCPF(e.target.value))}
+                />
+              </Campo>
+              <Campo label="Telefone com DDD">
+                <input
+                  className={inputCls}
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={telefoneProp}
+                  disabled={desabilitado}
+                  placeholder="(11) 99999-9999"
+                  onChange={(e) => setTelefoneProp(e.target.value)}
+                />
+              </Campo>
+              <TermoTextoRolavel
+                termo={termoProp.termo}
+                carregando={termoProp.carregando}
+                erro={termoProp.erro}
+                rotulo="Termos do Proprietário"
+              />
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={aceiteProp}
+                  disabled={desabilitado || !termoProp.termo}
+                  onChange={(e) => setAceiteProp(e.target.checked)}
+                />
+                <span>
+                  Li e aceito os Termos do Proprietário, incluindo a administração do imóvel pela
+                  imob365.
+                </span>
+              </label>
+            </section>
           ) : null}
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={aceite}
-              disabled={desabilitado || !termoImovel}
-              onChange={(e) => setAceite(e.target.checked)}
-            />
-            <span>
-              Li e aceito que a imob365 administre este imóvel nas condições acima e que o anúncio
-              passe por análise antes de ser publicado.
-            </span>
-          </label>
-        </section>
+
+          {podeEditar ? (
+            <section className="space-y-4 conta-vidro rounded-2xl p-6">
+              <h2 className="font-semibold">Termos de administração do imóvel</h2>
+              <TermoTextoRolavel
+                termo={termoImovel}
+                carregando={carregando}
+                erro={termoErro}
+                rotulo="Termos de administração do imóvel"
+              />
+              {condicoes ? (
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  <li>
+                    Locação: {condicoes.pct_primeiro_aluguel}% do primeiro aluguel e{" "}
+                    {condicoes.pct_admin_aluguel}% de administração sobre cada aluguel.
+                  </li>
+                  <li>Venda: {condicoes.pct_venda}% sobre o valor de venda.</li>
+                  <li>
+                    Nada é cobrado do proprietário além desses percentuais. Os percentuais ficam
+                    registrados no envio.
+                  </li>
+                </ul>
+              ) : null}
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={aceite}
+                  disabled={desabilitado || !termoImovel}
+                  onChange={(e) => setAceite(e.target.checked)}
+                />
+                <span>
+                  Li e aceito que a imob365 administre este imóvel nas condições acima e que o
+                  anúncio passe por análise antes de ser publicado.
+                </span>
+              </label>
+            </section>
+          ) : null}
+        </div>
       ) : null}
 
-      <div className="flex flex-wrap gap-3">
-        {podeEditar ? (
+      <div className="flex flex-wrap items-center gap-3">
+        {etapa > 0 ? (
+          <Button variant="ghost" onClick={() => setEtapa(etapa - 1)} disabled={ocupado}>
+            Voltar
+          </Button>
+        ) : null}
+
+        {podeEditar && etapa < 2 ? (
+          <Button variant="outline" onClick={onSalvar} disabled={desabilitado}>
+            Salvar rascunho
+          </Button>
+        ) : null}
+
+        {etapa === 0 && podeEditar ? (
+          <Button onClick={() => salvarEAvancar(1)} disabled={desabilitado}>
+            Salvar e continuar
+          </Button>
+        ) : null}
+        {etapa === 1 && podeEditar ? (
+          <Button onClick={() => salvarEAvancar(2)} disabled={desabilitado}>
+            Salvar e ir para fotos
+          </Button>
+        ) : null}
+        {etapa === 2 ? (
+          <Button onClick={() => setEtapa(3)} disabled={ocupado || !imovel}>
+            Continuar para revisão
+          </Button>
+        ) : null}
+        {etapa === ultima && podeEditar ? (
           <>
             <Button variant="outline" onClick={onSalvar} disabled={desabilitado}>
               Salvar rascunho
@@ -675,6 +842,7 @@ function ImovelProprietarioPage() {
             </Button>
           </>
         ) : null}
+
         {imovel && (imovel.publicado || imovel.status === "ativo") && !emAnalise ? (
           <Button variant="ghost" onClick={onPausar} disabled={ocupado}>
             Pausar anúncio
@@ -687,6 +855,15 @@ function ImovelProprietarioPage() {
 
 const inputCls =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm disabled:opacity-60";
+
+function Resumo({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div>
+      <dt className="text-muted-foreground">{rotulo}</dt>
+      <dd className="font-medium">{valor}</dd>
+    </div>
+  );
+}
 
 function Campo({
   label,

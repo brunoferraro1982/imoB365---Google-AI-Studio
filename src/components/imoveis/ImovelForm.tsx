@@ -27,6 +27,7 @@ import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { aplicarMarcaDagua } from "@/lib/watermark";
+import { consultarCepCliente, digitosCep } from "@/lib/cepBusca";
 import { AiImovelPanel } from "./AiImovelPanel";
 
 export type ImovelFormSectionKey =
@@ -186,22 +187,18 @@ export function ImovelForm({
   }
 
   async function lookupCep(cep: string) {
-    const clean = cep.replace(/\D/g, "");
+    const clean = digitosCep(cep);
     if (clean.length !== 8) return;
-    try {
-      const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
-      const json = await res.json();
-      if (json.erro) return;
-      setData((d) => ({
-        ...d,
-        endereco_logradouro: json.logradouro ?? d.endereco_logradouro,
-        endereco_bairro: json.bairro ?? d.endereco_bairro,
-        endereco_cidade: json.localidade ?? d.endereco_cidade,
-        endereco_uf: json.uf ?? d.endereco_uf,
-      }));
-    } catch {
-      /* silent */
-    }
+    const r = await consultarCepCliente(clean);
+    if (r.status !== "encontrado") return;
+    const e = r.endereco;
+    setData((d) => ({
+      ...d,
+      endereco_logradouro: e.logradouro || d.endereco_logradouro,
+      endereco_bairro: e.bairro || d.endereco_bairro,
+      endereco_cidade: e.cidade || d.endereco_cidade,
+      endereco_uf: e.uf || d.endereco_uf,
+    }));
   }
 
   function submitWith(action: "save" | "publish" | "unpublish", e?: FormEvent) {
