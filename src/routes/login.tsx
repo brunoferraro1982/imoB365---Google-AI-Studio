@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/brand/Logo";
 import { SocialLoginButtons } from "@/components/auth/SocialLoginButtons";
 import { getPendingMfaFactorId, verifyMfaChallenge } from "@/lib/mfaGate";
+import { mensagemErroLogin } from "@/lib/authErrors";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
@@ -42,7 +43,7 @@ function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       setLoading(false);
-      toast.error(error.message);
+      toast.error(mensagemErroLogin(error), { duration: 8000 });
       return;
     }
     const factorId = await getPendingMfaFactorId();

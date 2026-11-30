@@ -27,6 +27,7 @@ import {
 import { useAuth, AppRole } from "@/hooks/useAuth";
 import { ROLE_LABEL } from "@/lib/roles";
 import { destinoAnunciar } from "@/lib/anunciarDestino";
+import { mensagemErroLogin } from "@/lib/authErrors";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -96,7 +97,7 @@ export function HeaderUserMenu() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     setAuthLoading(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(mensagemErroLogin(error), { duration: 8000 });
       return;
     }
     toast.success("Bem-vindo de volta ao portal imob365!");
