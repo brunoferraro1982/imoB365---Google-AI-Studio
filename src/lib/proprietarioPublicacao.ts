@@ -274,6 +274,10 @@ const TRADUCOES_ERRO_ANUNCIO: Array<[RegExp, string]> = [
     "Não encontramos este anúncio. Atualize a página e tente de novo.",
   ],
   [
+    /acesso restrito a proprietario/i,
+    "Sua conta ainda não pode anunciar. Confirme seu e-mail e conclua o cadastro e tente de novo.",
+  ],
+  [
     /permission denied|row-level security|sem permiss[aã]o|n[aã]o foi poss[ií]vel excluir/i,
     "Você não tem permissão para fazer isso.",
   ],
