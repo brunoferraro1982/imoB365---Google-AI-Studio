@@ -2,7 +2,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { TERMOS_VERSAO_PROPRIETARIO } from "@/lib/termosProprietario";
 
 // IP do aceite vem SEMPRE do servidor, nunca do cliente. Preferência: X-Real-IP
 // (o nginx da VPS define a partir do socket, não é controlado pelo cliente);
@@ -33,7 +32,8 @@ const concluirInput = z.object({
   cpf: z.string().regex(/^\d{11}$/, "CPF deve ter 11 dígitos"),
   telefone: z.string().regex(/^\d{10,11}$/, "Telefone inválido"),
   aceiteTermos: z.literal(true),
-  versaoTermos: z.literal(TERMOS_VERSAO_PROPRIETARIO),
+  // Versão exibida ao usuário (vinda de termos_vigentes); conferida contra a vigente no servidor.
+  versaoTermos: z.number().int().positive(),
 });
 
 /**
@@ -49,6 +49,17 @@ export const concluirCadastroProprietario = createServerFn({ method: "POST" })
   .validator(concluirInput)
   .handler(async ({ context, data }) => {
     const { supabase } = context;
+
+    const { data: vigentes, error: erroVigente } = await supabase.rpc("termos_vigentes", {
+      p_tipo: "proprietario",
+    });
+    if (erroVigente) throw new Error(erroVigente.message);
+    const vigente = Array.isArray(vigentes) ? vigentes[0] : undefined;
+    if (!vigente || vigente.versao !== data.versaoTermos) {
+      throw new Error(
+        "Os Termos do Proprietário foram atualizados. Releia e aceite a versão atual.",
+      );
+    }
 
     const { error: erroAceite } = await supabase.rpc("registrar_aceite_termos", {
       p_tipo: "proprietario",

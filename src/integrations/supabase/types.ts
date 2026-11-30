@@ -7643,6 +7643,7 @@ export type Database = {
         Row: {
           hash_texto: string;
           id: string;
+          texto: string | null;
           tipo: string;
           versao: number;
           vigente_desde: string;
@@ -7650,6 +7651,7 @@ export type Database = {
         Insert: {
           hash_texto: string;
           id?: string;
+          texto?: string | null;
           tipo: string;
           versao: number;
           vigente_desde?: string;
@@ -7657,6 +7659,7 @@ export type Database = {
         Update: {
           hash_texto?: string;
           id?: string;
+          texto?: string | null;
           tipo?: string;
           versao?: number;
           vigente_desde?: string;
@@ -8351,6 +8354,16 @@ export type Database = {
         }[];
       };
       tenant0_id: { Args: never; Returns: string };
+      termos_vigentes: {
+        Args: { p_tipo: string };
+        Returns: {
+          hash_texto: string;
+          texto: string;
+          tipo: string;
+          versao: number;
+          vigente_desde: string;
+        }[];
+      };
       unaccent: { Args: { "": string }; Returns: string };
     };
     Enums: {

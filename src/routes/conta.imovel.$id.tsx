@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { FotosAnuncioSection } from "@/components/proprietario/FotosAnuncioSection";
 import { fotosFaltando } from "@/lib/proprietarioFotos";
+import { buscarTermoVigente, type TermoVigente } from "@/lib/termosVigentes";
+import { TermoTextoRolavel } from "@/components/termos/TermoTextoRolavel";
 import {
   FORM_VAZIO,
   TIPO_LABEL,
@@ -50,7 +52,6 @@ type Imovel = {
   moderacao_motivo: string | null;
 };
 
-type Vigencia = { versao: number; termoId: string };
 type Condicoes = { pct_primeiro_aluguel: number; pct_admin_aluguel: number; pct_venda: number };
 
 const SELECT_IMOVEL =
@@ -83,7 +84,8 @@ function ImovelProprietarioPage() {
 
   const [imovel, setImovel] = useState<Imovel | null>(null);
   const [form, setForm] = useState<AnuncioForm>(FORM_VAZIO);
-  const [vigencia, setVigencia] = useState<Vigencia | null>(null);
+  const [termoImovel, setTermoImovel] = useState<TermoVigente | null>(null);
+  const [termoErro, setTermoErro] = useState<string | null>(null);
   const [condicoes, setCondicoes] = useState<Condicoes | null>(null);
   const [minFotos, setMinFotos] = useState(3);
   const [donoUid, setDonoUid] = useState<string | null>(null);
@@ -93,20 +95,21 @@ function ImovelProprietarioPage() {
   const [naoEncontrado, setNaoEncontrado] = useState(false);
 
   const carregar = async () => {
-    const [{ data: termo }, { data: cfg }] = await Promise.all([
-      supabase
-        .from("termos_versoes")
-        .select("id,versao")
-        .eq("tipo", "imovel")
-        .order("versao", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+    const [termoRes, { data: cfg }] = await Promise.all([
+      buscarTermoVigente("imovel").then(
+        (t) => ({ termo: t, erro: null as string | null }),
+        (e: unknown) => ({
+          termo: null,
+          erro: e instanceof Error ? e.message : "Não foi possível carregar os termos.",
+        }),
+      ),
       supabase
         .from("proprietario_config")
         .select("pct_primeiro_aluguel,pct_admin_aluguel,pct_venda,min_fotos")
         .maybeSingle(),
     ]);
-    if (termo) setVigencia({ versao: termo.versao, termoId: termo.id });
+    setTermoImovel(termoRes.termo);
+    setTermoErro(termoRes.termo ? null : (termoRes.erro ?? "Termos indisponíveis no momento."));
     if (cfg) {
       const { min_fotos, ...percentuais } = cfg;
       setCondicoes(percentuais as Condicoes);
@@ -186,7 +189,7 @@ function ImovelProprietarioPage() {
   };
 
   const onEnviar = async () => {
-    if (!vigencia) {
+    if (!termoImovel) {
       toast.error("Termos do imóvel indisponíveis no momento. Tente mais tarde.");
       return;
     }
@@ -488,11 +491,12 @@ function ImovelProprietarioPage() {
       {podeEditar ? (
         <section className="space-y-4 rounded-xl border border-border bg-card p-6">
           <h2 className="font-semibold">Termos de administração do imóvel</h2>
-          <p className="text-sm text-muted-foreground">
-            {vigencia
-              ? `Versão ${vigencia.versao} dos termos do imóvel.`
-              : "Termos do imóvel indisponíveis no momento."}
-          </p>
+          <TermoTextoRolavel
+            termo={termoImovel}
+            carregando={carregando}
+            erro={termoErro}
+            rotulo="Termos de administração do imóvel"
+          />
           {condicoes ? (
             <ul className="list-disc space-y-1 pl-5 text-sm">
               <li>
@@ -511,7 +515,7 @@ function ImovelProprietarioPage() {
               type="checkbox"
               className="mt-1"
               checked={aceite}
-              disabled={desabilitado || !vigencia}
+              disabled={desabilitado || !termoImovel}
               onChange={(e) => setAceite(e.target.checked)}
             />
             <span>

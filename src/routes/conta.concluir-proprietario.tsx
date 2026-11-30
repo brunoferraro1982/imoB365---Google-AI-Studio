@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { concluirCadastroProprietario } from "@/lib/proprietario.functions";
 import { isValidCPF, maskCPF } from "@/lib/format";
-import { TERMOS_PROPRIETARIO_V1, TERMOS_VERSAO_PROPRIETARIO } from "@/lib/termosProprietario";
+import { useTermoVigente } from "@/lib/termosVigentes";
+import { TermoTextoRolavel } from "@/components/termos/TermoTextoRolavel";
 
 export const Route = createFileRoute("/conta/concluir-proprietario")({
   head: () => ({
@@ -36,6 +37,7 @@ function ConcluirProprietarioPage() {
   const [telefone, setTelefone] = useState("");
   const [aceite, setAceite] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const termos = useTermoVigente("proprietario");
 
   useEffect(() => {
     void (async () => {
@@ -81,6 +83,10 @@ function ConcluirProprietarioPage() {
       toast.error("Informe um telefone com DDD.");
       return;
     }
+    if (!termos.termo) {
+      toast.error("Os termos estão indisponíveis no momento. Tente mais tarde.");
+      return;
+    }
     if (!aceite) {
       toast.error("Leia e aceite os Termos do Proprietário para continuar.");
       return;
@@ -93,7 +99,7 @@ function ConcluirProprietarioPage() {
           cpf: cpfDigitos,
           telefone: telDigitos,
           aceiteTermos: true,
-          versaoTermos: TERMOS_VERSAO_PROPRIETARIO,
+          versaoTermos: termos.termo.versao,
         },
       });
       toast.success("Pronto! Agora você pode anunciar seus imóveis.");
@@ -181,10 +187,12 @@ function ConcluirProprietarioPage() {
         </div>
 
         <div className="space-y-2">
-          <Label>Termos do Proprietário (versão {TERMOS_VERSAO_PROPRIETARIO})</Label>
-          <div className="max-h-44 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
-            {TERMOS_PROPRIETARIO_V1}
-          </div>
+          <TermoTextoRolavel
+            termo={termos.termo}
+            carregando={termos.carregando}
+            erro={termos.erro}
+            rotulo="Termos do Proprietário"
+          />
           <label className="flex items-start gap-2 pt-1 text-xs cursor-pointer">
             <Checkbox
               checked={aceite}
@@ -199,7 +207,11 @@ function ConcluirProprietarioPage() {
           </label>
         </div>
 
-        <Button type="submit" className="w-full font-bold" disabled={enviando || !aceite}>
+        <Button
+          type="submit"
+          className="w-full font-bold"
+          disabled={enviando || !aceite || !termos.termo}
+        >
           {enviando ? "Concluindo…" : "Concluir e ir para Meus imóveis"}
         </Button>
       </form>
