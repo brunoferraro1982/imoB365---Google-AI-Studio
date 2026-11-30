@@ -49,6 +49,7 @@ Transform imoB365 (luxury real estate agency) into a SaaS product, using its own
 ```bash
 # Development
 npm run dev          # Start dev server (Vite, port 8080)
+npm run dev:sync     # atualiza o checkout para origin/develop e reinicia o dev na 8080
 npm run build        # Production build
 npm run build:dev    # Development build
 npm run preview      # Preview production build
