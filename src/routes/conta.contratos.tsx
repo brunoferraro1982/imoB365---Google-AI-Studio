@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { FileSignature } from "lucide-react";
+import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { formatBRL } from "@/lib/format";
@@ -65,7 +66,7 @@ function MeusContratosPage() {
     <div>
       <div className="flex items-center gap-2">
         <FileSignature className="h-6 w-6 text-primary" />
-        <h1 className="text-3xl font-bold tracking-tight">Meus contratos</h1>
+        <ContaCabecalho icon={FileSignature} tom="ambar" titulo="Meus contratos" />
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
         Contratos de venda ou locação em que você aparece como parte.
@@ -74,7 +75,8 @@ function MeusContratosPage() {
       {loading ? (
         <p className="mt-8 text-center text-sm text-muted-foreground">Carregando…</p>
       ) : itensVenda.length === 0 && itensLocacao.length === 0 ? (
-        <div className="mt-8 rounded-xl border border-dashed border-border bg-card p-16 text-center">
+        <div className="mt-8 conta-vidro flex flex-col items-center gap-4 rounded-2xl border-dashed px-6 py-14 text-center">
+          <ContaIcone icon={FileSignature} tom="ambar" tamanho="xl" />
           <p className="text-sm text-muted-foreground">
             Nenhum contrato encontrado com o e-mail desta conta. Se você é proprietário de um imóvel
             anunciado, confirme com a imobiliária que este e-mail foi cadastrado no contrato.
@@ -87,7 +89,7 @@ function MeusContratosPage() {
           <h2 className="mb-3 text-lg font-semibold">Locação</h2>
           <div className="space-y-3">
             {itensLocacao.map((c) => (
-              <div key={c.id} className="rounded-xl border border-border bg-card p-5">
+              <div key={c.id} className="conta-vidro rounded-2xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -130,7 +132,7 @@ function MeusContratosPage() {
           {itensLocacao.length > 0 && <h2 className="mb-3 text-lg font-semibold">Venda</h2>}
           <div className="space-y-3">
             {itensVenda.map((c) => (
-              <div key={c.id} className="rounded-xl border border-border bg-card p-5">
+              <div key={c.id} className="conta-vidro rounded-2xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

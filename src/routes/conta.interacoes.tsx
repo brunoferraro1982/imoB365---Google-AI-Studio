@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Activity, Eye, MessageCircle, CalendarDays, Users } from "lucide-react";
+import { Activity, Eye, Home, MessageCircle, CalendarDays, Users } from "lucide-react";
+import { ContaCabecalho, ContaIcone, type TomConta } from "@/components/conta/ContaVisual";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -73,7 +74,7 @@ function InteracoesPage() {
     <div>
       <div className="flex items-center gap-2">
         <Activity className="h-6 w-6 text-primary" />
-        <h1 className="text-3xl font-bold tracking-tight">Interações</h1>
+        <ContaCabecalho icon={Activity} tom="azul" titulo="Interações" />
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
         Acompanhe as visualizações, visitas e interessados nos seus imóveis. Por privacidade, os
@@ -87,7 +88,7 @@ function InteracoesPage() {
         <>
           <Secao icone={Eye} titulo="Imóveis e visualizações (últimos 30 dias)">
             {dados.imoveis.length === 0 ? (
-              <Vazio texto="Você ainda não tem imóveis anunciados." />
+              <Vazio texto="Você ainda não tem imóveis anunciados." icon={Home} tom="primary" />
             ) : (
               <ul className="divide-y divide-border">
                 {dados.imoveis.map((im) => (
@@ -108,7 +109,11 @@ function InteracoesPage() {
 
           <Secao icone={CalendarDays} titulo="Visitas agendadas">
             {dados.visitas.length === 0 ? (
-              <Vazio texto="Nenhuma visita agendada nos seus imóveis." />
+              <Vazio
+                texto="Nenhuma visita agendada nos seus imóveis."
+                icon={CalendarDays}
+                tom="ambar"
+              />
             ) : (
               <Tabela
                 cabecalho={["Data", "Imóvel", "Visitante", "Contato", "Situação"]}
@@ -125,7 +130,7 @@ function InteracoesPage() {
 
           <Secao icone={Users} titulo="Interessados">
             {dados.interessados.length === 0 ? (
-              <Vazio texto="Ainda não há interessados nos seus imóveis." />
+              <Vazio texto="Ainda não há interessados nos seus imóveis." icon={Users} tom="azul" />
             ) : (
               <Tabela
                 cabecalho={["Recebido em", "Imóvel", "Interessado", "Contato"]}
@@ -159,7 +164,7 @@ function Secao({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-8 rounded-xl border border-border bg-card p-6">
+    <section className="mt-8 conta-vidro rounded-2xl p-6">
       <div className="mb-4 flex items-center gap-2">
         <Icon className="h-4 w-4 text-primary" />
         <h2 className="text-sm font-semibold">{titulo}</h2>
@@ -169,8 +174,21 @@ function Secao({
   );
 }
 
-function Vazio({ texto }: { texto: string }) {
-  return <p className="text-sm text-muted-foreground">{texto}</p>;
+function Vazio({
+  texto,
+  icon,
+  tom = "azul",
+}: {
+  texto: string;
+  icon: typeof Activity;
+  tom?: TomConta;
+}) {
+  return (
+    <div className="conta-vidro flex flex-col items-center gap-3 rounded-2xl border-dashed px-6 py-10 text-center">
+      <ContaIcone icon={icon} tom={tom} tamanho="lg" />
+      <p className="max-w-sm text-sm text-muted-foreground">{texto}</p>
+    </div>
+  );
 }
 
 function Tabela({ cabecalho, linhas }: { cabecalho: string[]; linhas: string[][] }) {

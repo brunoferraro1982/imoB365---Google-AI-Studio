@@ -56,7 +56,7 @@ function ContratoLocacaoClientePage() {
         >
           <ArrowLeft className="h-4 w-4" /> Meus contratos
         </Link>
-        <div className="mt-6 rounded-xl border border-dashed border-border bg-card p-10 text-center text-sm text-muted-foreground">
+        <div className="mt-6 conta-vidro rounded-2xl border-dashed p-10 text-center text-sm text-muted-foreground">
           {(error as Error | undefined)?.message ?? "Contrato não encontrado."}
         </div>
       </div>
@@ -102,7 +102,7 @@ function ContratoLocacaoClientePage() {
             to="/conta/contratos/comprovante/$contratoId"
             params={{ contratoId: contrato.id }}
             search={{ ano: new Date().getFullYear() }}
-            className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-muted"
+            className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm hover:bg-white/40 dark:hover:bg-white/5"
           >
             <FileText className="h-4 w-4" />
             Comprovante anual
@@ -110,7 +110,7 @@ function ContratoLocacaoClientePage() {
         )}
       </header>
 
-      <section className="grid gap-4 rounded-xl border border-border bg-card p-5 sm:grid-cols-3">
+      <section className="grid gap-4 conta-vidro rounded-2xl p-5 sm:grid-cols-3">
         <div>
           <p className="text-xs uppercase text-muted-foreground">Vigência</p>
           <p className="font-medium">
@@ -183,7 +183,7 @@ function ParcelasLista({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
+    <div className="overflow-x-auto conta-vidro rounded-2xl">
       <table className="w-full text-sm">
         <thead className="border-b border-border text-xs uppercase text-muted-foreground">
           <tr>

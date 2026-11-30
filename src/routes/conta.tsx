@@ -18,6 +18,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { SiteHeader, SiteFooter } from "@/components/site-layout";
+import { ContaIcone, type TomConta } from "@/components/conta/ContaVisual";
 import { useAuth } from "@/hooks/useAuth";
 import {
   Sheet,
@@ -47,6 +48,8 @@ type NavItem = {
   /** Rótulo curto para a barra inferior do celular. */
   curto?: string;
   icon: LucideIcon;
+  /** Cor de apoio do tile do ícone (cada seção tem a sua). */
+  tom: TomConta;
   exact?: boolean;
 };
 type NavGroup = { titulo: string; itens: NavItem[] };
@@ -56,6 +59,7 @@ const PAINEL: NavItem = {
   label: "Painel",
   curto: "Painel",
   icon: LayoutDashboard,
+  tom: "primary",
   exact: true,
 };
 
@@ -65,18 +69,30 @@ const GRUPOS_PROPRIETARIO: NavGroup[] = [
   {
     titulo: "Anúncios",
     itens: [
-      { to: "/conta/meus-imoveis", label: "Meus imóveis", curto: "Imóveis", icon: Home },
-      { to: "/conta/interacoes", label: "Interações", curto: "Interações", icon: Activity },
-      { to: "/conta/mensagens", label: "Mensagens", curto: "Mensagens", icon: Mail },
+      {
+        to: "/conta/meus-imoveis",
+        label: "Meus imóveis",
+        curto: "Imóveis",
+        icon: Home,
+        tom: "primary",
+      },
+      {
+        to: "/conta/interacoes",
+        label: "Interações",
+        curto: "Interações",
+        icon: Activity,
+        tom: "azul",
+      },
+      { to: "/conta/mensagens", label: "Mensagens", curto: "Mensagens", icon: Mail, tom: "azul" },
     ],
   },
   {
     titulo: "Minha conta",
-    itens: [{ to: "/conta/perfil", label: "Perfil", icon: User }],
+    itens: [{ to: "/conta/perfil", label: "Perfil", icon: User, tom: "neutro" }],
   },
   {
     titulo: "Negócios",
-    itens: [{ to: "/conta/contratos", label: "Contratos", icon: FileSignature }],
+    itens: [{ to: "/conta/contratos", label: "Contratos", icon: FileSignature, tom: "ambar" }],
   },
 ];
 
@@ -85,21 +101,39 @@ const GRUPOS_CLIENTE: NavGroup[] = [
   {
     titulo: "Minha conta",
     itens: [
-      { to: "/conta/favoritos", label: "Favoritos", curto: "Favoritos", icon: Heart },
-      { to: "/conta/buscas", label: "Buscas salvas", curto: "Buscas", icon: Bookmark },
-      { to: "/conta/visitas", label: "Visitas", curto: "Visitas", icon: Calendar },
-      { to: "/conta/perfil", label: "Perfil", icon: User },
+      {
+        to: "/conta/favoritos",
+        label: "Favoritos",
+        curto: "Favoritos",
+        icon: Heart,
+        tom: "primary",
+      },
+      {
+        to: "/conta/buscas",
+        label: "Buscas salvas",
+        curto: "Buscas",
+        icon: Bookmark,
+        tom: "azul",
+      },
+      { to: "/conta/visitas", label: "Visitas", curto: "Visitas", icon: Calendar, tom: "ambar" },
+      { to: "/conta/perfil", label: "Perfil", icon: User, tom: "neutro" },
     ],
   },
   {
     titulo: "Negócios",
-    itens: [{ to: "/conta/contratos", label: "Meus contratos", icon: FileSignature }],
+    itens: [{ to: "/conta/contratos", label: "Meus contratos", icon: FileSignature, tom: "ambar" }],
   },
   {
     titulo: "Suporte",
     itens: [
-      { to: "/conta/atendimento", label: "Meus chamados", icon: Headset },
-      { to: "/conta/chat", label: "Conversas", curto: "Conversas", icon: MessageCircle },
+      { to: "/conta/atendimento", label: "Meus chamados", icon: Headset, tom: "neutro" },
+      {
+        to: "/conta/chat",
+        label: "Conversas",
+        curto: "Conversas",
+        icon: MessageCircle,
+        tom: "azul",
+      },
     ],
   },
 ];
@@ -158,16 +192,16 @@ function ContaLayout() {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="conta-fundo min-h-screen">
       <SiteHeader />
       <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-28 pt-6 sm:px-6 lg:grid-cols-[232px_1fr] lg:gap-10 lg:pb-12 lg:pt-10">
-        {/* Desktop: sidebar fixa com perfil e navegação agrupada por intenção */}
+        {/* Desktop: sidebar fixa em vidro, com perfil e navegação agrupada por intenção */}
         <aside className="hidden lg:block">
-          <div className="sticky top-24 space-y-8">
-            <div className="flex items-center gap-3 border-b border-border pb-6">
+          <div className="sticky top-24 space-y-6">
+            <div className="conta-vidro flex items-center gap-3 rounded-2xl p-4">
               <span
                 aria-hidden
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary"
               >
                 {iniciais || "•"}
               </span>
@@ -178,7 +212,7 @@ function ContaLayout() {
                 </p>
               </div>
             </div>
-            {navegacao()}
+            <div className="conta-vidro rounded-2xl p-3">{navegacao()}</div>
           </div>
         </aside>
 
@@ -190,7 +224,7 @@ function ContaLayout() {
       {/* Mobile: barra inferior com os atalhos principais + "Menu" com tudo */}
       <nav
         aria-label="Navegação da conta"
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur lg:hidden"
+        className="conta-vidro pb-safe fixed inset-x-0 bottom-0 z-40 rounded-none rounded-t-2xl border-x-0 border-b-0 lg:hidden"
       >
         <ul
           className="grid"
@@ -204,11 +238,18 @@ function ContaLayout() {
                   to={item.to as any}
                   aria-current={ativo ? "page" : undefined}
                   className={cn(
-                    "flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                    "relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
                     ativo ? "text-primary" : "text-muted-foreground",
                   )}
                 >
-                  <item.icon className={cn("h-5 w-5", ativo && "stroke-[2.25px]")} />
+                  <span
+                    className={cn(
+                      "grid h-7 w-12 place-items-center rounded-full transition-colors",
+                      ativo && "bg-primary/15",
+                    )}
+                  >
+                    <item.icon className={cn("h-5 w-5", ativo && "stroke-[2.25px]")} />
+                  </span>
                   <span className="max-w-full truncate">{item.curto ?? item.label}</span>
                 </Link>
               </li>
@@ -221,7 +262,9 @@ function ContaLayout() {
               aria-haspopup="dialog"
               className="flex min-h-[56px] w-full flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-muted-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
             >
-              <Menu className="h-5 w-5" />
+              <span className="grid h-7 w-12 place-items-center rounded-full">
+                <Menu className="h-5 w-5" />
+              </span>
               <span>Menu</span>
             </button>
           </li>
@@ -229,7 +272,10 @@ function ContaLayout() {
       </nav>
 
       <Sheet open={menuAberto} onOpenChange={setMenuAberto}>
-        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl pb-safe">
+        <SheetContent
+          side="bottom"
+          className="max-h-[85vh] overflow-y-auto rounded-t-2xl border-white/60 bg-background/85 pb-safe backdrop-blur-xl dark:border-white/10"
+        >
           <SheetHeader className="text-left">
             <SheetTitle>Minha conta</SheetTitle>
             <SheetDescription>{nome || (anunciante ? "Proprietário" : "Cliente")}</SheetDescription>
@@ -262,7 +308,7 @@ function NavLinkSimples({
         "group relative flex min-h-[44px] items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         ativo
           ? "bg-primary/10 font-semibold text-primary"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          : "text-muted-foreground hover:bg-white/40 dark:hover:bg-white/5 hover:text-foreground",
       )}
     >
       <span
@@ -272,7 +318,7 @@ function NavLinkSimples({
           ativo ? "opacity-100" : "opacity-0",
         )}
       />
-      <item.icon className="h-4 w-4 shrink-0" />
+      <ContaIcone icon={item.icon} tom={item.tom} tamanho="sm" ativo={ativo} />
       <span className="truncate">{item.label}</span>
     </Link>
   );
