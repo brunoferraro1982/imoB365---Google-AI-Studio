@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Heart,
@@ -11,11 +12,20 @@ import {
   Home,
   Activity,
   Mail,
+  Menu,
+  type LucideIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { SiteHeader, SiteFooter } from "@/components/site-layout";
 import { useAuth } from "@/hooks/useAuth";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 export const Route = createFileRoute("/conta")({
   beforeLoad: async ({ location }) => {
@@ -31,62 +41,239 @@ export const Route = createFileRoute("/conta")({
   component: ContaLayout,
 });
 
-type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; exact?: boolean };
-const NAV: NavItem[] = [
-  { to: "/conta", label: "Painel", icon: LayoutDashboard, exact: true },
-  { to: "/conta/favoritos", label: "Favoritos", icon: Heart },
-  { to: "/conta/buscas", label: "Buscas salvas", icon: Bookmark },
-  { to: "/conta/visitas", label: "Visitas", icon: Calendar },
-  { to: "/conta/contratos", label: "Meus contratos", icon: FileSignature },
-  { to: "/conta/atendimento", label: "Meus chamados", icon: Headset },
-  { to: "/conta/chat", label: "Conversas", icon: MessageCircle },
-  { to: "/conta/perfil", label: "Perfil", icon: User },
+type NavItem = {
+  to: string;
+  label: string;
+  /** Rótulo curto para a barra inferior do celular. */
+  curto?: string;
+  icon: LucideIcon;
+  exact?: boolean;
+};
+type NavGroup = { titulo: string; itens: NavItem[] };
+
+const PAINEL: NavItem = {
+  to: "/conta",
+  label: "Painel",
+  curto: "Painel",
+  icon: LayoutDashboard,
+  exact: true,
+};
+
+// Proprietário PF (anunciante): só o que se aplica a quem tem imóvel administrado
+// pela imob365. Favoritos, buscas, visitas do cliente final e chamados ficam de fora.
+const GRUPOS_PROPRIETARIO: NavGroup[] = [
+  {
+    titulo: "Anúncios",
+    itens: [
+      { to: "/conta/meus-imoveis", label: "Meus imóveis", curto: "Imóveis", icon: Home },
+      { to: "/conta/interacoes", label: "Interações", curto: "Interações", icon: Activity },
+      { to: "/conta/mensagens", label: "Mensagens", curto: "Mensagens", icon: Mail },
+    ],
+  },
+  {
+    titulo: "Minha conta",
+    itens: [{ to: "/conta/perfil", label: "Perfil", icon: User }],
+  },
+  {
+    titulo: "Negócios",
+    itens: [{ to: "/conta/contratos", label: "Contratos", icon: FileSignature }],
+  },
 ];
 
-// Proprietário PF: só o que se aplica a quem anuncia imóvel administrado pela imob365.
-// Favoritos, buscas salvas, visitas do cliente final e chamados ficam de fora.
-const NAV_PROPRIETARIO: NavItem[] = [
-  { to: "/conta", label: "Painel", icon: LayoutDashboard, exact: true },
-  { to: "/conta/meus-imoveis", label: "Meus imóveis", icon: Home },
-  { to: "/conta/interacoes", label: "Interações", icon: Activity },
-  { to: "/conta/mensagens", label: "Mensagens", icon: Mail },
-  { to: "/conta/contratos", label: "Contratos", icon: FileSignature },
-  { to: "/conta/perfil", label: "Perfil", icon: User },
+// Cliente comum: busca, favoritos e suporte.
+const GRUPOS_CLIENTE: NavGroup[] = [
+  {
+    titulo: "Minha conta",
+    itens: [
+      { to: "/conta/favoritos", label: "Favoritos", curto: "Favoritos", icon: Heart },
+      { to: "/conta/buscas", label: "Buscas salvas", curto: "Buscas", icon: Bookmark },
+      { to: "/conta/visitas", label: "Visitas", curto: "Visitas", icon: Calendar },
+      { to: "/conta/perfil", label: "Perfil", icon: User },
+    ],
+  },
+  {
+    titulo: "Negócios",
+    itens: [{ to: "/conta/contratos", label: "Meus contratos", icon: FileSignature }],
+  },
+  {
+    titulo: "Suporte",
+    itens: [
+      { to: "/conta/atendimento", label: "Meus chamados", icon: Headset },
+      { to: "/conta/chat", label: "Conversas", curto: "Conversas", icon: MessageCircle },
+    ],
+  },
 ];
+
+/** Atalhos fixos da barra inferior do celular (o resto fica no botão "Menu"). */
+const ATALHOS_PROPRIETARIO = ["/conta/meus-imoveis", "/conta/interacoes", "/conta/mensagens"];
+const ATALHOS_CLIENTE = ["/conta/favoritos", "/conta/visitas", "/conta/chat"];
+
+function estaAtivo(item: NavItem, pathname: string) {
+  if (item.exact) return pathname === item.to;
+  return pathname === item.to || pathname.startsWith(item.to + "/");
+}
 
 function ContaLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { profile } = useAuth();
-  const nav = profile?.tipo_usuario === "proprietario" ? NAV_PROPRIETARIO : NAV;
+  const { profile, user } = useAuth();
+  const [menuAberto, setMenuAberto] = useState(false);
+
+  const anunciante = profile?.tipo_usuario === "proprietario";
+  const grupos = anunciante ? GRUPOS_PROPRIETARIO : GRUPOS_CLIENTE;
+  const atalhos = anunciante ? ATALHOS_PROPRIETARIO : ATALHOS_CLIENTE;
+  const todosItens = grupos.flatMap((g) => g.itens);
+  const barra: NavItem[] = [
+    PAINEL,
+    ...atalhos
+      .map((to) => todosItens.find((i) => i.to === to))
+      .filter((i): i is NavItem => Boolean(i)),
+  ];
+
+  const nome = profile?.nome ?? user?.email ?? "";
+  const iniciais = nome
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
+
+  const navegacao = (onNavigate?: () => void): ReactNode => (
+    <nav aria-label="Menu da conta" className="space-y-6">
+      <NavLinkSimples item={PAINEL} pathname={pathname} onNavigate={onNavigate} />
+      {grupos.map((g) => (
+        <div key={g.titulo}>
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            {g.titulo}
+          </p>
+          <ul className="mt-2 space-y-0.5">
+            {g.itens.map((item) => (
+              <li key={item.to}>
+                <NavLinkSimples item={item} pathname={pathname} onNavigate={onNavigate} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto grid max-w-6xl gap-8 px-6 py-10 lg:grid-cols-[220px_1fr]">
-        <nav className="space-y-1">
-          {nav.map((item) => {
-            const active = item.exact ? pathname === item.to : pathname.startsWith(item.to);
-            return (
-              <Link
-                key={item.to}
-                to={item.to as any}
-                className={cn(
-                  "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition",
-                  active
-                    ? "bg-primary/10 font-medium text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-28 pt-6 sm:px-6 lg:grid-cols-[232px_1fr] lg:gap-10 lg:pb-12 lg:pt-10">
+        {/* Desktop: sidebar fixa com perfil e navegação agrupada por intenção */}
+        <aside className="hidden lg:block">
+          <div className="sticky top-24 space-y-8">
+            <div className="flex items-center gap-3 border-b border-border pb-6">
+              <span
+                aria-hidden
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
               >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Link>
+                {iniciais || "•"}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{nome || "Minha conta"}</p>
+                <p className="text-xs text-muted-foreground">
+                  {anunciante ? "Proprietário" : "Cliente"}
+                </p>
+              </div>
+            </div>
+            {navegacao()}
+          </div>
+        </aside>
+
+        <main id="conta-conteudo" className="min-w-0">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Mobile: barra inferior com os atalhos principais + "Menu" com tudo */}
+      <nav
+        aria-label="Navegação da conta"
+        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur lg:hidden"
+      >
+        <ul
+          className="grid"
+          style={{ gridTemplateColumns: `repeat(${barra.length + 1}, minmax(0, 1fr))` }}
+        >
+          {barra.map((item) => {
+            const ativo = estaAtivo(item, pathname);
+            return (
+              <li key={item.to}>
+                <Link
+                  to={item.to as any}
+                  aria-current={ativo ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                    ativo ? "text-primary" : "text-muted-foreground",
+                  )}
+                >
+                  <item.icon className={cn("h-5 w-5", ativo && "stroke-[2.25px]")} />
+                  <span className="max-w-full truncate">{item.curto ?? item.label}</span>
+                </Link>
+              </li>
             );
           })}
-        </nav>
-        <section className="min-w-0">
-          <Outlet />
-        </section>
-      </main>
+          <li>
+            <button
+              type="button"
+              onClick={() => setMenuAberto(true)}
+              aria-haspopup="dialog"
+              className="flex min-h-[56px] w-full flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-muted-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+            >
+              <Menu className="h-5 w-5" />
+              <span>Menu</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <Sheet open={menuAberto} onOpenChange={setMenuAberto}>
+        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl pb-safe">
+          <SheetHeader className="text-left">
+            <SheetTitle>Minha conta</SheetTitle>
+            <SheetDescription>{nome || (anunciante ? "Proprietário" : "Cliente")}</SheetDescription>
+          </SheetHeader>
+          <div className="mt-6 px-1">{navegacao(() => setMenuAberto(false))}</div>
+        </SheetContent>
+      </Sheet>
+
       <SiteFooter />
     </div>
+  );
+}
+
+function NavLinkSimples({
+  item,
+  pathname,
+  onNavigate,
+}: {
+  item: NavItem;
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  const ativo = estaAtivo(item, pathname);
+  return (
+    <Link
+      to={item.to as any}
+      onClick={onNavigate}
+      aria-current={ativo ? "page" : undefined}
+      className={cn(
+        "group relative flex min-h-[44px] items-center gap-3 rounded-md px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        ativo
+          ? "bg-primary/10 font-semibold text-primary"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-y-2 left-0 w-[3px] rounded-full bg-primary transition-opacity",
+          ativo ? "opacity-100" : "opacity-0",
+        )}
+      />
+      <item.icon className="h-4 w-4 shrink-0" />
+      <span className="truncate">{item.label}</span>
+    </Link>
   );
 }
