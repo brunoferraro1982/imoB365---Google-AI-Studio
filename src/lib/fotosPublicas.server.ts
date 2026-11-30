@@ -1,6 +1,7 @@
 // Fotos de anúncio PF (origem='proprietario') no bucket PRIVADO proprietario-fotos.
 // Regra do dono: URL só para anúncio APROVADO (publicado, ativo e moderação aprovada),
-// sempre assinada por 15 min no servidor. Anúncio PF fora disso nunca gera link.
+// sempre assinada no servidor (15 min nas páginas; 7 dias nos feeds e API, via
+// ttlSegundos). Anúncio PF fora disso nunca gera link.
 // Fotos de tenant não passam por aqui (continuam no bucket público imovel-fotos).
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { BUCKET_FOTOS_PF, TTL_URL_FOTO_PF_SEGUNDOS } from "@/lib/proprietarioFotos";
@@ -12,8 +13,12 @@ export type MapaFotosPublicas = Record<string, FotoPublicaPf[] | null>;
 /**
  * Para os imóveis informados, devolve as fotos assinadas dos anúncios PF aprovados
  * e null para anúncios PF não aprovados. Imóveis de tenant ficam fora do mapa.
+ * `ttlSegundos` define a validade do link: 15 min nas páginas (padrão), 7 dias nos feeds/API.
  */
-export async function resolverFotosPublicas(imovelIds: string[]): Promise<MapaFotosPublicas> {
+export async function resolverFotosPublicas(
+  imovelIds: string[],
+  ttlSegundos: number = TTL_URL_FOTO_PF_SEGUNDOS,
+): Promise<MapaFotosPublicas> {
   const ids = [...new Set(imovelIds)].filter(Boolean);
   const mapa: MapaFotosPublicas = {};
   if (ids.length === 0) return mapa;
@@ -48,7 +53,7 @@ export async function resolverFotosPublicas(imovelIds: string[]): Promise<MapaFo
   if (caminhos.length > 0) {
     const { data: assinadas, error: errAssina } = await supabaseAdmin.storage
       .from(BUCKET_FOTOS_PF)
-      .createSignedUrls(caminhos, TTL_URL_FOTO_PF_SEGUNDOS);
+      .createSignedUrls(caminhos, ttlSegundos);
     if (errAssina) throw new Error(errAssina.message);
     for (const a of assinadas ?? []) {
       if (a.path && a.signedUrl && !a.error) urlPorCaminho.set(a.path, a.signedUrl);

@@ -7,6 +7,12 @@ import { z } from "zod";
 export const BUCKET_FOTOS_PF = "proprietario-fotos";
 /** Validade da URL assinada de foto PF (dono e exibição pública aprovada). */
 export const TTL_URL_FOTO_PF_SEGUNDOS = 15 * 60;
+/**
+ * Validade da URL assinada nos feeds de portal e na API pública v1 (decisão do dono).
+ * Portais baixam a foto depois de consultar o feed, então 15 min não basta.
+ * Separada do TTL das páginas do site, que continua em TTL_URL_FOTO_PF_SEGUNDOS.
+ */
+export const TTL_FEED_SEGUNDOS = 7 * 24 * 60 * 60;
 
 /** Bucket de um caminho de foto: anúncio PF fica no bucket privado; tenant no público. */
 export function bucketDaFoto(path: string): string {

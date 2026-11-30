@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { resolverFotosPublicas } from "@/lib/fotosPublicas.server";
+import { TTL_FEED_SEGUNDOS } from "@/lib/proprietarioFotos";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit, getClientIpFromRequest } from "@/lib/rateLimit";
 import { FILTRO_CANAL_EXTERNO_OR } from "@/lib/canaisExternos";
@@ -66,8 +67,8 @@ export const Route = createFileRoute("/api/public/feeds/$tenantSlug/meta-catalog
               .order("ordem")
           : { data: [] as any[] };
 
-        // Anúncio PF: URL assinada (15 min) só se aprovado; nunca link para PF não aprovado.
-        const mapaFotos = await resolverFotosPublicas(ids);
+        // Anúncio PF: URL assinada (7 dias) só se aprovado; nunca link para PF não aprovado.
+        const mapaFotos = await resolverFotosPublicas(ids, TTL_FEED_SEGUNDOS);
         const capaMap = new Map<string, string>();
         for (const f of fotos ?? []) {
           if (capaMap.has(f.imovel_id)) continue;
