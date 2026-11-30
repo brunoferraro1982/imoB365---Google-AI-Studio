@@ -60,6 +60,8 @@ import { Route as CorretorSlugRouteImport } from './routes/corretor.$slug'
 import { Route as ContaVisitasRouteImport } from './routes/conta.visitas'
 import { Route as ContaPerfilRouteImport } from './routes/conta.perfil'
 import { Route as ContaMeusImoveisRouteImport } from './routes/conta.meus-imoveis'
+import { Route as ContaMensagensRouteImport } from './routes/conta.mensagens'
+import { Route as ContaInteracoesRouteImport } from './routes/conta.interacoes'
 import { Route as ContaFavoritosRouteImport } from './routes/conta.favoritos'
 import { Route as ContaContratosRouteImport } from './routes/conta.contratos'
 import { Route as ContaConcluirProprietarioRouteImport } from './routes/conta.concluir-proprietario'
@@ -91,6 +93,7 @@ import { Route as AdminVitrineParceirosRouteImport } from './routes/admin.vitrin
 import { Route as AdminTenantsRouteImport } from './routes/admin.tenants'
 import { Route as AdminStatusRouteImport } from './routes/admin.status'
 import { Route as AdminSeoRouteImport } from './routes/admin.seo'
+import { Route as AdminProprietariosModeracaoRouteImport } from './routes/admin.proprietarios-moderacao'
 import { Route as AdminPlanosRouteImport } from './routes/admin.planos'
 import { Route as AdminModulosRouteImport } from './routes/admin.modulos'
 import { Route as AdminLimitesRouteImport } from './routes/admin.limites'
@@ -122,6 +125,7 @@ import { Route as AdminAtendimentoIndexRouteImport } from './routes/admin.atendi
 import { Route as SiteSlugLancamentosRouteImport } from './routes/site.$slug_.lancamentos'
 import { Route as SiteSlugImoveisRouteImport } from './routes/site.$slug_.imoveis'
 import { Route as SiteSlugBlogRouteImport } from './routes/site.$slug_.blog'
+import { Route as ContaImovelAndamentoIdRouteImport } from './routes/conta.imovel-andamento.$id'
 import { Route as ContaChatIdRouteImport } from './routes/conta.chat.$id'
 import { Route as AppSiteWidgetsConteudoRouteImport } from './routes/app.site.widgets-conteudo'
 import { Route as AppSitePreviaRouteImport } from './routes/app.site.previa'
@@ -237,6 +241,7 @@ import { Route as ApiPublicCronStatusCheckRouteImport } from './routes/api.publi
 import { Route as ApiPublicCronSnapshotRouteImport } from './routes/api/public/cron.snapshot'
 import { Route as ApiPublicCronReguaCobrancaRouteImport } from './routes/api.public.cron.regua-cobranca'
 import { Route as ApiPublicCronPlanosInadimplenciaRouteImport } from './routes/api.public.cron.planos-inadimplencia'
+import { Route as ApiPublicCronModeracaoProprietariosRouteImport } from './routes/api.public.cron.moderacao-proprietarios'
 import { Route as ApiPublicCronInadimplenciaRouteImport } from './routes/api.public.cron.inadimplencia'
 import { Route as ApiPublicCronGerarRepassesRouteImport } from './routes/api.public.cron.gerar-repasses'
 import { Route as ApiPublicCronGerarCobrancasMercadopagoRouteImport } from './routes/api.public.cron.gerar-cobrancas-mercadopago'
@@ -514,6 +519,16 @@ const ContaMeusImoveisRoute = ContaMeusImoveisRouteImport.update({
   path: '/meus-imoveis',
   getParentRoute: () => ContaRoute,
 } as any)
+const ContaMensagensRoute = ContaMensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
+  getParentRoute: () => ContaRoute,
+} as any)
+const ContaInteracoesRoute = ContaInteracoesRouteImport.update({
+  id: '/interacoes',
+  path: '/interacoes',
+  getParentRoute: () => ContaRoute,
+} as any)
 const ContaFavoritosRoute = ContaFavoritosRouteImport.update({
   id: '/favoritos',
   path: '/favoritos',
@@ -670,6 +685,12 @@ const AdminSeoRoute = AdminSeoRouteImport.update({
   path: '/seo',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminProprietariosModeracaoRoute =
+  AdminProprietariosModeracaoRouteImport.update({
+    id: '/proprietarios-moderacao',
+    path: '/proprietarios-moderacao',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminPlanosRoute = AdminPlanosRouteImport.update({
   id: '/planos',
   path: '/planos',
@@ -824,6 +845,11 @@ const SiteSlugBlogRoute = SiteSlugBlogRouteImport.update({
   id: '/site/$slug_/blog',
   path: '/site/$slug/blog',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ContaImovelAndamentoIdRoute = ContaImovelAndamentoIdRouteImport.update({
+  id: '/imovel-andamento/$id',
+  path: '/imovel-andamento/$id',
+  getParentRoute: () => ContaRoute,
 } as any)
 const ContaChatIdRoute = ContaChatIdRouteImport.update({
   id: '/chat/$id',
@@ -1446,6 +1472,12 @@ const ApiPublicCronPlanosInadimplenciaRoute =
     path: '/api/public/cron/planos-inadimplencia',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronModeracaoProprietariosRoute =
+  ApiPublicCronModeracaoProprietariosRouteImport.update({
+    id: '/api/public/cron/moderacao-proprietarios',
+    path: '/api/public/cron/moderacao-proprietarios',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronInadimplenciaRoute =
   ApiPublicCronInadimplenciaRouteImport.update({
     id: '/api/public/cron/inadimplencia',
@@ -1614,6 +1646,7 @@ export interface FileRoutesByFullPath {
   '/admin/limites': typeof AdminLimitesRoute
   '/admin/modulos': typeof AdminModulosRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/proprietarios-moderacao': typeof AdminProprietariosModeracaoRoute
   '/admin/seo': typeof AdminSeoRoute
   '/admin/status': typeof AdminStatusRoute
   '/admin/tenants': typeof AdminTenantsRoute
@@ -1645,6 +1678,8 @@ export interface FileRoutesByFullPath {
   '/conta/concluir-proprietario': typeof ContaConcluirProprietarioRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/interacoes': typeof ContaInteracoesRoute
+  '/conta/mensagens': typeof ContaMensagensRoute
   '/conta/meus-imoveis': typeof ContaMeusImoveisRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
@@ -1732,6 +1767,7 @@ export interface FileRoutesByFullPath {
   '/app/site/previa': typeof AppSitePreviaRoute
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
+  '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
   '/site/$slug/blog': typeof SiteSlugBlogRoute
   '/site/$slug/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug/lancamentos': typeof SiteSlugLancamentosRoute
@@ -1761,6 +1797,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
@@ -1861,6 +1898,7 @@ export interface FileRoutesByTo {
   '/admin/limites': typeof AdminLimitesRoute
   '/admin/modulos': typeof AdminModulosRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/proprietarios-moderacao': typeof AdminProprietariosModeracaoRoute
   '/admin/seo': typeof AdminSeoRoute
   '/admin/status': typeof AdminStatusRoute
   '/admin/tenants': typeof AdminTenantsRoute
@@ -1890,6 +1928,8 @@ export interface FileRoutesByTo {
   '/conta/concluir-proprietario': typeof ContaConcluirProprietarioRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/interacoes': typeof ContaInteracoesRoute
+  '/conta/mensagens': typeof ContaMensagensRoute
   '/conta/meus-imoveis': typeof ContaMeusImoveisRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
@@ -1976,6 +2016,7 @@ export interface FileRoutesByTo {
   '/app/site/previa': typeof AppSitePreviaRoute
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
+  '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
   '/site/$slug/blog': typeof SiteSlugBlogRoute
   '/site/$slug/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug/lancamentos': typeof SiteSlugLancamentosRoute
@@ -2005,6 +2046,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
@@ -2109,6 +2151,7 @@ export interface FileRoutesById {
   '/admin/limites': typeof AdminLimitesRoute
   '/admin/modulos': typeof AdminModulosRoute
   '/admin/planos': typeof AdminPlanosRoute
+  '/admin/proprietarios-moderacao': typeof AdminProprietariosModeracaoRoute
   '/admin/seo': typeof AdminSeoRoute
   '/admin/status': typeof AdminStatusRoute
   '/admin/tenants': typeof AdminTenantsRoute
@@ -2140,6 +2183,8 @@ export interface FileRoutesById {
   '/conta/concluir-proprietario': typeof ContaConcluirProprietarioRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/interacoes': typeof ContaInteracoesRoute
+  '/conta/mensagens': typeof ContaMensagensRoute
   '/conta/meus-imoveis': typeof ContaMeusImoveisRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
@@ -2227,6 +2272,7 @@ export interface FileRoutesById {
   '/app/site/previa': typeof AppSitePreviaRoute
   '/app/site/widgets-conteudo': typeof AppSiteWidgetsConteudoRoute
   '/conta/chat/$id': typeof ContaChatIdRoute
+  '/conta/imovel-andamento/$id': typeof ContaImovelAndamentoIdRoute
   '/site/$slug_/blog': typeof SiteSlugBlogRoute
   '/site/$slug_/imoveis': typeof SiteSlugImoveisRoute
   '/site/$slug_/lancamentos': typeof SiteSlugLancamentosRoute
@@ -2256,6 +2302,7 @@ export interface FileRoutesById {
   '/api/public/cron/gerar-cobrancas-mercadopago': typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   '/api/public/cron/gerar-repasses': typeof ApiPublicCronGerarRepassesRoute
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
+  '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
@@ -2361,6 +2408,7 @@ export interface FileRouteTypes {
     | '/admin/limites'
     | '/admin/modulos'
     | '/admin/planos'
+    | '/admin/proprietarios-moderacao'
     | '/admin/seo'
     | '/admin/status'
     | '/admin/tenants'
@@ -2392,6 +2440,8 @@ export interface FileRouteTypes {
     | '/conta/concluir-proprietario'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/interacoes'
+    | '/conta/mensagens'
     | '/conta/meus-imoveis'
     | '/conta/perfil'
     | '/conta/visitas'
@@ -2479,6 +2529,7 @@ export interface FileRouteTypes {
     | '/app/site/previa'
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
+    | '/conta/imovel-andamento/$id'
     | '/site/$slug/blog'
     | '/site/$slug/imoveis'
     | '/site/$slug/lancamentos'
@@ -2508,6 +2559,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
@@ -2608,6 +2660,7 @@ export interface FileRouteTypes {
     | '/admin/limites'
     | '/admin/modulos'
     | '/admin/planos'
+    | '/admin/proprietarios-moderacao'
     | '/admin/seo'
     | '/admin/status'
     | '/admin/tenants'
@@ -2637,6 +2690,8 @@ export interface FileRouteTypes {
     | '/conta/concluir-proprietario'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/interacoes'
+    | '/conta/mensagens'
     | '/conta/meus-imoveis'
     | '/conta/perfil'
     | '/conta/visitas'
@@ -2723,6 +2778,7 @@ export interface FileRouteTypes {
     | '/app/site/previa'
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
+    | '/conta/imovel-andamento/$id'
     | '/site/$slug/blog'
     | '/site/$slug/imoveis'
     | '/site/$slug/lancamentos'
@@ -2752,6 +2808,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
@@ -2855,6 +2912,7 @@ export interface FileRouteTypes {
     | '/admin/limites'
     | '/admin/modulos'
     | '/admin/planos'
+    | '/admin/proprietarios-moderacao'
     | '/admin/seo'
     | '/admin/status'
     | '/admin/tenants'
@@ -2886,6 +2944,8 @@ export interface FileRouteTypes {
     | '/conta/concluir-proprietario'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/interacoes'
+    | '/conta/mensagens'
     | '/conta/meus-imoveis'
     | '/conta/perfil'
     | '/conta/visitas'
@@ -2973,6 +3033,7 @@ export interface FileRouteTypes {
     | '/app/site/previa'
     | '/app/site/widgets-conteudo'
     | '/conta/chat/$id'
+    | '/conta/imovel-andamento/$id'
     | '/site/$slug_/blog'
     | '/site/$slug_/imoveis'
     | '/site/$slug_/lancamentos'
@@ -3002,6 +3063,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/gerar-cobrancas-mercadopago'
     | '/api/public/cron/gerar-repasses'
     | '/api/public/cron/inadimplencia'
+    | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
@@ -3131,6 +3193,7 @@ export interface RootRouteChildren {
   ApiPublicCronGerarCobrancasMercadopagoRoute: typeof ApiPublicCronGerarCobrancasMercadopagoRoute
   ApiPublicCronGerarRepassesRoute: typeof ApiPublicCronGerarRepassesRoute
   ApiPublicCronInadimplenciaRoute: typeof ApiPublicCronInadimplenciaRoute
+  ApiPublicCronModeracaoProprietariosRoute: typeof ApiPublicCronModeracaoProprietariosRoute
   ApiPublicCronPlanosInadimplenciaRoute: typeof ApiPublicCronPlanosInadimplenciaRoute
   ApiPublicCronReguaCobrancaRoute: typeof ApiPublicCronReguaCobrancaRoute
   ApiPublicCronSnapshotRoute: typeof ApiPublicCronSnapshotRoute
@@ -3522,6 +3585,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContaMeusImoveisRouteImport
       parentRoute: typeof ContaRoute
     }
+    '/conta/mensagens': {
+      id: '/conta/mensagens'
+      path: '/mensagens'
+      fullPath: '/conta/mensagens'
+      preLoaderRoute: typeof ContaMensagensRouteImport
+      parentRoute: typeof ContaRoute
+    }
+    '/conta/interacoes': {
+      id: '/conta/interacoes'
+      path: '/interacoes'
+      fullPath: '/conta/interacoes'
+      preLoaderRoute: typeof ContaInteracoesRouteImport
+      parentRoute: typeof ContaRoute
+    }
     '/conta/favoritos': {
       id: '/conta/favoritos'
       path: '/favoritos'
@@ -3737,6 +3814,13 @@ declare module '@tanstack/react-router' {
       path: '/seo'
       fullPath: '/admin/seo'
       preLoaderRoute: typeof AdminSeoRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/proprietarios-moderacao': {
+      id: '/admin/proprietarios-moderacao'
+      path: '/proprietarios-moderacao'
+      fullPath: '/admin/proprietarios-moderacao'
+      preLoaderRoute: typeof AdminProprietariosModeracaoRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/planos': {
@@ -3955,6 +4039,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/site/$slug/blog'
       preLoaderRoute: typeof SiteSlugBlogRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/conta/imovel-andamento/$id': {
+      id: '/conta/imovel-andamento/$id'
+      path: '/imovel-andamento/$id'
+      fullPath: '/conta/imovel-andamento/$id'
+      preLoaderRoute: typeof ContaImovelAndamentoIdRouteImport
+      parentRoute: typeof ContaRoute
     }
     '/conta/chat/$id': {
       id: '/conta/chat/$id'
@@ -4761,6 +4852,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronPlanosInadimplenciaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/moderacao-proprietarios': {
+      id: '/api/public/cron/moderacao-proprietarios'
+      path: '/api/public/cron/moderacao-proprietarios'
+      fullPath: '/api/public/cron/moderacao-proprietarios'
+      preLoaderRoute: typeof ApiPublicCronModeracaoProprietariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/inadimplencia': {
       id: '/api/public/cron/inadimplencia'
       path: '/api/public/cron/inadimplencia'
@@ -4918,6 +5016,7 @@ interface AdminRouteChildren {
   AdminLimitesRoute: typeof AdminLimitesRoute
   AdminModulosRoute: typeof AdminModulosRoute
   AdminPlanosRoute: typeof AdminPlanosRoute
+  AdminProprietariosModeracaoRoute: typeof AdminProprietariosModeracaoRoute
   AdminSeoRoute: typeof AdminSeoRoute
   AdminStatusRoute: typeof AdminStatusRoute
   AdminTenantsRoute: typeof AdminTenantsRoute
@@ -4944,6 +5043,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminLimitesRoute: AdminLimitesRoute,
   AdminModulosRoute: AdminModulosRoute,
   AdminPlanosRoute: AdminPlanosRoute,
+  AdminProprietariosModeracaoRoute: AdminProprietariosModeracaoRoute,
   AdminSeoRoute: AdminSeoRoute,
   AdminStatusRoute: AdminStatusRoute,
   AdminTenantsRoute: AdminTenantsRoute,
@@ -5223,11 +5323,14 @@ interface ContaRouteChildren {
   ContaConcluirProprietarioRoute: typeof ContaConcluirProprietarioRoute
   ContaContratosRoute: typeof ContaContratosRoute
   ContaFavoritosRoute: typeof ContaFavoritosRoute
+  ContaInteracoesRoute: typeof ContaInteracoesRoute
+  ContaMensagensRoute: typeof ContaMensagensRoute
   ContaMeusImoveisRoute: typeof ContaMeusImoveisRoute
   ContaPerfilRoute: typeof ContaPerfilRoute
   ContaVisitasRoute: typeof ContaVisitasRoute
   ContaIndexRoute: typeof ContaIndexRoute
   ContaChatIdRoute: typeof ContaChatIdRoute
+  ContaImovelAndamentoIdRoute: typeof ContaImovelAndamentoIdRoute
   ContaChatIndexRoute: typeof ContaChatIndexRoute
   ContaContratosComprovanteContratoIdRoute: typeof ContaContratosComprovanteContratoIdRoute
   ContaContratosLocacaoIdRoute: typeof ContaContratosLocacaoIdRoute
@@ -5240,11 +5343,14 @@ const ContaRouteChildren: ContaRouteChildren = {
   ContaConcluirProprietarioRoute: ContaConcluirProprietarioRoute,
   ContaContratosRoute: ContaContratosRoute,
   ContaFavoritosRoute: ContaFavoritosRoute,
+  ContaInteracoesRoute: ContaInteracoesRoute,
+  ContaMensagensRoute: ContaMensagensRoute,
   ContaMeusImoveisRoute: ContaMeusImoveisRoute,
   ContaPerfilRoute: ContaPerfilRoute,
   ContaVisitasRoute: ContaVisitasRoute,
   ContaIndexRoute: ContaIndexRoute,
   ContaChatIdRoute: ContaChatIdRoute,
+  ContaImovelAndamentoIdRoute: ContaImovelAndamentoIdRoute,
   ContaChatIndexRoute: ContaChatIndexRoute,
   ContaContratosComprovanteContratoIdRoute:
     ContaContratosComprovanteContratoIdRoute,
@@ -5340,6 +5446,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicCronGerarCobrancasMercadopagoRoute,
   ApiPublicCronGerarRepassesRoute: ApiPublicCronGerarRepassesRoute,
   ApiPublicCronInadimplenciaRoute: ApiPublicCronInadimplenciaRoute,
+  ApiPublicCronModeracaoProprietariosRoute:
+    ApiPublicCronModeracaoProprietariosRoute,
   ApiPublicCronPlanosInadimplenciaRoute: ApiPublicCronPlanosInadimplenciaRoute,
   ApiPublicCronReguaCobrancaRoute: ApiPublicCronReguaCobrancaRoute,
   ApiPublicCronSnapshotRoute: ApiPublicCronSnapshotRoute,

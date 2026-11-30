@@ -15,16 +15,48 @@ export const Route = createFileRoute("/conta/perfil")({
 });
 
 function PerfilPage() {
-  const { user, profile, tenantId } = useAuth();
+  const { user, profile, tenantId, loading } = useAuth();
   const isCorretor = profile?.tipo_usuario === "corretor";
+  const isProprietario = profile?.tipo_usuario === "proprietario";
   const [nome, setNome] = useState("");
   const [saving, setSaving] = useState(false);
   const [fotoUrl, setFotoUrl] = useState("");
   const [uploadingFoto, setUploadingFoto] = useState(false);
+  const [perfilPf, setPerfilPf] = useState<{
+    telefone: string | null;
+    chave_pix: string | null;
+  } | null>(null);
+  const [telefonePf, setTelefonePf] = useState("");
+  const [chavePix, setChavePix] = useState("");
+  const [savingPf, setSavingPf] = useState(false);
 
   useEffect(() => {
     setNome(profile?.nome ?? "");
   }, [profile?.nome]);
+
+  // Perfil PF do proprietário (CPF nunca sai da base: a RPC só diz que está cadastrado).
+  useEffect(() => {
+    if (loading || !isProprietario) return;
+    supabase.rpc("proprietario_meu_perfil").then(({ data }: any) => {
+      const p = (data ?? null) as { telefone: string | null; chave_pix: string | null } | null;
+      setPerfilPf(p);
+      setTelefonePf(p?.telefone ?? "");
+      setChavePix(p?.chave_pix ?? "");
+    });
+  }, [loading, isProprietario]);
+
+  async function salvarPerfilPf(e: FormEvent) {
+    e.preventDefault();
+    setSavingPf(true);
+    const { data, error } = await supabase.rpc("proprietario_atualizar_perfil", {
+      p_telefone: telefonePf,
+      p_chave_pix: chavePix,
+    });
+    setSavingPf(false);
+    if (error) return toast.error(error.message);
+    setPerfilPf(data as { telefone: string | null; chave_pix: string | null });
+    toast.success("Dados atualizados");
+  }
 
   useEffect(() => {
     if (!tenantId || !isCorretor) return;
@@ -149,6 +181,58 @@ function PerfilPage() {
           {saving ? "Salvando…" : "Salvar alterações"}
         </Button>
       </form>
+
+      {isProprietario && (
+        <form
+          onSubmit={salvarPerfilPf}
+          className="mt-6 max-w-lg space-y-4 rounded-xl border border-border bg-card p-6"
+        >
+          <div>
+            <h2 className="text-sm font-semibold">Dados do proprietário</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Usados para contratos e repasses do seu imóvel.
+            </p>
+          </div>
+          <div>
+            <Label className="text-xs">CPF</Label>
+            <Input
+              value={perfilPf ? "Cadastrado (não exibido por segurança)" : "Não cadastrado"}
+              disabled
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              O CPF é definido no cadastro. Para alterá-lo, fale com a imob365.
+            </p>
+          </div>
+          <div>
+            <Label className="text-xs" htmlFor="telefone-pf">
+              Telefone
+            </Label>
+            <Input
+              id="telefone-pf"
+              value={telefonePf}
+              onChange={(e) => setTelefonePf(e.target.value)}
+              maxLength={20}
+              placeholder="(13) 99999-9999"
+            />
+          </div>
+          <div>
+            <Label className="text-xs" htmlFor="chave-pix">
+              Chave Pix para repasses
+            </Label>
+            <Input
+              id="chave-pix"
+              value={chavePix}
+              onChange={(e) => setChavePix(e.target.value)}
+              maxLength={77}
+              placeholder="CPF, e-mail, telefone ou chave aleatória"
+            />
+          </div>
+          <Button type="submit" disabled={savingPf || !perfilPf}>
+            <Save className="mr-2 h-4 w-4" />
+            {savingPf ? "Salvando…" : "Salvar dados do proprietário"}
+          </Button>
+        </form>
+      )}
 
       {isCorretor && (
         <div className="mt-6 max-w-lg rounded-xl border border-border bg-card p-6">

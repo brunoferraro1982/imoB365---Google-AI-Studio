@@ -8146,7 +8146,7 @@ export type Database = {
         Returns: string;
       };
       proprietario_salvar_rascunho: {
-        Args: { p_dados: Json; p_imovel_id: string };
+        Args: { p_dados?: Json; p_imovel_id?: string };
         Returns: string;
       };
       proprietario_uid_autorizado: { Args: never; Returns: string };
