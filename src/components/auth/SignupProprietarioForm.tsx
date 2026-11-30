@@ -13,7 +13,8 @@ import { TurnstileWidget } from "@/components/auth/TurnstileWidget";
 import { turnstileHabilitado } from "@/lib/turnstile";
 import { registerAsClient } from "@/lib/onboarding.functions";
 import { markProprietarioSignupIntent } from "@/lib/signupIntent";
-import { TERMOS_PROPRIETARIO_V1, TERMOS_VERSAO_PROPRIETARIO } from "@/lib/termosProprietario";
+import { useTermoVigente } from "@/lib/termosVigentes";
+import { TermoTextoRolavel } from "@/components/termos/TermoTextoRolavel";
 
 // Terceiro caminho do /signup: pessoa física com imóvel para anunciar. Sem
 // CRECI/CNPJ. A imob365 administra o imóvel anunciado; o aviso fica explícito
@@ -32,10 +33,15 @@ export function SignupProprietarioForm({ onBack }: { onBack: () => void }) {
   // Turnstile: token é de uso único. Após erro, o widget é remontado para gerar outro.
   const [captchaKey, setCaptchaKey] = useState(0);
   const [loading, setLoading] = useState(false);
+  const termos = useTermoVigente("proprietario");
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
 
+    if (!termos.termo) {
+      toast.error("Os termos estão indisponíveis no momento. Tente mais tarde.");
+      return;
+    }
     if (!nome.trim() || !email || !password) {
       toast.error("Preencha todos os campos.");
       return;
@@ -184,10 +190,12 @@ export function SignupProprietarioForm({ onBack }: { onBack: () => void }) {
         </div>
 
         <div className="space-y-2">
-          <Label>Termos do Proprietário (versão {TERMOS_VERSAO_PROPRIETARIO})</Label>
-          <div className="max-h-44 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
-            {TERMOS_PROPRIETARIO_V1}
-          </div>
+          <TermoTextoRolavel
+            termo={termos.termo}
+            carregando={termos.carregando}
+            erro={termos.erro}
+            rotulo="Termos do Proprietário"
+          />
           <label className="flex items-start gap-2 pt-1 text-xs cursor-pointer">
             <Checkbox
               checked={aceite}
@@ -206,7 +214,11 @@ export function SignupProprietarioForm({ onBack }: { onBack: () => void }) {
           <TurnstileWidget key={captchaKey} onToken={(token) => setCaptchaToken(token)} />
         )}
 
-        <Button type="submit" className="w-full font-bold" disabled={loading || !aceite}>
+        <Button
+          type="submit"
+          className="w-full font-bold"
+          disabled={loading || !aceite || !termos.termo}
+        >
           {loading ? "Criando conta…" : "Criar conta e anunciar"}
         </Button>
       </form>
