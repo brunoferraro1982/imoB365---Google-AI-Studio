@@ -221,7 +221,13 @@ function BannerPublicitarioWidget({ widget }: { widget: SiteWidget }) {
   const content = (
     <div className="glass-fosco overflow-hidden rounded-3xl">
       {imagem_url && (
-        <img src={imagem_url} alt={texto || "Publicidade"} className="w-full object-cover" />
+        <img
+          loading="lazy"
+          decoding="async"
+          src={imagem_url}
+          alt={texto || "Publicidade"}
+          className="w-full object-cover"
+        />
       )}
       {texto && (
         <div className="flex items-center gap-2 bg-primary p-3 text-sm font-semibold text-primary-foreground">

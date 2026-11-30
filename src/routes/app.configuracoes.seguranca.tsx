@@ -135,7 +135,13 @@ function SegurancaPage() {
           {qr && (
             <div className="mt-6 rounded-lg border p-4">
               <p className="text-sm">Escaneie o QR Code no seu app autenticador:</p>
-              <img src={qr.qr} alt="QR MFA" className="mt-3 h-44 w-44" />
+              <img
+                loading="lazy"
+                decoding="async"
+                src={qr.qr}
+                alt="QR MFA"
+                className="mt-3 h-44 w-44"
+              />
               <p className="mt-2 text-xs text-muted-foreground">
                 Ou use o segredo: <code className="rounded bg-muted px-1">{qr.secret}</code>
               </p>

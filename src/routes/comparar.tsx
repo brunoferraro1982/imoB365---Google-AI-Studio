@@ -156,6 +156,8 @@ function CompararPage() {
                             <div className="aspect-[4/3] w-full overflow-hidden bg-muted">
                               {i.capa && urlFotoPublica(fotosMapa, i.id, i.capa) ? (
                                 <img
+                                  loading="lazy"
+                                  decoding="async"
                                   src={urlFotoPublica(fotosMapa, i.id, i.capa)}
                                   alt={i.titulo}
                                   className="h-full w-full object-cover"

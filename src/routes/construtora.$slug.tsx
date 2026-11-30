@@ -137,6 +137,8 @@ function ConstrutoraPublic() {
             {construtora.logo_url ? (
               <div className="mx-auto flex h-24 w-full max-w-[220px] items-center justify-center rounded-lg bg-white p-3">
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={construtora.logo_url}
                   alt={construtora.nome}
                   className="max-h-full max-w-full object-contain"
@@ -234,6 +236,8 @@ function ConstrutoraPublic() {
                       <div className="aspect-[4/3] bg-muted">
                         {e.fotos_urls?.[0] && (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={e.fotos_urls[0]}
                             alt={e.nome}
                             className="h-full w-full object-cover transition-transform group-hover:scale-105"

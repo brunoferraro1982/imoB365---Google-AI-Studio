@@ -747,6 +747,8 @@ function WatermarkPreview({ logoUrl }: { logoUrl: string }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <img
+              loading="lazy"
+              decoding="async"
               src={antes ?? undefined}
               alt="Antes"
               className="w-full rounded-md border border-border"
@@ -755,6 +757,8 @@ function WatermarkPreview({ logoUrl }: { logoUrl: string }) {
           </div>
           <div>
             <img
+              loading="lazy"
+              decoding="async"
               src={depois ?? undefined}
               alt="Depois"
               className="w-full rounded-md border border-border"

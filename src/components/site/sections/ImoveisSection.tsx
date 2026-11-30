@@ -40,6 +40,7 @@ export function CardImovelSite({
       >
         {foto ? (
           <img
+            decoding="async"
             src={foto}
             alt={i.titulo}
             loading="lazy"

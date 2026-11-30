@@ -96,12 +96,18 @@ export function SiteMarca({ ctx, claro }: { ctx: SiteCtx; claro?: boolean }) {
   const isCorretor = ctx.tipoTenant === "corretor";
   if (ctx.logoUrl && !isCorretor)
     return (
-      <img src={ctx.logoUrl} alt={ctx.tenantNome} className="h-9 max-w-[170px] object-contain" />
+      <img
+        decoding="async"
+        src={ctx.logoUrl}
+        alt={ctx.tenantNome}
+        className="h-9 max-w-[170px] object-contain"
+      />
     );
   return (
     <span className="flex items-center gap-2.5">
       {isCorretor && ctx.logoUrl ? (
         <img
+          decoding="async"
           src={ctx.logoUrl}
           alt=""
           className="h-9 w-9 rounded-full object-cover ring-2 ring-white/70 shadow-sm"

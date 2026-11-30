@@ -555,6 +555,8 @@ function AdminConstrutorasPage() {
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   {c.logo_url ? (
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={c.logo_url}
                       alt={c.nome}
                       className="h-10 w-10 rounded-lg object-cover"
@@ -595,6 +597,8 @@ function AdminConstrutorasPage() {
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     {selecionada.logo_url ? (
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={selecionada.logo_url}
                         alt={selecionada.nome}
                         className="h-16 w-16 rounded-lg object-cover"

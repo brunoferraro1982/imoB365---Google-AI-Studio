@@ -93,6 +93,8 @@ export function BlogParceirosColumn({ onHasContent }: { onHasContent?: (has: boo
                   >
                     {t.logoUrl ? (
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={t.logoUrl}
                         alt={t.nome}
                         className="h-10 w-10 shrink-0 rounded-lg object-cover"
@@ -136,7 +138,13 @@ export function BlogParceirosColumn({ onHasContent }: { onHasContent?: (has: boo
                     className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card p-3 text-center transition hover:border-primary/40 hover:shadow-sm"
                   >
                     {c.logo_url ? (
-                      <img src={c.logo_url} alt={c.nome} className="h-8 w-auto object-contain" />
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        src={c.logo_url}
+                        alt={c.nome}
+                        className="h-8 w-auto object-contain"
+                      />
                     ) : (
                       <Factory className="h-6 w-6 text-muted-foreground" />
                     )}

@@ -39,6 +39,7 @@ export function CardEmpreendimentoSite({ e }: { e: EmpreendimentoCard }) {
     >
       {capa ? (
         <img
+          decoding="async"
           src={capa}
           alt={e.nome}
           loading="lazy"

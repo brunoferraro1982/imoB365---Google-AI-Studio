@@ -314,7 +314,13 @@ function EmpDetail() {
                 key={i}
                 className="group relative overflow-hidden rounded-lg border border-border"
               >
-                <img src={url} alt={`Foto ${i + 1}`} className="aspect-[4/3] w-full object-cover" />
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  src={url}
+                  alt={`Foto ${i + 1}`}
+                  className="aspect-[4/3] w-full object-cover"
+                />
                 <button
                   type="button"
                   onClick={() => removeFoto(i)}

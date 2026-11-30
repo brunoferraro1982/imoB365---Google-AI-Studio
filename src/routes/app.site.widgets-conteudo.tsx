@@ -471,6 +471,8 @@ function WidgetForm({
             <div className="flex items-center gap-4">
               {editing.config?.imagem_url && (
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={editing.config.imagem_url}
                   alt=""
                   className="h-16 w-24 rounded-lg border border-border object-cover"

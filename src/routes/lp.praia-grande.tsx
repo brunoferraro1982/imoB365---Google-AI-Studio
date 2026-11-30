@@ -347,6 +347,7 @@ function LpPraiaGrande() {
       <section className="relative overflow-hidden bg-[#0f1e3a] text-white">
         {data.heroImg && (
           <img
+            decoding="async"
             src={data.heroImg}
             alt=""
             className="absolute inset-0 h-full w-full object-cover opacity-35"
@@ -444,6 +445,7 @@ function LpPraiaGrande() {
                 <div className="relative aspect-[4/3] bg-[#0f1e3a]/10">
                   {e.capa ? (
                     <img
+                      decoding="async"
                       src={e.capa}
                       alt={e.nome}
                       loading="lazy"
@@ -511,6 +513,7 @@ function LpPraiaGrande() {
                   <div className="relative aspect-[4/3] bg-[#0f1e3a]/10">
                     {i.capa ? (
                       <img
+                        decoding="async"
                         src={i.capa}
                         alt={i.titulo}
                         loading="lazy"

@@ -176,6 +176,7 @@ function CorretorPublic() {
           <aside className="h-fit rounded-xl border border-border bg-card p-6 text-center">
             {corretor.foto_url ? (
               <img
+                decoding="async"
                 src={corretor.foto_url}
                 alt={corretor.nome}
                 className="mx-auto h-32 w-32 rounded-full object-cover"
@@ -326,6 +327,8 @@ function CorretorPublic() {
                       <div className="aspect-[4/3] bg-muted">
                         {capas[i.id] && (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={capas[i.id]}
                             alt={i.titulo}
                             className="h-full w-full object-cover transition-transform group-hover:scale-105"
