@@ -3,6 +3,7 @@
 // O cliente só envia a lista fechada de campos abaixo; o banco ignora o resto.
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { parseNumeroDigitado } from "@/lib/format";
 
 export const TIPOS_IMOVEL_PROPRIETARIO = [
   "apartamento",
@@ -137,10 +138,16 @@ const numOuNull = (s: string): number | null => {
   return Number.isFinite(n) ? n : Number.NaN;
 };
 
+// Campos monetários chegam com máscara brasileira ("1.250.000,00").
+const moedaOuNull = (s: string): number | null => {
+  if (s.trim() === "") return null;
+  return parseNumeroDigitado(s) ?? Number.NaN;
+};
+
 export function formParaPayload(
   f: AnuncioForm,
 ): { ok: true; payload: AnuncioPayload } | { ok: false; erro: string } {
-  const preco = numOuNull(f.preco);
+  const preco = moedaOuNull(f.preco);
   const bruto = {
     titulo: f.titulo,
     descricao: f.descricao.trim() === "" ? null : f.descricao,
@@ -159,8 +166,8 @@ export function formParaPayload(
     vagas: numOuNull(f.vagas),
     area_util: numOuNull(f.area_util),
     area_total: numOuNull(f.area_total),
-    condominio: numOuNull(f.condominio),
-    iptu: numOuNull(f.iptu),
+    condominio: moedaOuNull(f.condominio),
+    iptu: moedaOuNull(f.iptu),
   };
   const r = anuncioPayloadSchema.safeParse(bruto);
   if (!r.success) {
