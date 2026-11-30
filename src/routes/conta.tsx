@@ -122,7 +122,16 @@ const GRUPOS_CLIENTE: NavGroup[] = [
   },
   {
     titulo: "Negócios",
-    itens: [{ to: "/conta/contratos", label: "Meus contratos", icon: FileSignature, tom: "ambar" }],
+    itens: [
+      {
+        to: "/conta/meus-imoveis",
+        label: "Meus imóveis",
+        curto: "Imóveis",
+        icon: Home,
+        tom: "primary",
+      },
+      { to: "/conta/contratos", label: "Meus contratos", icon: FileSignature, tom: "ambar" },
+    ],
   },
   {
     titulo: "Suporte",
@@ -149,7 +158,12 @@ const GRUPOS_BASE: NavGroup[] = [
 ];
 
 const ATALHOS_PROPRIETARIO = ["/conta/meus-imoveis", "/conta/interacoes", "/conta/mensagens"];
-const ATALHOS_CLIENTE = ["/conta/favoritos", "/conta/visitas", "/conta/chat"];
+const ATALHOS_CLIENTE = [
+  "/conta/favoritos",
+  "/conta/visitas",
+  "/conta/chat",
+  "/conta/meus-imoveis",
+];
 
 function estaAtivo(item: NavItem, pathname: string) {
   if (item.exact) return pathname === item.to;
