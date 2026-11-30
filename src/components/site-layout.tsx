@@ -38,6 +38,7 @@ import {
 import { Logo } from "@/components/brand/Logo";
 import { HeaderUserMenu } from "@/components/layout/HeaderUserMenu";
 import { useAuth } from "@/hooks/useAuth";
+import { destinoAnunciar } from "@/lib/anunciarDestino";
 import { supabase } from "@/integrations/supabase/client";
 import {
   IconeVidro,
@@ -94,11 +95,15 @@ const CORPORATE_A_IMOB365_LEAVES: MegaNavLeaf[] = [
   },
 ];
 
-function buildCorporateNavConfig(user: unknown, tenantId: string | null): MegaNavConfig {
-  // Cliente final (comprador/locatário) está logado mas nunca tem tenant —
-  // "Anunciar Imóvel" precisa levar pro onboarding profissional (vira
-  // corretor/imobiliária), não pra /app/imoveis/novo, que quebraria sem tenant.
-  const anunciarTo = !user ? "/signup" : tenantId ? "/app/imoveis/novo" : "/onboarding";
+function buildCorporateNavConfig(
+  user: unknown,
+  tenantId: string | null,
+  tipoUsuario: string | null,
+): MegaNavConfig {
+  // Roteamento por perfil (ver destinoAnunciar): visitante → /signup com o
+  // caminho de proprietário; proprietário → /conta/meus-imoveis; corretor e
+  // imobiliária → cadastro de imóvel; cliente → concluir cadastro de proprietário.
+  const anunciarTo = destinoAnunciar({ user, tenantId, tipoUsuario });
   return {
     tema: "brand",
     logo: <Logo className="h-8 w-auto" variant="white" />,
@@ -309,8 +314,8 @@ function buildCorporateNavConfig(user: unknown, tenantId: string | null): MegaNa
 }
 
 function SiteHeaderImpl() {
-  const { user, tenantId } = useAuth();
-  const config = buildCorporateNavConfig(user, tenantId);
+  const { user, tenantId, profile } = useAuth();
+  const config = buildCorporateNavConfig(user, tenantId, profile?.tipo_usuario ?? null);
   return <MegaNavHeader config={config} />;
 }
 

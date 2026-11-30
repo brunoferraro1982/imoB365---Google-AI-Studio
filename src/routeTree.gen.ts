@@ -40,6 +40,7 @@ import { Route as BuscarRouteImport } from './routes/buscar'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as AtendimentoRouteImport } from './routes/atendimento'
 import { Route as AppRouteImport } from './routes/app'
+import { Route as AnunciarRouteImport } from './routes/anunciar'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AImob365RouteImport } from './routes/a-imob365'
 import { Route as IndexRouteImport } from './routes/index'
@@ -58,8 +59,10 @@ import { Route as DocsApiRouteImport } from './routes/docs.api'
 import { Route as CorretorSlugRouteImport } from './routes/corretor.$slug'
 import { Route as ContaVisitasRouteImport } from './routes/conta.visitas'
 import { Route as ContaPerfilRouteImport } from './routes/conta.perfil'
+import { Route as ContaMeusImoveisRouteImport } from './routes/conta.meus-imoveis'
 import { Route as ContaFavoritosRouteImport } from './routes/conta.favoritos'
 import { Route as ContaContratosRouteImport } from './routes/conta.contratos'
+import { Route as ContaConcluirProprietarioRouteImport } from './routes/conta.concluir-proprietario'
 import { Route as ContaBuscasRouteImport } from './routes/conta.buscas'
 import { Route as ContaAtendimentoRouteImport } from './routes/conta.atendimento'
 import { Route as ConstrutoraSlugRouteImport } from './routes/construtora.$slug'
@@ -411,6 +414,11 @@ const AppRoute = AppRouteImport.update({
   path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnunciarRoute = AnunciarRouteImport.update({
+  id: '/anunciar',
+  path: '/anunciar',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -501,6 +509,11 @@ const ContaPerfilRoute = ContaPerfilRouteImport.update({
   path: '/perfil',
   getParentRoute: () => ContaRoute,
 } as any)
+const ContaMeusImoveisRoute = ContaMeusImoveisRouteImport.update({
+  id: '/meus-imoveis',
+  path: '/meus-imoveis',
+  getParentRoute: () => ContaRoute,
+} as any)
 const ContaFavoritosRoute = ContaFavoritosRouteImport.update({
   id: '/favoritos',
   path: '/favoritos',
@@ -511,6 +524,12 @@ const ContaContratosRoute = ContaContratosRouteImport.update({
   path: '/contratos',
   getParentRoute: () => ContaRoute,
 } as any)
+const ContaConcluirProprietarioRoute =
+  ContaConcluirProprietarioRouteImport.update({
+    id: '/concluir-proprietario',
+    path: '/concluir-proprietario',
+    getParentRoute: () => ContaRoute,
+  } as any)
 const ContaBuscasRoute = ContaBuscasRouteImport.update({
   id: '/buscas',
   path: '/buscas',
@@ -1550,6 +1569,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/a-imob365': typeof AImob365Route
   '/admin': typeof AdminRouteWithChildren
+  '/anunciar': typeof AnunciarRoute
   '/app': typeof AppRouteWithChildren
   '/atendimento': typeof AtendimentoRoute
   '/blog': typeof BlogRoute
@@ -1622,8 +1642,10 @@ export interface FileRoutesByFullPath {
   '/construtora/$slug': typeof ConstrutoraSlugRoute
   '/conta/atendimento': typeof ContaAtendimentoRoute
   '/conta/buscas': typeof ContaBuscasRoute
+  '/conta/concluir-proprietario': typeof ContaConcluirProprietarioRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/meus-imoveis': typeof ContaMeusImoveisRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
   '/corretor/$slug': typeof CorretorSlugRoute
@@ -1796,6 +1818,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/a-imob365': typeof AImob365Route
+  '/anunciar': typeof AnunciarRoute
   '/atendimento': typeof AtendimentoRoute
   '/blog': typeof BlogRoute
   '/buscar': typeof BuscarRoute
@@ -1864,8 +1887,10 @@ export interface FileRoutesByTo {
   '/construtora/$slug': typeof ConstrutoraSlugRoute
   '/conta/atendimento': typeof ContaAtendimentoRoute
   '/conta/buscas': typeof ContaBuscasRoute
+  '/conta/concluir-proprietario': typeof ContaConcluirProprietarioRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/meus-imoveis': typeof ContaMeusImoveisRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
   '/corretor/$slug': typeof CorretorSlugRoute
@@ -2039,6 +2064,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/a-imob365': typeof AImob365Route
   '/admin': typeof AdminRouteWithChildren
+  '/anunciar': typeof AnunciarRoute
   '/app': typeof AppRouteWithChildren
   '/atendimento': typeof AtendimentoRoute
   '/blog': typeof BlogRoute
@@ -2111,8 +2137,10 @@ export interface FileRoutesById {
   '/construtora/$slug': typeof ConstrutoraSlugRoute
   '/conta/atendimento': typeof ContaAtendimentoRoute
   '/conta/buscas': typeof ContaBuscasRoute
+  '/conta/concluir-proprietario': typeof ContaConcluirProprietarioRoute
   '/conta/contratos': typeof ContaContratosRoute
   '/conta/favoritos': typeof ContaFavoritosRoute
+  '/conta/meus-imoveis': typeof ContaMeusImoveisRoute
   '/conta/perfil': typeof ContaPerfilRoute
   '/conta/visitas': typeof ContaVisitasRoute
   '/corretor/$slug': typeof CorretorSlugRoute
@@ -2288,6 +2316,7 @@ export interface FileRouteTypes {
     | '/'
     | '/a-imob365'
     | '/admin'
+    | '/anunciar'
     | '/app'
     | '/atendimento'
     | '/blog'
@@ -2360,8 +2389,10 @@ export interface FileRouteTypes {
     | '/construtora/$slug'
     | '/conta/atendimento'
     | '/conta/buscas'
+    | '/conta/concluir-proprietario'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/meus-imoveis'
     | '/conta/perfil'
     | '/conta/visitas'
     | '/corretor/$slug'
@@ -2534,6 +2565,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/a-imob365'
+    | '/anunciar'
     | '/atendimento'
     | '/blog'
     | '/buscar'
@@ -2602,8 +2634,10 @@ export interface FileRouteTypes {
     | '/construtora/$slug'
     | '/conta/atendimento'
     | '/conta/buscas'
+    | '/conta/concluir-proprietario'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/meus-imoveis'
     | '/conta/perfil'
     | '/conta/visitas'
     | '/corretor/$slug'
@@ -2776,6 +2810,7 @@ export interface FileRouteTypes {
     | '/'
     | '/a-imob365'
     | '/admin'
+    | '/anunciar'
     | '/app'
     | '/atendimento'
     | '/blog'
@@ -2848,8 +2883,10 @@ export interface FileRouteTypes {
     | '/construtora/$slug'
     | '/conta/atendimento'
     | '/conta/buscas'
+    | '/conta/concluir-proprietario'
     | '/conta/contratos'
     | '/conta/favoritos'
+    | '/conta/meus-imoveis'
     | '/conta/perfil'
     | '/conta/visitas'
     | '/corretor/$slug'
@@ -3024,6 +3061,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AImob365Route: typeof AImob365Route
   AdminRoute: typeof AdminRouteWithChildren
+  AnunciarRoute: typeof AnunciarRoute
   AppRoute: typeof AppRouteWithChildren
   AtendimentoRoute: typeof AtendimentoRoute
   BlogRoute: typeof BlogRoute
@@ -3344,6 +3382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/anunciar': {
+      id: '/anunciar'
+      path: '/anunciar'
+      fullPath: '/anunciar'
+      preLoaderRoute: typeof AnunciarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin': {
       id: '/admin'
       path: '/admin'
@@ -3470,6 +3515,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContaPerfilRouteImport
       parentRoute: typeof ContaRoute
     }
+    '/conta/meus-imoveis': {
+      id: '/conta/meus-imoveis'
+      path: '/meus-imoveis'
+      fullPath: '/conta/meus-imoveis'
+      preLoaderRoute: typeof ContaMeusImoveisRouteImport
+      parentRoute: typeof ContaRoute
+    }
     '/conta/favoritos': {
       id: '/conta/favoritos'
       path: '/favoritos'
@@ -3482,6 +3534,13 @@ declare module '@tanstack/react-router' {
       path: '/contratos'
       fullPath: '/conta/contratos'
       preLoaderRoute: typeof ContaContratosRouteImport
+      parentRoute: typeof ContaRoute
+    }
+    '/conta/concluir-proprietario': {
+      id: '/conta/concluir-proprietario'
+      path: '/concluir-proprietario'
+      fullPath: '/conta/concluir-proprietario'
+      preLoaderRoute: typeof ContaConcluirProprietarioRouteImport
       parentRoute: typeof ContaRoute
     }
     '/conta/buscas': {
@@ -5161,8 +5220,10 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 interface ContaRouteChildren {
   ContaAtendimentoRoute: typeof ContaAtendimentoRoute
   ContaBuscasRoute: typeof ContaBuscasRoute
+  ContaConcluirProprietarioRoute: typeof ContaConcluirProprietarioRoute
   ContaContratosRoute: typeof ContaContratosRoute
   ContaFavoritosRoute: typeof ContaFavoritosRoute
+  ContaMeusImoveisRoute: typeof ContaMeusImoveisRoute
   ContaPerfilRoute: typeof ContaPerfilRoute
   ContaVisitasRoute: typeof ContaVisitasRoute
   ContaIndexRoute: typeof ContaIndexRoute
@@ -5176,8 +5237,10 @@ interface ContaRouteChildren {
 const ContaRouteChildren: ContaRouteChildren = {
   ContaAtendimentoRoute: ContaAtendimentoRoute,
   ContaBuscasRoute: ContaBuscasRoute,
+  ContaConcluirProprietarioRoute: ContaConcluirProprietarioRoute,
   ContaContratosRoute: ContaContratosRoute,
   ContaFavoritosRoute: ContaFavoritosRoute,
+  ContaMeusImoveisRoute: ContaMeusImoveisRoute,
   ContaPerfilRoute: ContaPerfilRoute,
   ContaVisitasRoute: ContaVisitasRoute,
   ContaIndexRoute: ContaIndexRoute,
@@ -5206,6 +5269,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AImob365Route: AImob365Route,
   AdminRoute: AdminRouteWithChildren,
+  AnunciarRoute: AnunciarRoute,
   AppRoute: AppRouteWithChildren,
   AtendimentoRoute: AtendimentoRoute,
   BlogRoute: BlogRoute,
