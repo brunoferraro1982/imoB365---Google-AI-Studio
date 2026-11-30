@@ -4,6 +4,7 @@ import { User as UserIcon, Save, Upload } from "lucide-react";
 import { ContaCabecalho } from "@/components/conta/ContaVisual";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useAnunciante } from "@/hooks/useAnunciante";
 import { uploadTenantBrandingImage } from "@/lib/tenantBranding";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +19,8 @@ export const Route = createFileRoute("/conta/perfil")({
 function PerfilPage() {
   const { user, profile, tenantId, loading } = useAuth();
   const isCorretor = profile?.tipo_usuario === "corretor";
-  const isProprietario = profile?.tipo_usuario === "proprietario";
+  // Bloco PF (telefone/PIX do anunciante): vale para quem tem anúncio, não só o tipo do perfil.
+  const { anunciante: isProprietario } = useAnunciante();
   const [nome, setNome] = useState("");
   const [saving, setSaving] = useState(false);
   const [fotoUrl, setFotoUrl] = useState("");
