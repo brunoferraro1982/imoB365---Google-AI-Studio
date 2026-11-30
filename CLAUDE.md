@@ -993,6 +993,18 @@ Decisões do dono. Leitura e edição de contratos existentes seguem liberadas e
 
 **Pendente antes de produção**: aplicar a migration manualmente na VPS (SSH + psql); agendar o job pg_cron `planos-inadimplencia-diario` apontando para a URL de produção (o SQL está no cabeçalho da rota, não agendado em dev para não disparar a rota de produção).
 
+### 📷 Fotos do anúncio do proprietário PF (2026-11-29)
+
+Fecha a pendência da Fase 3a: o proprietário agora envia, ordena, define capa e remove fotos do próprio imóvel.
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `supabase/migrations/20261231160000_proprietario_fotos.sql` | Policies do dono em `storage.objects` (`proprietario/<uid>/<imovel_id>/<uuid>.webp`) e em `imovel_fotos` (só imóvel próprio em rascunho ou rejeitado, teto de 20 fotos por trigger). Restrição RESTRICTIVE: foto de imóvel de proprietário só é escrita pelo dono ou super_admin, então corretor e admin do Tenant 0 ficam de fora. Recria as 6 policies de `imovel-fotos` que faziam `::uuid` no primeiro segmento sem guarda (quebravam qualquer caminho `proprietario/`) usando `_uuid_seguro()`. Sem policy para anon |
+| `src/components/proprietario/FotosAnuncioSection.tsx`, `src/lib/proprietarioFotos.ts` | Upload de até 20 fotos (JPEG/PNG/WebP, 5 MB), compressão com `comprimirImagem`, reordenar, capa, remover; validação Zod; mostra quantas fotos faltam para o mínimo |
+| `src/routes/conta.imovel.$id.tsx` | Seção de fotos no lugar do texto provisório; envio para análise bloqueado com mensagem enquanto faltarem fotos (`proprietario_config.min_fotos`) |
+
+Validado no dev em transação com rollback (18 casos): dono insere no próprio rascunho, rejeitado e nunca em imóvel de outro, em análise ou aprovado; corretor e anon bloqueados; limite de 20 com a 21ª barrada; regressão de foto de imóvel de tenant preservada.
+
 ### 📋 Backlog (próximas versões)
 
 Consolidado por tema em 2026-07-20 (revisão de PO — deduplicado, sem Cloudflare no escopo).
