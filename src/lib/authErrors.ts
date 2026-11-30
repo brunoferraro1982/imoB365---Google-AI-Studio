@@ -61,8 +61,24 @@ export function contaJaExisteNoCadastro(
   return Array.isArray(identities) && identities.length === 0;
 }
 
+/**
+ * Texto GENÉRICO de cadastro com e-mail possivelmente já existente. Não confirma
+ * que a conta existe (evita enumeração de contas pela tela de cadastro).
+ */
 export function mensagemContaJaExiste(): string {
-  return 'Já existe uma conta com este e-mail. Entre com sua senha ou pelo botão de uma rede social (Google, Facebook ou LinkedIn). Se você não lembra a senha, use "Esqueci minha senha".';
+  return "Se este e-mail já tiver uma conta, entre com sua senha ou pelo botão de uma rede social, ou use Esqueci minha senha.";
+}
+
+/** Erros do vínculo de identidade (linkIdentity) feito por usuário já logado. */
+export function mensagemErroVinculo(error: AuthErrorLike): string {
+  switch (error?.code) {
+    case "identity_already_exists":
+      return "Esta conta Google já está vinculada a outro usuário do imob365.";
+    case "manual_linking_disabled":
+      return "Vincular contas não está disponível no momento. Tente novamente mais tarde.";
+    default:
+      return traduzirFallback(error);
+  }
 }
 
 function traduzirFallback(error: AuthErrorLike): string {

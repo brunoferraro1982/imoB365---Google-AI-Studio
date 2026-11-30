@@ -84,7 +84,7 @@ export function SignupProprietarioForm({ onBack }: { onBack: () => void }) {
       setLoading(false);
       setCaptchaToken(null);
       setCaptchaKey((k) => k + 1);
-      toast.error(mensagemContaJaExiste(), { duration: 8000 });
+      toast.info(mensagemContaJaExiste(), { duration: 8000 });
       return;
     }
 
