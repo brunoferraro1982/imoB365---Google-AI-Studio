@@ -6,8 +6,81 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.5";
   };
+  graphql_public: {
+    Tables: {
+      [_ in never]: never;
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json;
+          operationName?: string;
+          query?: string;
+          variables?: Json;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
   public: {
     Tables: {
+      aceites_termos: {
+        Row: {
+          aceito_em: string;
+          hash: string | null;
+          id: string;
+          imovel_id: string | null;
+          ip: unknown;
+          termo_versao_id: string;
+          user_agent: string | null;
+          user_id: string;
+        };
+        Insert: {
+          aceito_em?: string;
+          hash?: string | null;
+          id?: string;
+          imovel_id?: string | null;
+          ip?: unknown;
+          termo_versao_id: string;
+          user_agent?: string | null;
+          user_id: string;
+        };
+        Update: {
+          aceito_em?: string;
+          hash?: string | null;
+          id?: string;
+          imovel_id?: string | null;
+          ip?: unknown;
+          termo_versao_id?: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "aceites_termos_imovel_id_fkey";
+            columns: ["imovel_id"];
+            isOneToOne: false;
+            referencedRelation: "imoveis";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "aceites_termos_termo_versao_id_fkey";
+            columns: ["termo_versao_id"];
+            isOneToOne: false;
+            referencedRelation: "termos_versoes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ai_knowledge_base: {
         Row: {
           ativo: boolean;
@@ -1072,6 +1145,38 @@ export type Database = {
             columns: ["lancamento_id"];
             isOneToOne: false;
             referencedRelation: "lancamentos_financeiros";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      condicoes_comerciais_imovel: {
+        Row: {
+          congelado_em: string;
+          imovel_id: string;
+          pct_admin_aluguel: number | null;
+          pct_primeiro_aluguel: number | null;
+          pct_venda: number | null;
+        };
+        Insert: {
+          congelado_em?: string;
+          imovel_id: string;
+          pct_admin_aluguel?: number | null;
+          pct_primeiro_aluguel?: number | null;
+          pct_venda?: number | null;
+        };
+        Update: {
+          congelado_em?: string;
+          imovel_id?: string;
+          pct_admin_aluguel?: number | null;
+          pct_primeiro_aluguel?: number | null;
+          pct_venda?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "condicoes_comerciais_imovel_imovel_id_fkey";
+            columns: ["imovel_id"];
+            isOneToOne: true;
+            referencedRelation: "imoveis";
             referencedColumns: ["id"];
           },
         ];
@@ -2355,6 +2460,38 @@ export type Database = {
           },
         ];
       };
+      denuncias_imovel: {
+        Row: {
+          created_at: string;
+          denunciante_user_id: string | null;
+          id: string;
+          imovel_id: string;
+          motivo: string;
+        };
+        Insert: {
+          created_at?: string;
+          denunciante_user_id?: string | null;
+          id?: string;
+          imovel_id: string;
+          motivo: string;
+        };
+        Update: {
+          created_at?: string;
+          denunciante_user_id?: string | null;
+          id?: string;
+          imovel_id?: string;
+          motivo?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "denuncias_imovel_imovel_id_fkey";
+            columns: ["imovel_id"];
+            isOneToOne: false;
+            referencedRelation: "imoveis";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       dimob_municipios: {
         Row: {
           codigo: string;
@@ -3343,9 +3480,14 @@ export type Database = {
           latitude: number | null;
           longitude: number | null;
           marca_dagua_ativa: boolean;
+          moderacao_motivo: string | null;
+          moderacao_status: string | null;
+          moderado_em: string | null;
           mostrar_endereco_publico: boolean;
+          origem: string;
           preco: number;
           preco_anterior: number | null;
+          proprietario_user_id: string | null;
           publicado: boolean;
           publicado_em: string | null;
           quartos: number | null;
@@ -3389,9 +3531,14 @@ export type Database = {
           latitude?: number | null;
           longitude?: number | null;
           marca_dagua_ativa?: boolean;
+          moderacao_motivo?: string | null;
+          moderacao_status?: string | null;
+          moderado_em?: string | null;
           mostrar_endereco_publico?: boolean;
+          origem?: string;
           preco?: number;
           preco_anterior?: number | null;
+          proprietario_user_id?: string | null;
           publicado?: boolean;
           publicado_em?: string | null;
           quartos?: number | null;
@@ -3435,9 +3582,14 @@ export type Database = {
           latitude?: number | null;
           longitude?: number | null;
           marca_dagua_ativa?: boolean;
+          moderacao_motivo?: string | null;
+          moderacao_status?: string | null;
+          moderado_em?: string | null;
           mostrar_endereco_publico?: boolean;
+          origem?: string;
           preco?: number;
           preco_anterior?: number | null;
+          proprietario_user_id?: string | null;
           publicado?: boolean;
           publicado_em?: string | null;
           quartos?: number | null;
@@ -5900,6 +6052,75 @@ export type Database = {
           },
         ];
       };
+      proprietario_config: {
+        Row: {
+          denuncias_para_pausar: number;
+          divisao_corretor_locacao_pct: number;
+          divisao_corretor_venda_pct: number;
+          id: boolean;
+          limite_imoveis: number;
+          max_rascunhos: number;
+          min_fotos: number;
+          pct_admin_aluguel: number;
+          pct_primeiro_aluguel: number;
+          pct_venda: number;
+        };
+        Insert: {
+          denuncias_para_pausar?: number;
+          divisao_corretor_locacao_pct?: number;
+          divisao_corretor_venda_pct?: number;
+          id?: boolean;
+          limite_imoveis?: number;
+          max_rascunhos?: number;
+          min_fotos?: number;
+          pct_admin_aluguel?: number;
+          pct_primeiro_aluguel?: number;
+          pct_venda?: number;
+        };
+        Update: {
+          denuncias_para_pausar?: number;
+          divisao_corretor_locacao_pct?: number;
+          divisao_corretor_venda_pct?: number;
+          id?: boolean;
+          limite_imoveis?: number;
+          max_rascunhos?: number;
+          min_fotos?: number;
+          pct_admin_aluguel?: number;
+          pct_primeiro_aluguel?: number;
+          pct_venda?: number;
+        };
+        Relationships: [];
+      };
+      proprietarios_perfil: {
+        Row: {
+          chave_pix: string | null;
+          cpf_cifrado: string;
+          cpf_hash: string;
+          created_at: string;
+          telefone: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          chave_pix?: string | null;
+          cpf_cifrado: string;
+          cpf_hash: string;
+          created_at?: string;
+          telefone?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          chave_pix?: string | null;
+          cpf_cifrado?: string;
+          cpf_hash?: string;
+          created_at?: string;
+          telefone?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       roteiro_visita_etapas: {
         Row: {
           cor: string | null;
@@ -7415,6 +7636,30 @@ export type Database = {
           },
         ];
       };
+      termos_versoes: {
+        Row: {
+          hash_texto: string;
+          id: string;
+          tipo: string;
+          versao: number;
+          vigente_desde: string;
+        };
+        Insert: {
+          hash_texto: string;
+          id?: string;
+          tipo: string;
+          versao: number;
+          vigente_desde?: string;
+        };
+        Update: {
+          hash_texto?: string;
+          id?: string;
+          tipo?: string;
+          versao?: number;
+          vigente_desde?: string;
+        };
+        Relationships: [];
+      };
       testimonials: {
         Row: {
           ativo: boolean | null;
@@ -8033,6 +8278,7 @@ export type Database = {
           used: number;
         }[];
       };
+      tenant0_id: { Args: never; Returns: string };
       unaccent: { Args: { "": string }; Returns: string };
     };
     Enums: {
@@ -8246,6 +8492,9 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: ["super_admin", "admin", "broker", "juridico", "financeiro", "atendente"],
