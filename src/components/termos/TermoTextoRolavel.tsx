@@ -14,10 +14,7 @@ export function TermoTextoRolavel({
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium">
-        {rotulo}
-        {termo ? ` (versão ${termo.versao})` : ""}
-      </p>
+      <p className="text-sm font-medium">{rotulo}</p>
       <div
         className="max-h-44 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3 text-xs leading-relaxed whitespace-pre-line text-muted-foreground"
         tabIndex={0}
@@ -25,11 +22,6 @@ export function TermoTextoRolavel({
       >
         {carregando ? "Carregando termos…" : termo ? termo.texto : erro}
       </div>
-      {termo ? (
-        <p className="break-all font-mono text-[10px] text-muted-foreground">
-          Versão {termo.versao} · SHA-256 do texto: {termo.hash_texto}
-        </p>
-      ) : null}
     </div>
   );
 }
