@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { resolverFotosPublicas } from "@/lib/fotosPublicas.server";
+import { TTL_FEED_SEGUNDOS } from "@/lib/proprietarioFotos";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { FILTRO_CANAL_EXTERNO_OR } from "@/lib/canaisExternos";
@@ -89,8 +90,8 @@ export const Route = createFileRoute("/api/public/v1/imoveis/$slug")({
           .eq("imovel_id", imovel.id)
           .order("capa", { ascending: false })
           .order("ordem");
-        // Anúncio PF: URL assinada (15 min) só se aprovado; tenant: URL pública.
-        const mapaFotos = await resolverFotosPublicas([imovel.id]);
+        // Anúncio PF: URL assinada (7 dias) só se aprovado; tenant: URL pública.
+        const mapaFotos = await resolverFotosPublicas([imovel.id], TTL_FEED_SEGUNDOS);
         const fotoUrls = (fotos ?? []).flatMap((f) => {
           const pf = mapaFotos[imovel.id];
           if (pf === undefined)
