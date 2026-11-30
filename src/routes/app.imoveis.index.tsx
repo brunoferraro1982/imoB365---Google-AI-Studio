@@ -18,6 +18,7 @@ export const Route = createFileRoute("/app/imoveis/")({
 
 type Imovel = {
   id: string;
+  origem: string;
   titulo: string;
   codigo_interno: string | null;
   finalidade: string;
@@ -32,8 +33,9 @@ type Imovel = {
 
 function ImoveisList() {
   const [items, setItems] = useState<Imovel[]>([]);
-  const { tenantId } = useAuth();
+  const { tenantId, isSuperAdmin } = useAuth();
   // Só admin e super_admin excluem imóvel (matriz RBAC: imobiliario/delete). Servidor e RLS checam de novo.
+  // Imóvel de proprietário (origem='proprietario'): excluir só super_admin.
   const podeExcluir = usePermission("imobiliario", "delete");
   const { confirmDialog, ConfirmDialog } = useConfirm();
   const [loading, setLoading] = useState(true);
@@ -49,7 +51,7 @@ function ImoveisList() {
     const { data, error } = await supabase
       .from("imoveis")
       .select(
-        "id,titulo,codigo_interno,finalidade,tipo,status,preco,endereco_cidade,endereco_uf,publicado,updated_at",
+        "id,origem,titulo,codigo_interno,finalidade,tipo,status,preco,endereco_cidade,endereco_uf,publicado,updated_at",
       )
       .eq("tenant_id", tenantId)
       .order("updated_at", { ascending: false });
@@ -282,7 +284,7 @@ function ImoveisList() {
                       >
                         <Copy className="h-4 w-4" />
                       </Button>
-                      {podeExcluir && (
+                      {(i.origem === "proprietario" ? isSuperAdmin : podeExcluir) && (
                         <Button
                           size="sm"
                           variant="ghost"

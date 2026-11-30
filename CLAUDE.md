@@ -1005,6 +1005,22 @@ Fecha a pendência da Fase 3a: o proprietário agora envia, ordena, define capa 
 
 Validado no dev em transação com rollback (18 casos): dono insere no próprio rascunho, rejeitado e nunca em imóvel de outro, em análise ou aprovado; corretor e anon bloqueados; limite de 20 com a 21ª barrada; regressão de foto de imóvel de tenant preservada.
 
+### 🔐 Perfil proprietário: exclusão e bucket de fotos (2026-11-29)
+
+Fecha duas exposições do perfil proprietário PF (`origem='proprietario'`), validadas no dev em transação com rollback.
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `supabase/migrations/20261231170000_excluir_proprietario_super_admin.sql` | `excluir_imovel_se_sem_locacao` (SECURITY DEFINER) passa a exigir `super_admin` para `origem='proprietario'`, com reteste da origem sob o `FOR UPDATE`. Demais regras inalteradas. Admin do tenant continua excluindo imóvel de tenant |
+| `src/lib/imovelExclusao.functions.ts` | `excluirImovel` checa a origem e devolve mensagem amigável para não super_admin |
+| `src/routes/app.imoveis.index.tsx` | Botão Excluir de imóvel de proprietário só para super_admin |
+
+Testes no dev (rollback): admin do T0 bloqueado em imóvel de proprietário (antes: excluía), DELETE direto bloqueado (0 linhas), corretor bloqueado, super_admin exclui, admin exclui imóvel de tenant (regressão OK). Storage `imovel-fotos`: admin e corretor do T0 bloqueados em `proprietario/<outro uid>/`, dono e super_admin escrevem, admin bloqueado em caminho de tenant apontando para imóvel de proprietário.
+
+**Decisão pendente do dono**: o bucket `imovel-fotos` é público e a policy `imovel-fotos public read` vale para `anon` sem checar status. Fotos de rascunho ou em análise do proprietário ficam listáveis e acessíveis pela URL (confirmado: anon lista objetos `proprietario/`). Opções: (a) manter público e aceitar; (b) mover fotos de proprietário para bucket privado com URL assinada de 15 min. Nenhuma mudança de leitura foi feita.
+
+**Pendência de produto**: o dono excluir o próprio rascunho ou rejeitado (se o plano permitir) não foi incluído.
+
 ### 📋 Backlog (próximas versões)
 
 Consolidado por tema em 2026-07-20 (revisão de PO — deduplicado, sem Cloudflare no escopo).
