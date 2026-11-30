@@ -4,6 +4,8 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { FotosAnuncioSection } from "@/components/proprietario/FotosAnuncioSection";
+import { fotosFaltando } from "@/lib/proprietarioFotos";
 import {
   FORM_VAZIO,
   TIPO_LABEL,
@@ -24,6 +26,7 @@ export const Route = createFileRoute("/conta/imovel/$id")({
 
 type Imovel = {
   id: string;
+  tenant_id: string;
   titulo: string;
   descricao: string | null;
   tipo: AnuncioForm["tipo"];
@@ -51,7 +54,7 @@ type Vigencia = { versao: number; termoId: string };
 type Condicoes = { pct_primeiro_aluguel: number; pct_admin_aluguel: number; pct_venda: number };
 
 const SELECT_IMOVEL =
-  "id,titulo,descricao,tipo,finalidade,preco,endereco_cep,endereco_logradouro,endereco_bairro,endereco_cidade,endereco_uf,quartos,banheiros,vagas,area_util,area_total,condominio,iptu,status,publicado,moderacao_status,moderacao_motivo";
+  "id,tenant_id,titulo,descricao,tipo,finalidade,preco,endereco_cep,endereco_logradouro,endereco_bairro,endereco_cidade,endereco_uf,quartos,banheiros,vagas,area_util,area_total,condominio,iptu,status,publicado,moderacao_status,moderacao_motivo";
 
 const paraForm = (i: Imovel): AnuncioForm => ({
   titulo: i.titulo ?? "",
@@ -82,6 +85,8 @@ function ImovelProprietarioPage() {
   const [form, setForm] = useState<AnuncioForm>(FORM_VAZIO);
   const [vigencia, setVigencia] = useState<Vigencia | null>(null);
   const [condicoes, setCondicoes] = useState<Condicoes | null>(null);
+  const [minFotos, setMinFotos] = useState(3);
+  const [donoUid, setDonoUid] = useState<string | null>(null);
   const [aceite, setAceite] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [carregando, setCarregando] = useState(!novo);
@@ -98,15 +103,21 @@ function ImovelProprietarioPage() {
         .maybeSingle(),
       supabase
         .from("proprietario_config")
-        .select("pct_primeiro_aluguel,pct_admin_aluguel,pct_venda")
+        .select("pct_primeiro_aluguel,pct_admin_aluguel,pct_venda,min_fotos")
         .maybeSingle(),
     ]);
     if (termo) setVigencia({ versao: termo.versao, termoId: termo.id });
-    if (cfg) setCondicoes(cfg as Condicoes);
+    if (cfg) {
+      const { min_fotos, ...percentuais } = cfg;
+      setCondicoes(percentuais as Condicoes);
+      setMinFotos(min_fotos);
+    }
 
-    if (novo) return;
     const { data: userData } = await supabase.auth.getUser();
     const uid = userData.user?.id;
+    setDonoUid(uid ?? null);
+
+    if (novo) return;
     const { data, error } = await supabase
       .from("imoveis")
       .select(SELECT_IMOVEL)
@@ -130,6 +141,9 @@ function ImovelProprietarioPage() {
   const emAnalise = imovel?.moderacao_status === "em_analise";
   const publicado = !!imovel && imovel.moderacao_status === "aprovado" && imovel.publicado;
   const podeEditar = !emAnalise;
+  // Fotos só mudam em rascunho ou recusado; o banco faz a mesma checagem.
+  const fotosEditaveis =
+    !!imovel && (imovel.moderacao_status === "rascunho" || imovel.moderacao_status === "rejeitado");
   const set = (campo: keyof AnuncioForm) => (valor: string) =>
     setForm((f) => ({ ...f, [campo]: valor }));
 
@@ -141,6 +155,16 @@ function ImovelProprietarioPage() {
     }
     const salvoId = await salvarRascunhoAnuncio(novo ? null : id, r.payload);
     return salvoId;
+  };
+
+  // Conta as fotos no banco (não na tela), para o gate de envio ser confiável.
+  const contarFotos = async (imovelId: string): Promise<number> => {
+    const { count, error } = await supabase
+      .from("imovel_fotos")
+      .select("id", { count: "exact", head: true })
+      .eq("imovel_id", imovelId);
+    if (error) throw new Error(error.message);
+    return count ?? 0;
   };
 
   const onSalvar = async () => {
@@ -174,6 +198,19 @@ function ImovelProprietarioPage() {
     try {
       const salvoId = await salvar();
       if (!salvoId) return;
+      const totalFotos = await contarFotos(salvoId);
+      const faltam = fotosFaltando(totalFotos, minFotos);
+      if (faltam > 0) {
+        toast.error(
+          `Faltam ${faltam} foto(s) para enviar para análise. O mínimo é ${minFotos} foto(s).`,
+        );
+        if (novo) {
+          navigate({ to: "/conta/imovel/$id", params: { id: salvoId }, replace: true });
+        } else {
+          await carregar();
+        }
+        return;
+      }
       const versaoId = await registrarAceiteImovel(salvoId);
       await enviarParaAnalise(salvoId, versaoId);
       toast.success("Anúncio enviado para análise");
@@ -434,9 +471,19 @@ function ImovelProprietarioPage() {
         </Campo>
       </section>
 
-      <p className="text-sm text-muted-foreground">
-        Fotos do anúncio serão adicionadas nesta área em uma próxima etapa.
-      </p>
+      {imovel && donoUid ? (
+        <FotosAnuncioSection
+          imovelId={imovel.id}
+          tenantId={imovel.tenant_id}
+          donoUid={donoUid}
+          editavel={fotosEditaveis}
+          minFotos={minFotos}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Salve o rascunho para adicionar fotos ao anúncio.
+        </p>
+      )}
 
       {podeEditar ? (
         <section className="space-y-4 rounded-xl border border-border bg-card p-6">
