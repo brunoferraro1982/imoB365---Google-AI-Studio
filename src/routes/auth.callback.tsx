@@ -51,13 +51,16 @@ function AuthCallback() {
         if (profileErr) throw profileErr;
 
         if (!profile?.tipo_usuario) {
-          // Sinal de intenção profissional só existe quando o usuário veio do
-          // branch "corretor/imobiliária" do /signup (marcado em localStorage
-          // antes do redirect OAuth, já que o roundtrip perde estado React).
+          // Intenção profissional: vem do localStorage (marcado antes do redirect
+          // OAuth ou do cadastro por e-mail) ou do metadado `intencao_cadastro`
+          // gravado no signUp, que sobrevive à confirmação em outro navegador.
+          // Em qualquer dos dois casos o destino é o onboarding, nunca o tipo
+          // direto: o tipo só nasce lá (CRECI/CNPJ, trial, aprovação).
           // Sem esse sinal, todo cadastro novo vira cliente por padrão — mesmo
-          // padrão das plataformas de referência (Zillow, Redfin, QuintoAndar,
-          // QuintoAndar): virar profissional é sempre opt-in e posterior.
-          if (consumeProfessionalSignupIntent()) {
+          // padrão das plataformas de referência: virar profissional é opt-in.
+          const intencaoLocal = consumeProfessionalSignupIntent();
+          const intencaoMetadado = user.user_metadata?.intencao_cadastro === "profissional";
+          if (intencaoLocal || intencaoMetadado) {
             void navigate({ to: "/onboarding", replace: true });
             return;
           }
@@ -70,9 +73,15 @@ function AuthCallback() {
             user.email?.split("@")[0] ||
             "Cliente";
 
-          await registerAsClientFn({ data: { nome } });
+          const telefoneMeta = user.user_metadata?.telefone;
+          const telefone =
+            typeof telefoneMeta === "string" && /^\d{10,11}$/.test(telefoneMeta)
+              ? telefoneMeta
+              : undefined;
+
+          await registerAsClientFn({ data: { nome, telefone } });
           void navigate({
-            to: anunciarComoProprietario ? "/conta/concluir-proprietario" : "/conta",
+            to: anunciarComoProprietario ? "/conta/meus-imoveis" : "/conta",
             replace: true,
           });
           return;
@@ -86,7 +95,7 @@ function AuthCallback() {
         }
 
         if (anunciarComoProprietario && profile.tipo_usuario === "cliente") {
-          void navigate({ to: "/conta/concluir-proprietario", replace: true });
+          void navigate({ to: "/conta/meus-imoveis", replace: true });
           return;
         }
 

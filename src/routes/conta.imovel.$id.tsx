@@ -1,13 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { FotosAnuncioSection } from "@/components/proprietario/FotosAnuncioSection";
 import { fotosFaltando } from "@/lib/proprietarioFotos";
-import { buscarTermoVigente, type TermoVigente } from "@/lib/termosVigentes";
+import { buscarTermoVigente, useTermoVigente, type TermoVigente } from "@/lib/termosVigentes";
 import { TermoTextoRolavel } from "@/components/termos/TermoTextoRolavel";
+import { concluirCadastroProprietario } from "@/lib/proprietario.functions";
+import { isValidCPF, maskCPF } from "@/lib/format";
 import {
   FORM_VAZIO,
   TIPO_LABEL,
@@ -93,6 +96,14 @@ function ImovelProprietarioPage() {
   const [ocupado, setOcupado] = useState(false);
   const [carregando, setCarregando] = useState(!novo);
   const [naoEncontrado, setNaoEncontrado] = useState(false);
+  // CPF e aceite dos Termos do Proprietário só são pedidos no envio, para quem
+  // ainda não é proprietário. Rascunho é livre.
+  const concluirFn = useServerFn(concluirCadastroProprietario);
+  const termoProp = useTermoVigente("proprietario");
+  const [ehProprietario, setEhProprietario] = useState(false);
+  const [cpf, setCpf] = useState("");
+  const [telefoneProp, setTelefoneProp] = useState("");
+  const [aceiteProp, setAceiteProp] = useState(false);
 
   const carregar = async () => {
     const [termoRes, { data: cfg }] = await Promise.all([
@@ -119,6 +130,15 @@ function ImovelProprietarioPage() {
     const { data: userData } = await supabase.auth.getUser();
     const uid = userData.user?.id;
     setDonoUid(uid ?? null);
+
+    if (uid) {
+      const { data: perfil } = await supabase
+        .from("profiles")
+        .select("tipo_usuario")
+        .eq("id", uid)
+        .maybeSingle();
+      setEhProprietario(perfil?.tipo_usuario === "proprietario");
+    }
 
     if (novo) return;
     const { data, error } = await supabase
@@ -197,6 +217,25 @@ function ImovelProprietarioPage() {
       toast.error("Confirme o aceite dos termos para enviar o anúncio");
       return;
     }
+    if (!ehProprietario) {
+      if (!isValidCPF(cpf.replace(/\D/g, ""))) {
+        toast.error("Informe um CPF válido para enviar o anúncio.");
+        return;
+      }
+      const telDigitos = telefoneProp.replace(/\D/g, "");
+      if (telDigitos.length < 10 || telDigitos.length > 11) {
+        toast.error("Informe um telefone com DDD.");
+        return;
+      }
+      if (!termoProp.termo) {
+        toast.error("Os Termos do Proprietário estão indisponíveis. Tente mais tarde.");
+        return;
+      }
+      if (!aceiteProp) {
+        toast.error("Aceite os Termos do Proprietário para enviar o anúncio.");
+        return;
+      }
+    }
     setOcupado(true);
     try {
       const salvoId = await salvar();
@@ -213,6 +252,19 @@ function ImovelProprietarioPage() {
           await carregar();
         }
         return;
+      }
+      if (!ehProprietario && termoProp.termo) {
+        // Cadastro de proprietário (CPF, telefone, aceite dos termos e become_proprietario).
+        // Idempotente: se a etapa seguinte falhar, repetir o envio é seguro.
+        await concluirFn({
+          data: {
+            cpf: cpf.replace(/\D/g, ""),
+            telefone: telefoneProp.replace(/\D/g, ""),
+            aceiteTermos: true,
+            versaoTermos: termoProp.termo.versao,
+          },
+        });
+        setEhProprietario(true);
       }
       const versaoId = await registrarAceiteImovel(salvoId);
       await enviarParaAnalise(salvoId, versaoId);
@@ -487,6 +539,59 @@ function ImovelProprietarioPage() {
           Salve o rascunho para adicionar fotos ao anúncio.
         </p>
       )}
+
+      {podeEditar && !ehProprietario ? (
+        <section className="space-y-4 rounded-xl border border-border bg-card p-6">
+          <h2 className="font-semibold">Dados do proprietário</h2>
+          <p className="text-sm text-muted-foreground">
+            Para enviar o anúncio para análise, precisamos do seu CPF (usado no repasse, guardado de
+            forma protegida e não exibido no anúncio) e do aceite dos Termos do Proprietário. Você
+            pode salvar o rascunho sem eles.
+          </p>
+          <Campo label="CPF">
+            <input
+              className={inputCls}
+              inputMode="numeric"
+              autoComplete="off"
+              value={cpf}
+              disabled={desabilitado}
+              placeholder="000.000.000-00"
+              onChange={(e) => setCpf(maskCPF(e.target.value))}
+            />
+          </Campo>
+          <Campo label="Telefone com DDD">
+            <input
+              className={inputCls}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={telefoneProp}
+              disabled={desabilitado}
+              placeholder="(11) 99999-9999"
+              onChange={(e) => setTelefoneProp(e.target.value)}
+            />
+          </Campo>
+          <TermoTextoRolavel
+            termo={termoProp.termo}
+            carregando={termoProp.carregando}
+            erro={termoProp.erro}
+            rotulo="Termos do Proprietário"
+          />
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={aceiteProp}
+              disabled={desabilitado || !termoProp.termo}
+              onChange={(e) => setAceiteProp(e.target.checked)}
+            />
+            <span>
+              Li e aceito os Termos do Proprietário, incluindo a administração do imóvel pela
+              imob365.
+            </span>
+          </label>
+        </section>
+      ) : null}
 
       {podeEditar ? (
         <section className="space-y-4 rounded-xl border border-border bg-card p-6">

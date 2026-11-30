@@ -101,7 +101,8 @@ export function useAuth() {
       if (basicData) {
         profileData = {
           ...basicData,
-          tipo_usuario: currentUser?.user_metadata?.tipo_usuario ?? null,
+          // tipo_usuario nunca vem de user_metadata: só do perfil (definido pelo servidor).
+          tipo_usuario: null,
           plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
           imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
           aprovado: false,
@@ -117,7 +118,7 @@ export function useAuth() {
       setProfile({
         nome: profileData.nome ?? null,
         avatar_url: profileData.avatar_url ?? null,
-        tipo_usuario: profileData.tipo_usuario ?? currentUser?.user_metadata?.tipo_usuario ?? null,
+        tipo_usuario: profileData.tipo_usuario ?? null,
         plano_pretendido:
           profileData.plano_pretendido ?? currentUser?.user_metadata?.plano_pretendido ?? null,
         imobiliaria_nome:
@@ -160,7 +161,7 @@ export function useAuth() {
       setProfile({
         nome: currentUser?.user_metadata?.nome ?? currentUser?.email ?? null,
         avatar_url: null,
-        tipo_usuario: currentUser?.user_metadata?.tipo_usuario ?? null,
+        tipo_usuario: null,
         plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
         imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
         aprovado: false,
