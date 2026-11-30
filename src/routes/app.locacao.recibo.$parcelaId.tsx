@@ -20,6 +20,9 @@ function ReciboAluguelPage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["recibo-locacao", parcelaId],
     queryFn: () => buscar({ data: { parcelaId } }),
+    // Erros de regra (ex.: parcela ainda não paga) não são transitórios: sem retry,
+    // a mensagem aparece na hora em vez de após ~15 s de tentativas automáticas.
+    retry: false,
   });
 
   return (

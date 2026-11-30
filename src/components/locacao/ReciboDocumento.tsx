@@ -37,8 +37,8 @@ export function ReciboDocumento({ data }: { data: ReciboLocacao }) {
         Recebi de <strong>{data.locatario.nome}</strong>
         {data.locatario.documento ? <> (CPF/CNPJ {data.locatario.documento})</> : null} a quantia de{" "}
         <strong>{formatBRL(data.valor_pago)}</strong>, referente ao aluguel de{" "}
-        <strong className="capitalize">{formatCompetencia(data.competencia)}</strong> do imóvel{" "}
-        {data.imovel.titulo ?? "—"}
+        <strong className="first-letter:uppercase">{formatCompetencia(data.competencia)}</strong> do
+        imóvel {data.imovel.titulo ?? "—"}
         {data.imovel.endereco ? ` (${data.imovel.endereco})` : ""}.
       </p>
 
@@ -65,7 +65,7 @@ export function ReciboDocumento({ data }: { data: ReciboLocacao }) {
           ) : null}
         </dd>
         <dt className="text-muted-foreground print:text-gray-600">Competência</dt>
-        <dd className="capitalize">{formatCompetencia(data.competencia)}</dd>
+        <dd className="first-letter:uppercase">{formatCompetencia(data.competencia)}</dd>
         <dt className="text-muted-foreground print:text-gray-600">Valor do aluguel</dt>
         <dd>{formatBRL(data.valor_aluguel)}</dd>
         {!data.deduzir_encargos &&
