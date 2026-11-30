@@ -16,6 +16,17 @@ export interface UserProfile {
   pagamento_metodo: string | null;
 }
 
+/**
+ * pagamento_validado é liberado só pela linha de `profiles` (definida pelo servidor).
+ * Nunca lê user_metadata (editável pelo próprio usuário). Sem perfil carregado,
+ * o valor é false: o padrão seguro é "não validado".
+ */
+export function pagamentoValidadoDoPerfil(
+  row: { pagamento_validado?: unknown } | null | undefined,
+): boolean {
+  return row?.pagamento_validado === true;
+}
+
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -106,7 +117,8 @@ export function useAuth() {
           plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
           imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
           aprovado: false,
-          pagamento_validado: currentUser?.user_metadata?.pagamento_validado === true,
+          // Sem as colunas completas do perfil, o valor fica no padrão seguro (não validado).
+          pagamento_validado: false,
           pagamento_metodo: currentUser?.user_metadata?.pagamento_metodo ?? null,
         };
       }
@@ -124,10 +136,7 @@ export function useAuth() {
         imobiliaria_nome:
           profileData.imobiliaria_nome ?? currentUser?.user_metadata?.imobiliaria_nome ?? null,
         aprovado: profileData.aprovado === true,
-        pagamento_validado:
-          profileData.pagamento_validado === true ||
-          currentUser?.user_metadata?.pagamento_validado === true ||
-          false,
+        pagamento_validado: pagamentoValidadoDoPerfil(profileData),
         pagamento_metodo:
           profileData.pagamento_metodo ?? currentUser?.user_metadata?.pagamento_metodo ?? null,
       });
@@ -165,7 +174,7 @@ export function useAuth() {
         plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
         imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
         aprovado: false,
-        pagamento_validado: currentUser?.user_metadata?.pagamento_validado === true,
+        pagamento_validado: false,
         pagamento_metodo: currentUser?.user_metadata?.pagamento_metodo ?? null,
       });
       setEnabledModules(["imobiliario", "ajustes"]);
