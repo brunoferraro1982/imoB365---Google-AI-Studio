@@ -22,9 +22,18 @@ type Props = {
   /** Fotos só podem mudar com o anúncio em rascunho ou recusado. */
   editavel: boolean;
   minFotos: number;
+  /** Avisa o pai sempre que a contagem de fotos muda (ex.: revisão antes do envio). */
+  onTotalChange?: (total: number) => void;
 };
 
-export function FotosAnuncioSection({ imovelId, tenantId, donoUid, editavel, minFotos }: Props) {
+export function FotosAnuncioSection({
+  imovelId,
+  tenantId,
+  donoUid,
+  editavel,
+  minFotos,
+  onTotalChange,
+}: Props) {
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
@@ -40,7 +49,9 @@ export function FotosAnuncioSection({ imovelId, tenantId, donoUid, editavel, min
     if (error) {
       toast.error("Não foi possível carregar as fotos: " + error.message);
     }
-    setFotos((data as Foto[] | null) ?? []);
+    const lista = (data as Foto[] | null) ?? [];
+    setFotos(lista);
+    onTotalChange?.(lista.length);
     setCarregando(false);
   }
 
