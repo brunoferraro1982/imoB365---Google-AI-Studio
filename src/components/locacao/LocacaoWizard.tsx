@@ -40,6 +40,7 @@ import {
   type EncargoItem,
   type EncargosNaCobranca,
 } from "@/lib/locacaoEncargos";
+import { valorMensalCobrado } from "@/lib/locacaoValores";
 
 // Colunas que ainda não estão em types.ts (a migração é aplicada pelo dono em
 // separado). Estende o Insert/Update gerados; o cast restrito fica só nos pontos de gravação.
@@ -919,7 +920,19 @@ function valoresMensais(f: LocacaoForm) {
     })),
     encargos_na_cobranca: flags,
   });
-  const cobranca = calcularCobranca(aluguel, incluidos);
+  // Mesma regra da listagem de locações (locacaoValores.ts): aluguel + encargos marcados.
+  const cobranca = valorMensalCobrado({
+    aluguel,
+    valor_iptu: iptu,
+    valor_condominio: condominio,
+    valor_seguro: seguro,
+    taxas_adicionais: taxas.map((t) => ({
+      descricao: t.descricao,
+      valor: t.valor,
+      incluir_na_cobranca: t.incluir,
+    })),
+    encargos_na_cobranca: flags,
+  });
   return {
     aluguel,
     iptu,
@@ -928,8 +941,8 @@ function valoresMensais(f: LocacaoForm) {
     taxas,
     flags,
     incluidos,
-    cobranca: cobranca.valor_cobrado,
-    total: cobranca.valor_cobrado,
+    cobranca,
+    total: cobranca,
   };
 }
 

@@ -10,6 +10,7 @@ import { AvisoCriacaoContratoBloqueada } from "@/components/contratos/AvisoCriac
 import { useConfirm } from "@/hooks/useConfirm";
 import { moduleGuard } from "@/lib/routeGuard";
 import { formatBRL } from "@/lib/format";
+import { valorMensalCobrado } from "@/lib/locacaoValores";
 import { STATUS_LABEL, STATUS_VARIANT } from "@/lib/contratosLabels";
 import {
   FILTROS_ALERTA,
@@ -170,6 +171,8 @@ type ContratoRow = {
   valor_iptu: number | null;
   valor_condominio: number | null;
   valor_seguro: number | null;
+  encargos_na_cobranca: unknown;
+  taxas_adicionais: unknown;
   imovel_id: string | null;
   numero_parcelas: number | null;
   imovel: { titulo: string | null } | null;
@@ -287,8 +290,16 @@ function fmtPct(n: number | null | undefined): string {
   return `${Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 }
 
+// Total mensal = aluguel + só os encargos marcados para entrar na cobrança (mesma regra do Resumo do wizard).
 function totalMensal(l: ContratoRow): number {
-  return (l.valor ?? 0) + (l.valor_iptu ?? 0) + (l.valor_condominio ?? 0) + (l.valor_seguro ?? 0);
+  return valorMensalCobrado({
+    aluguel: l.valor,
+    valor_iptu: l.valor_iptu,
+    valor_condominio: l.valor_condominio,
+    valor_seguro: l.valor_seguro,
+    taxas_adicionais: l.taxas_adicionais,
+    encargos_na_cobranca: l.encargos_na_cobranca,
+  });
 }
 
 function plural(n: number, singular: string, plural: string): string {
@@ -347,7 +358,7 @@ function LocacaoIndex() {
       (supabase as any)
         .from("contratos")
         .select(
-          "id,numero,valor,status,data_inicio,data_fim,dia_vencimento,indice_reajuste,taxa_administracao_percentual,valor_iptu,valor_condominio,valor_seguro,imovel_id,numero_parcelas,imovel:imoveis(titulo)",
+          "id,numero,valor,status,data_inicio,data_fim,dia_vencimento,indice_reajuste,taxa_administracao_percentual,valor_iptu,valor_condominio,valor_seguro,encargos_na_cobranca,taxas_adicionais,imovel_id,numero_parcelas,imovel:imoveis(titulo)",
         )
         .eq("tenant_id", tenantId)
         .eq("tipo", "locacao")
