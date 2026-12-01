@@ -448,6 +448,9 @@ function ConversaImovel({
           <Send className="h-4 w-4" />
         </Button>
       </form>
+      <p className="bg-card px-3 pb-2 text-[11px] text-muted-foreground">
+        Clique em Enviar para mandar a mensagem
+      </p>
     </>
   );
 }

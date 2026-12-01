@@ -12,13 +12,16 @@ import { formatarMoedaBR } from "@/lib/moeda";
 import { consultarCepCliente, digitosCep, formatarCep } from "@/lib/cepBusca";
 import { buscarTermoVigente, useTermoVigente, type TermoVigente } from "@/lib/termosVigentes";
 import { TermoTextoRolavel } from "@/components/termos/TermoTextoRolavel";
-import { concluirCadastroProprietario } from "@/lib/proprietario.functions";
+import {
+  concluirCadastroProprietario,
+  enviarAnuncioParaAnalise,
+} from "@/lib/proprietario.functions";
+import { descricaoValida, MENSAGEM_DESCRICAO_OBRIGATORIA } from "@/lib/descricaoAnuncio";
 import { isValidCPF, maskCPF } from "@/lib/format";
 import {
   FORM_VAZIO,
   TIPO_LABEL,
   TIPOS_IMOVEL_PROPRIETARIO,
-  enviarParaAnalise,
   formParaPayload,
   mensagemErroAnuncio,
   pausarAnuncio,
@@ -128,6 +131,8 @@ function ImovelProprietarioPage() {
   // CPF e aceite dos Termos do Proprietário só são pedidos no envio, para quem
   // ainda não é proprietário. Rascunho é livre.
   const concluirFn = useServerFn(concluirCadastroProprietario);
+  const enviarFn = useServerFn(enviarAnuncioParaAnalise);
+  const [erroDescricao, setErroDescricao] = useState<string | null>(null);
   const termoProp = useTermoVigente("proprietario");
   const [ehProprietario, setEhProprietario] = useState(false);
   const [cpf, setCpf] = useState("");
@@ -289,6 +294,12 @@ function ImovelProprietarioPage() {
       toast.error("Termos do imóvel indisponíveis no momento. Tente mais tarde.");
       return;
     }
+    if (!descricaoValida(form.descricao)) {
+      setErroDescricao(MENSAGEM_DESCRICAO_OBRIGATORIA);
+      setEtapa(0);
+      toast.error(MENSAGEM_DESCRICAO_OBRIGATORIA);
+      return;
+    }
     if (!aceite) {
       toast.error("Confirme o aceite dos termos para enviar o anúncio");
       return;
@@ -344,7 +355,7 @@ function ImovelProprietarioPage() {
         setEhProprietario(true);
       }
       const versaoId = await registrarAceiteImovel(salvoId);
-      await enviarParaAnalise(salvoId, versaoId);
+      await enviarFn({ data: { imovelId: salvoId, aceiteVersaoId: versaoId } });
       toast.success("Anúncio enviado para análise");
       setAceite(false);
       if (novo) {
@@ -604,8 +615,21 @@ function ImovelProprietarioPage() {
               maxLength={5000}
               value={form.descricao}
               disabled={desabilitado}
-              onChange={(e) => set("descricao")(e.target.value)}
+              aria-invalid={erroDescricao ? true : undefined}
+              aria-describedby={erroDescricao ? "erro-descricao-anuncio" : undefined}
+              onChange={(e) => {
+                set("descricao")(e.target.value);
+                if (descricaoValida(e.target.value)) setErroDescricao(null);
+              }}
             />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Obrigatória para enviar o anúncio para análise (mínimo de 30 caracteres).
+            </p>
+            {erroDescricao ? (
+              <p id="erro-descricao-anuncio" role="alert" className="mt-1 text-xs text-destructive">
+                {erroDescricao}
+              </p>
+            ) : null}
           </Campo>
         </section>
       ) : null}

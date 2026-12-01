@@ -26,6 +26,7 @@ import { CheckCircle2, FileText, Globe, Droplets, Ban, Check, ChevronsUpDown } f
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { MENSAGEM_PRECO_PUBLICACAO, podePublicarComPreco } from "@/lib/imovelPublicacao";
+import { descricaoValida, MENSAGEM_DESCRICAO_OBRIGATORIA } from "@/lib/descricaoAnuncio";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { aplicarMarcaDagua } from "@/lib/watermark";
@@ -177,6 +178,7 @@ export function ImovelForm({
   }, [tenantId]);
 
   const [erroPreco, setErroPreco] = useState<string | null>(null);
+  const [erroDescricao, setErroDescricao] = useState<string | null>(null);
 
   function update<K extends keyof ImovelFormData>(k: K, v: ImovelFormData[K]) {
     setData((d) => {
@@ -212,6 +214,13 @@ export function ImovelForm({
     if (exigePreco && !podePublicarComPreco(data.preco)) {
       setErroPreco(MENSAGEM_PRECO_PUBLICACAO);
       toast.error(MENSAGEM_PRECO_PUBLICACAO);
+      return;
+    }
+    // Publicar (ou salvar um imóvel já publicado) exige descrição mínima. Rascunho pode ficar sem.
+    const exigeDescricao = action === "publish" || (action === "save" && data.publicado);
+    if (exigeDescricao && !descricaoValida(data.descricao)) {
+      setErroDescricao(MENSAGEM_DESCRICAO_OBRIGATORIA);
+      toast.error(MENSAGEM_DESCRICAO_OBRIGATORIA);
       return;
     }
     let payload: ImovelFormData = { ...data, slug: data.slug || slugify(data.titulo) };
@@ -307,8 +316,24 @@ export function ImovelForm({
             <Textarea
               rows={5}
               value={data.descricao}
-              onChange={(e) => update("descricao", e.target.value)}
+              aria-invalid={erroDescricao ? true : undefined}
+              aria-describedby={erroDescricao ? "erro-descricao-imovel" : undefined}
+              className={
+                erroDescricao ? "border-destructive focus-visible:ring-destructive" : undefined
+              }
+              onChange={(e) => {
+                update("descricao", e.target.value);
+                if (descricaoValida(e.target.value)) setErroDescricao(null);
+              }}
             />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Obrigatória para publicar o imóvel (mínimo de 30 caracteres).
+            </p>
+            {erroDescricao && (
+              <p id="erro-descricao-imovel" role="alert" className="mt-1 text-xs text-destructive">
+                {erroDescricao}
+              </p>
+            )}
           </Field>
           <AiImovelPanel
             data={data}
