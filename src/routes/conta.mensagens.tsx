@@ -427,12 +427,6 @@ function ConversaImovel({
         <Textarea
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
           placeholder="Escreva para a equipe da imob365…"
           rows={1}
           maxLength={4000}
