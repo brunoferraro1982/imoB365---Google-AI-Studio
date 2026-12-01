@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Check, Clock, ShieldCheck } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,6 +28,11 @@ import {
   type AnuncioForm,
 } from "@/lib/proprietarioPublicacao";
 import { traduzirMotivoParaDono } from "@/lib/proprietarioModeracao";
+import {
+  AVISO_RASCUNHO_CLIENTE,
+  formatarPrazoRascunho,
+  tempoRestanteRascunho,
+} from "@/lib/rascunhoCliente";
 
 export const Route = createFileRoute("/conta/imovel/$id")({
   head: () => ({ meta: [{ title: "Anúncio do imóvel — imob365" }] }),
@@ -60,6 +65,8 @@ type Imovel = {
   publicado: boolean;
   moderacao_status: string | null;
   moderacao_motivo: string | null;
+  // Prazo do rascunho de cliente (migração 20261231340000). Ainda fora de types.ts.
+  rascunho_expira_em: string | null;
 };
 
 type Condicoes = { pct_primeiro_aluguel: number; pct_admin_aluguel: number; pct_venda: number };
@@ -73,7 +80,7 @@ const ETAPAS = [
 ] as const;
 
 const SELECT_IMOVEL =
-  "id,tenant_id,titulo,descricao,tipo,finalidade,preco,endereco_cep,endereco_logradouro,endereco_numero,endereco_complemento,endereco_bairro,endereco_cidade,endereco_uf,quartos,banheiros,vagas,area_util,area_total,condominio,iptu,status,publicado,moderacao_status,moderacao_motivo";
+  "id,tenant_id,titulo,descricao,tipo,finalidade,preco,endereco_cep,endereco_logradouro,endereco_numero,endereco_complemento,endereco_bairro,endereco_cidade,endereco_uf,quartos,banheiros,vagas,area_util,area_total,condominio,iptu,status,publicado,moderacao_status,moderacao_motivo,rascunho_expira_em";
 
 const paraForm = (i: Imovel): AnuncioForm => ({
   titulo: i.titulo ?? "",
@@ -401,6 +408,27 @@ function ImovelProprietarioPage() {
           divulgação e a negociação deste imóvel.
         </p>
       </div>
+
+      {!ehProprietario && (novo || imovel?.rascunho_expira_em) ? (
+        <div
+          role="note"
+          className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100"
+        >
+          <Clock className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="space-y-1">
+            <p className="font-semibold">Rascunho com prazo para aceitar os termos</p>
+            <p>{AVISO_RASCUNHO_CLIENTE}</p>
+            {imovel?.rascunho_expira_em ? (
+              <p>
+                Prazo final: <strong>{formatarPrazoRascunho(imovel.rascunho_expira_em)}</strong>{" "}
+                (faltam {tempoRestanteRascunho(imovel.rascunho_expira_em)}).
+              </p>
+            ) : (
+              <p>O prazo começa a contar quando você salvar o rascunho pela primeira vez.</p>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight">
@@ -849,7 +877,10 @@ function ImovelProprietarioPage() {
             <Button variant="outline" onClick={onSalvar} disabled={desabilitado}>
               Salvar rascunho
             </Button>
-            <Button onClick={onEnviar} disabled={desabilitado || !aceite}>
+            <Button
+              onClick={onEnviar}
+              disabled={desabilitado || !aceite || (!ehProprietario && !aceiteProp)}
+            >
               Enviar para análise
             </Button>
           </>
