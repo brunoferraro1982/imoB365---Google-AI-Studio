@@ -104,6 +104,8 @@ const parteSchema = z.object({
   responsabilidade: textoOpcional,
 });
 
+// Uma garantia por contrato (Lei 8.245/1991, art. 37, parágrafo único). O RPC grava só uma linha;
+// a trigger trg_locacao_garantia_unica barra uma segunda garantia ativa em qualquer outro caminho.
 export const garantiaSchema = z
   .object({
     tipo: z.enum([
@@ -117,7 +119,26 @@ export const garantiaSchema = z
     dados: z.record(z.unknown()),
     vencimento: dataIso.nullable().optional(),
   })
-  .nullable();
+  .nullable()
+  .superRefine((g, ctx) => {
+    if (!g || g.tipo !== "fiador") return;
+    const nome = typeof g.dados.fiador_nome === "string" ? g.dados.fiador_nome.trim() : "";
+    const doc = typeof g.dados.fiador_documento === "string" ? g.dados.fiador_documento : "";
+    if (nome.length < 3) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dados", "fiador_nome"],
+        message: "Informe o nome do fiador",
+      });
+    }
+    if (doc.replace(/\D/g, "").length < 11) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dados", "fiador_documento"],
+        message: "Informe o CPF ou CNPJ do fiador",
+      });
+    }
+  });
 
 export const parcelaSchema = z.object({
   numero: z.number().int().min(1).max(360),

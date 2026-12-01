@@ -41,6 +41,7 @@ import {
   type EncargosNaCobranca,
 } from "@/lib/locacaoEncargos";
 import { valorMensalCobrado } from "@/lib/locacaoValores";
+import { sugestoesDoTipo } from "@/lib/checklistContratos";
 
 // Colunas que ainda não estão em types.ts (a migração é aplicada pelo dono em
 // separado). Estende o Insert/Update gerados; o cast restrito fica só nos pontos de gravação.
@@ -407,8 +408,34 @@ const garantiaSchema = z
     apolice: z.string().trim().max(60),
     vigencia_inicio: z.string(),
     vigencia_fim: z.string(),
+    fiador_nome: z.string().trim().max(200),
+    fiador_documento: z.string().trim().max(30),
+    fiador_telefone: z.string().trim().max(30),
   })
   .superRefine((g, ctx) => {
+    if (g.tipo === "fiador") {
+      if (g.fiador_nome.length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fiador_nome"],
+          message: "Informe o nome do fiador",
+        });
+      }
+      if (!documentoSchema.safeParse(g.fiador_documento).success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fiador_documento"],
+          message: "Informe o CPF ou CNPJ do fiador",
+        });
+      }
+      if (g.fiador_telefone.length < 8) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fiador_telefone"],
+          message: "Informe o telefone do fiador",
+        });
+      }
+    }
     if (g.tipo !== "seguro_incendio") return;
     if (g.seguradora.length < 2) {
       ctx.addIssue({
@@ -611,6 +638,9 @@ type GarantiaForm = {
   apolice: string;
   vigencia_inicio: string;
   vigencia_fim: string;
+  fiador_nome: string;
+  fiador_documento: string;
+  fiador_telefone: string;
 };
 
 type NovoImovelForm = {
@@ -704,6 +734,9 @@ const garantiaVazia = (): GarantiaForm => ({
   apolice: "",
   vigencia_inicio: "",
   vigencia_fim: "",
+  fiador_nome: "",
+  fiador_documento: "",
+  fiador_telefone: "",
 });
 
 const procuradorVazio = (): ProcuradorForm => ({
@@ -1052,9 +1085,25 @@ function dadosLocatario(l: LocatarioForm): ParteDados {
   return dadosParte(l);
 }
 
+// Documentos do locatário: itens de documentação do checklist padrão de locação (reaproveitado,
+// não duplicado). Comprovante de renda é pedido só do locatário, nunca do comprador.
+const DOCUMENTOS_LOCATARIO = sugestoesDoTipo("locacao")
+  .filter((i) => i.etapa === "documentacao")
+  .map((i) => i.titulo);
+
 // Garantia locatícia: gravada em locacao_garantias (tipo 'seguro_incendio' para seguro incêndio).
 // Seguro incêndio guarda seguradora, apólice e início da vigência em dados; o fim vai em vencimento.
 function dadosGarantia(g: GarantiaForm) {
+  if (g.tipo === "fiador") {
+    return {
+      dados: {
+        fiador_nome: g.fiador_nome.trim(),
+        fiador_documento: g.fiador_documento.trim(),
+        fiador_telefone: g.fiador_telefone.trim(),
+      },
+      vencimento: null as string | null,
+    };
+  }
   if (g.tipo !== "seguro_incendio") {
     return { dados: {}, vencimento: null as string | null };
   }
@@ -1156,6 +1205,14 @@ function formularioDeContrato(
           vigencia_inicio:
             typeof garantiaDados.vigencia_inicio === "string" ? garantiaDados.vigencia_inicio : "",
           vigencia_fim: garantia.vencimento ?? "",
+          fiador_nome:
+            typeof garantiaDados.fiador_nome === "string" ? garantiaDados.fiador_nome : "",
+          fiador_documento:
+            typeof garantiaDados.fiador_documento === "string"
+              ? garantiaDados.fiador_documento
+              : "",
+          fiador_telefone:
+            typeof garantiaDados.fiador_telefone === "string" ? garantiaDados.fiador_telefone : "",
         }
       : garantiaVazia();
   const taxasBrutas = (c as ContratoLinha & { taxas_adicionais?: unknown }).taxas_adicionais;
@@ -1290,7 +1347,7 @@ async function sincronizarGarantia(
 ): Promise<string | null> {
   const dados = dadosGarantia(g);
   if (atual && atual.tipo === g.tipo && g.tipo !== "nenhuma") {
-    if (g.tipo !== "seguro_incendio") return null;
+    if (g.tipo !== "seguro_incendio" && g.tipo !== "fiador") return null;
     const { error } = await supabase
       .from("locacao_garantias")
       .update({ dados: dados.dados, vencimento: dados.vencimento })
@@ -2577,6 +2634,21 @@ function FormularioLocacao(props: FormularioProps) {
                   nome={form.locatario.nome}
                   checagens={checagensDaAba("locatario", form).checagens}
                 />
+                <div className="space-y-2 rounded-md border p-3 text-sm">
+                  <p>
+                    <span className="font-medium">Locatário:</span> quem aluga o imóvel e assina o
+                    contrato. Pague o aluguel e responde pelas obrigações da locação.
+                  </p>
+                  <p className="font-medium">Documentos do locatário</p>
+                  <ul className="list-disc pl-5 text-muted-foreground">
+                    {DOCUMENTOS_LOCATARIO.map((d) => (
+                      <li key={d}>{d}</li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-muted-foreground">
+                    Itens do checklist padrão de locação. Acompanhe no checklist do contrato.
+                  </p>
+                </div>
                 <ParteCampos
                   prefixo="locatario"
                   valor={form.locatario}
@@ -2835,8 +2907,9 @@ function FormularioLocacao(props: FormularioProps) {
               <div>
                 <Label htmlFor="garantia-tipo">Garantia locatícia</Label>
                 <p className="text-xs text-muted-foreground">
-                  Uma garantia principal por locação. Para seguro incêndio, informe a apólice e a
-                  vigência.
+                  Escolha uma garantia. A lei não permite cumular mais de uma no mesmo contrato (Lei
+                  8.245/1991, art. 37, parágrafo único). Seguro incêndio é seguro do imóvel, não
+                  garantia locatícia: informe a apólice e a vigência.
                 </p>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -2856,6 +2929,31 @@ function FormularioLocacao(props: FormularioProps) {
                     ))}
                   </select>
                 </Campo>
+                {form.garantia.tipo === "fiador" && (
+                  <>
+                    <p className="md:col-span-2 text-xs text-muted-foreground">
+                      Dados mínimos do fiador. Ele assina o contrato como garantidor da locação.
+                    </p>
+                    <Campo label="Nome do fiador" erro={erros["garantia.fiador_nome"]}>
+                      <Input
+                        value={form.garantia.fiador_nome}
+                        onChange={(e) => setGarantia("fiador_nome", e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="CPF ou CNPJ do fiador" erro={erros["garantia.fiador_documento"]}>
+                      <Input
+                        value={form.garantia.fiador_documento}
+                        onChange={(e) => setGarantia("fiador_documento", e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="Telefone do fiador" erro={erros["garantia.fiador_telefone"]}>
+                      <Input
+                        value={form.garantia.fiador_telefone}
+                        onChange={(e) => setGarantia("fiador_telefone", e.target.value)}
+                      />
+                    </Campo>
+                  </>
+                )}
                 {form.garantia.tipo === "seguro_incendio" && (
                   <>
                     <Campo label="Seguradora" erro={erros["garantia.seguradora"]}>
