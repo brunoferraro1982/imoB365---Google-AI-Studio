@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { descricaoValida, MENSAGEM_DESCRICAO_OBRIGATORIA } from "@/lib/descricaoAnuncio";
 
 // IP do aceite vem SEMPRE do servidor, nunca do cliente. Preferência: X-Real-IP
 // (o nginx da VPS define a partir do socket, não é controlado pelo cliente);
@@ -77,6 +78,41 @@ export const concluirCadastroProprietario = createServerFn({ method: "POST" })
 
     const { error: erroBecome } = await supabase.rpc("become_proprietario");
     if (erroBecome) throw new Error(erroBecome.message);
+
+    return { ok: true as const };
+  });
+
+/**
+ * Envia o anúncio do proprietário PF para análise. A descrição é conferida aqui,
+ * no servidor, lendo o imóvel com a sessão do próprio usuário (RLS): mesmo que a
+ * tela seja burlada, o anúncio sem descrição mínima não chega à análise.
+ * A RPC proprietario_enviar_para_analise continua valendo as demais regras (dono, aceite, fotos).
+ */
+export const enviarAnuncioParaAnalise = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      imovelId: z.string().uuid(),
+      aceiteVersaoId: z.string().uuid(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase } = context;
+
+    const { data: imovel, error: erroImovel } = await supabase
+      .from("imoveis")
+      .select("descricao")
+      .eq("id", data.imovelId)
+      .maybeSingle();
+    if (erroImovel) throw new Error(erroImovel.message);
+    if (!imovel) throw new Error("Imóvel não encontrado.");
+    if (!descricaoValida(imovel.descricao)) throw new Error(MENSAGEM_DESCRICAO_OBRIGATORIA);
+
+    const { error } = await supabase.rpc("proprietario_enviar_para_analise", {
+      p_imovel_id: data.imovelId,
+      p_aceite_imovel_versao_id: data.aceiteVersaoId,
+    });
+    if (error) throw new Error(error.message);
 
     return { ok: true as const };
   });

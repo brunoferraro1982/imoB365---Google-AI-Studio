@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { parseNumeroDigitado } from "@/lib/format";
+import { MENSAGEM_DESCRICAO_OBRIGATORIA } from "@/lib/descricaoAnuncio";
 
 export const TIPOS_IMOVEL_PROPRIETARIO = [
   "apartamento",
@@ -219,14 +220,6 @@ export async function registrarAceiteImovel(imovelId: string): Promise<string> {
   return data as string;
 }
 
-export async function enviarParaAnalise(imovelId: string, aceiteVersaoId: string): Promise<void> {
-  const { error } = await supabase.rpc("proprietario_enviar_para_analise", {
-    p_imovel_id: imovelId,
-    p_aceite_imovel_versao_id: aceiteVersaoId,
-  });
-  if (error) throw new Error(error.message);
-}
-
 export async function pausarAnuncio(imovelId: string): Promise<void> {
   const { error } = await supabase.rpc("proprietario_pausar", { p_imovel_id: imovelId });
   if (error) throw new Error(error.message);
@@ -268,6 +261,7 @@ const TRADUCOES_ERRO_ANUNCIO: Array<[RegExp, string]> = [
     "Você já tem o número máximo de rascunhos. Envie um deles para análise antes de criar outro.",
   ],
   [/descri[cç][aã]o muito longa/i, "A descrição passou do limite de 5000 caracteres."],
+  [/pelo menos 30 caracteres/i, MENSAGEM_DESCRICAO_OBRIGATORIA],
   [/t[ií]tulo obrigat[oó]rio/i, "Informe um título para o anúncio (até 120 caracteres)."],
   [
     /im[oó]vel n[aã]o encontrado|an[uú]ncio n[aã]o encontrado/i,
