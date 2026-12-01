@@ -15,6 +15,7 @@ import {
   type EntradaModeracao,
   type StatusModeracao,
 } from "@/lib/proprietarioModeracao";
+import { MENSAGEM_PRECO_PUBLICACAO, podePublicarComPreco } from "@/lib/imovelPublicacao";
 
 // I/O da moderação automática do anúncio do proprietário PF.
 // A decisão é do módulo puro (proprietarioModeracao.ts). Aqui só carregamos dados,
@@ -337,6 +338,13 @@ export async function moderarImovelProprietario(imovelId: string): Promise<Resul
   if (avaliacao.status === "em_analise") {
     console.warn(`[moderacao-proprietario] ${imovel.id} segue em análise: falha técnica`);
     return { imovelId, status: "em_analise", motivos: avaliacao.motivos, aplicado: false };
+  }
+
+  // Publicar exige preço > 0 (regra também barrada pelo trigger do banco). Sem preço, reprova
+  // com motivo claro em vez de deixar a aprovação falhar no meio.
+  if (avaliacao.status === "aprovado" && !podePublicarComPreco(imovel.preco)) {
+    await aplicarVeredito(imovel.id, "rejeitado", [MENSAGEM_PRECO_PUBLICACAO]);
+    return { imovelId, status: "rejeitado", motivos: [MENSAGEM_PRECO_PUBLICACAO], aplicado: true };
   }
 
   if (avaliacao.status === "aprovado") {

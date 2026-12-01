@@ -65,3 +65,24 @@ export function mensagemBloqueioExclusaoImovel(bloqueantes: ContratoVinculadoImo
   const nomes = listar(bloqueantes.map(identificador));
   return `Este imóvel tem ${artigo} ${substantivo} ${nomes} ${adjetivo}. Encerre ou desvincule ${artigo} ${substantivo} antes de excluir.`;
 }
+
+/**
+ * Mensagem de negócio quando o banco bloqueia a exclusão por registro dependente que não é
+ * contrato (ex.: aceite de termos de um anúncio PF). A FK `aceites_termos.imovel_id` e o trigger
+ * de imutabilidade continuam sendo a barreira real — esta função só troca o erro técnico.
+ */
+export const MENSAGEM_ACEITE_EXCLUSAO_IMOVEL =
+  "Este anúncio tem registros de aceite e não pode ser excluído. Despublique o anúncio para retirá-lo do site.";
+
+export const MENSAGEM_VINCULO_EXCLUSAO_IMOVEL =
+  "Este imóvel tem registros vinculados e não pode ser excluído. Despublique o anúncio para retirá-lo do site.";
+
+/** Traduz erro do banco (código 23503 = violação de FK) numa mensagem de negócio. `null` se não for esse caso. */
+export function mensagemErroExclusaoBanco(erro: {
+  code?: string | null;
+  message?: string | null;
+}): string | null {
+  if (erro.code !== "23503") return null;
+  if ((erro.message ?? "").includes("aceites_termos")) return MENSAGEM_ACEITE_EXCLUSAO_IMOVEL;
+  return MENSAGEM_VINCULO_EXCLUSAO_IMOVEL;
+}

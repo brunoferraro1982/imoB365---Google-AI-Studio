@@ -24,6 +24,8 @@ import {
 import { FINALIDADE_LABEL, STATUS_LABEL, TIPO_LABEL, slugify } from "@/lib/format";
 import { CheckCircle2, FileText, Globe, Droplets, Ban, Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { MENSAGEM_PRECO_PUBLICACAO, podePublicarComPreco } from "@/lib/imovelPublicacao";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { aplicarMarcaDagua } from "@/lib/watermark";
@@ -174,6 +176,8 @@ export function ImovelForm({
       });
   }, [tenantId]);
 
+  const [erroPreco, setErroPreco] = useState<string | null>(null);
+
   function update<K extends keyof ImovelFormData>(k: K, v: ImovelFormData[K]) {
     setData((d) => {
       const next = { ...d, [k]: v };
@@ -203,6 +207,13 @@ export function ImovelForm({
 
   function submitWith(action: "save" | "publish" | "unpublish", e?: FormEvent) {
     e?.preventDefault();
+    // Publicar (ou salvar um imóvel já publicado) exige preço > 0. Rascunho pode ficar sem preço.
+    const exigePreco = action === "publish" || (action === "save" && data.publicado);
+    if (exigePreco && !podePublicarComPreco(data.preco)) {
+      setErroPreco(MENSAGEM_PRECO_PUBLICACAO);
+      toast.error(MENSAGEM_PRECO_PUBLICACAO);
+      return;
+    }
     let payload: ImovelFormData = { ...data, slug: data.slug || slugify(data.titulo) };
     if (action === "publish") {
       payload = { ...payload, publicado: true, status: "ativo" };
@@ -311,7 +322,24 @@ export function ImovelForm({
         <Section title="Valores e medidas">
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Preço (R$) *">
-              <NumberInput required value={data.preco} onChange={(v) => update("preco", v ?? 0)} />
+              <NumberInput
+                required
+                aria-invalid={erroPreco ? true : undefined}
+                aria-describedby={erroPreco ? "erro-preco" : undefined}
+                className={
+                  erroPreco ? "border-destructive focus-visible:ring-destructive" : undefined
+                }
+                value={data.preco}
+                onChange={(v) => {
+                  update("preco", v ?? 0);
+                  if (v != null && v > 0) setErroPreco(null);
+                }}
+              />
+              {erroPreco && (
+                <p id="erro-preco" role="alert" className="mt-1 text-xs text-destructive">
+                  {erroPreco}
+                </p>
+              )}
             </Field>
             <Field label="Condomínio (R$)">
               <NumberInput value={data.condominio} onChange={(v) => update("condominio", v)} />
