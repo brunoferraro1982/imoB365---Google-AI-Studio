@@ -11,6 +11,7 @@ import {
 } from "@/lib/construtoraIngestao";
 import { extrairImovelDeHtml, type ImovelExtraido } from "@/lib/construtoraUrlExtract";
 import { extrairImovelDeTexto } from "@/lib/construtoraIngestaoAI";
+import { MENSAGEM_PRECO_PUBLICACAO, podePublicarComPreco } from "@/lib/imovelPublicacao";
 
 // Botão "Sincronizar agora" (tela de ingestão dentro de /admin/construtoras):
 // força o processamento das fontes de uma construtora ignorando o gate de
@@ -436,6 +437,10 @@ export const aprovarLote = createServerFn({ method: "POST" })
           }
         } else {
           const im = data.imovel ?? {};
+          // Publicar exige preço > 0 (o trigger do banco também barra; isto dá o erro por destino).
+          if (publicado && !podePublicarComPreco(im.preco)) {
+            throw new Error(MENSAGEM_PRECO_PUBLICACAO);
+          }
           const { data: imovel, error: imovelErr } = await supabaseAdmin
             .from("imoveis")
             .insert({

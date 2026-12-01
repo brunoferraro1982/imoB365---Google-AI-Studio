@@ -1,7 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { mensagemBloqueioExclusaoImovel, type ContratoVinculadoImovel } from "@/lib/imovelExclusao";
+import {
+  mensagemBloqueioExclusaoImovel,
+  mensagemErroExclusaoBanco,
+  type ContratoVinculadoImovel,
+} from "@/lib/imovelExclusao";
 
 const excluirPayload = z.object({ imovelId: z.string().uuid() });
 
@@ -67,6 +71,8 @@ export const excluirImovel = createServerFn({ method: "POST" })
       p_imovel_id: data.imovelId,
     });
     if (error) {
+      const mensagemNegocio = mensagemErroExclusaoBanco(error);
+      if (mensagemNegocio) throw new Error(mensagemNegocio);
       if (error.code === "42501") throw new Error("Apenas administradores podem excluir imóveis.");
       if (error.code === "P0002") throw new Error("Imóvel não encontrado");
       throw new Error(error.message);
