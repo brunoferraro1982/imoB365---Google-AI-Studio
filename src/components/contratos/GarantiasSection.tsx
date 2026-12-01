@@ -8,6 +8,7 @@ import { CurrencyInput } from "@/components/ui/currency-input";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { ShieldCheck, Trash2 } from "lucide-react";
+import { bloqueioNovaGarantia } from "@/lib/locacaoGarantia";
 
 // Primeira UI real sobre locacao_garantias — a tabela existe desde
 // 2026-05-21 (schema, RLS e trigger prontos) mas nunca teve nenhum código
@@ -64,6 +65,8 @@ export function GarantiasSection({ contratoId }: { contratoId: string }) {
   async function addGarantia(e: FormEvent) {
     e.preventDefault();
     if (!tenantId) return;
+    const bloqueio = bloqueioNovaGarantia(garantias, form.tipo);
+    if (bloqueio) return toast.error(bloqueio);
     setSaving(true);
     const { error } = await (supabase as any).from("locacao_garantias").insert({
       tenant_id: tenantId,
@@ -81,6 +84,10 @@ export function GarantiasSection({ contratoId }: { contratoId: string }) {
   }
 
   async function toggleAtivo(g: Garantia) {
+    if (!g.ativo) {
+      const bloqueio = bloqueioNovaGarantia(garantias, g.tipo, g.id);
+      if (bloqueio) return toast.error(bloqueio);
+    }
     const { error } = await (supabase as any)
       .from("locacao_garantias")
       .update({ ativo: !g.ativo })
