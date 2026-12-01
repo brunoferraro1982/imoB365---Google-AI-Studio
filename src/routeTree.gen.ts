@@ -26,6 +26,7 @@ import { Route as MinhasBuscasRouteImport } from './routes/minhas-buscas'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LgpdRouteImport } from './routes/lgpd'
 import { Route as FavoritosRouteImport } from './routes/favoritos'
+import { Route as EscolherPerfilRouteImport } from './routes/escolher-perfil'
 import { Route as EmpreendimentosRouteImport } from './routes/empreendimentos'
 import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as ContaRouteImport } from './routes/conta'
@@ -348,6 +349,11 @@ const LgpdRoute = LgpdRouteImport.update({
 const FavoritosRoute = FavoritosRouteImport.update({
   id: '/favoritos',
   path: '/favoritos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EscolherPerfilRoute = EscolherPerfilRouteImport.update({
+  id: '/escolher-perfil',
+  path: '/escolher-perfil',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EmpreendimentosRoute = EmpreendimentosRouteImport.update({
@@ -1629,6 +1635,7 @@ export interface FileRoutesByFullPath {
   '/conta': typeof ContaRouteWithChildren
   '/contato': typeof ContatoRoute
   '/empreendimentos': typeof EmpreendimentosRoute
+  '/escolher-perfil': typeof EscolherPerfilRoute
   '/favoritos': typeof FavoritosRoute
   '/lgpd': typeof LgpdRoute
   '/login': typeof LoginRoute
@@ -1883,6 +1890,7 @@ export interface FileRoutesByTo {
   '/consultoria': typeof ConsultoriaRoute
   '/contato': typeof ContatoRoute
   '/empreendimentos': typeof EmpreendimentosRoute
+  '/escolher-perfil': typeof EscolherPerfilRoute
   '/favoritos': typeof FavoritosRoute
   '/lgpd': typeof LgpdRoute
   '/login': typeof LoginRoute
@@ -2138,6 +2146,7 @@ export interface FileRoutesById {
   '/conta': typeof ContaRouteWithChildren
   '/contato': typeof ContatoRoute
   '/empreendimentos': typeof EmpreendimentosRoute
+  '/escolher-perfil': typeof EscolherPerfilRoute
   '/favoritos': typeof FavoritosRoute
   '/lgpd': typeof LgpdRoute
   '/login': typeof LoginRoute
@@ -2397,6 +2406,7 @@ export interface FileRouteTypes {
     | '/conta'
     | '/contato'
     | '/empreendimentos'
+    | '/escolher-perfil'
     | '/favoritos'
     | '/lgpd'
     | '/login'
@@ -2651,6 +2661,7 @@ export interface FileRouteTypes {
     | '/consultoria'
     | '/contato'
     | '/empreendimentos'
+    | '/escolher-perfil'
     | '/favoritos'
     | '/lgpd'
     | '/login'
@@ -2905,6 +2916,7 @@ export interface FileRouteTypes {
     | '/conta'
     | '/contato'
     | '/empreendimentos'
+    | '/escolher-perfil'
     | '/favoritos'
     | '/lgpd'
     | '/login'
@@ -3163,6 +3175,7 @@ export interface RootRouteChildren {
   ContaRoute: typeof ContaRouteWithChildren
   ContatoRoute: typeof ContatoRoute
   EmpreendimentosRoute: typeof EmpreendimentosRoute
+  EscolherPerfilRoute: typeof EscolherPerfilRoute
   FavoritosRoute: typeof FavoritosRoute
   LgpdRoute: typeof LgpdRoute
   LoginRoute: typeof LoginRoute
@@ -3371,6 +3384,13 @@ declare module '@tanstack/react-router' {
       path: '/favoritos'
       fullPath: '/favoritos'
       preLoaderRoute: typeof FavoritosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/escolher-perfil': {
+      id: '/escolher-perfil'
+      path: '/escolher-perfil'
+      fullPath: '/escolher-perfil'
+      preLoaderRoute: typeof EscolherPerfilRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/empreendimentos': {
@@ -5432,6 +5452,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContaRoute: ContaRouteWithChildren,
   ContatoRoute: ContatoRoute,
   EmpreendimentosRoute: EmpreendimentosRoute,
+  EscolherPerfilRoute: EscolherPerfilRoute,
   FavoritosRoute: FavoritosRoute,
   LgpdRoute: LgpdRoute,
   LoginRoute: LoginRoute,
