@@ -183,6 +183,8 @@ export default function BlogPage() {
                   >
                     {p.imagem_url && (
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={p.imagem_url}
                         alt={p.titulo}
                         className="h-40 w-full object-cover group-hover:scale-[1.02] transition-transform duration-300"

@@ -1,7 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { completeOnboarding } from "@/lib/onboarding.functions";
+import { completeOnboarding, MENSAGEM_PESSOA_FISICA } from "@/lib/onboarding.functions";
+import { useAuth } from "@/hooks/useAuth";
+import { useAnunciante } from "@/hooks/useAnunciante";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,6 +63,11 @@ const MODULES = [
 
 function Onboarding() {
   const navigate = useNavigate();
+  const { user, profile, tenantId, loading: authLoading } = useAuth();
+  // Pessoa física (cliente ou anunciante) não vira profissional por aqui: a conta
+  // volta para /conta com a explicação. Só corretor e imobiliária seguem no wizard.
+  const { anunciante } = useAnunciante({ enabled: !!user && !tenantId && !authLoading });
+  const pessoaFisica = !!user && !tenantId && (profile?.tipo_usuario === "cliente" || anunciante);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [tipo, setTipo] = useState<TipoUsuario | null>(null);
   const [nome, setNome] = useState("");
@@ -72,6 +79,12 @@ function Onboarding() {
   const [regiaoAtuacao, setRegiaoAtuacao] = useState("");
   const [selectedModules, setSelectedModules] = useState<Set<string>>(new Set(["mod-imob"]));
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (authLoading || !pessoaFisica) return;
+    toast.info(MENSAGEM_PESSOA_FISICA, { duration: 10000 });
+    void navigate({ to: "/conta", replace: true });
+  }, [authLoading, pessoaFisica, navigate]);
 
   function canAdvanceToStep3() {
     if (!tipo || !nome.trim()) return false;
@@ -113,7 +126,7 @@ function Onboarding() {
         session.user.email?.split("@")[0] ||
         "Usuário";
 
-      await completeOnboarding({
+      const resultado = await completeOnboarding({
         data: {
           nome: displayName,
           telefone: telefone.trim() || undefined,
@@ -126,6 +139,12 @@ function Onboarding() {
           regiaoAtuacao: regiaoAtuacao.trim() || undefined,
         },
       });
+
+      if ("bloqueado" in resultado && resultado.bloqueado) {
+        toast.info(resultado.mensagem, { duration: 10000 });
+        void navigate({ to: "/conta", replace: true });
+        return;
+      }
 
       toast.success("Trial Business ativado! Acesso liberado por 30 dias.");
       void navigate({ to: "/app", replace: true });

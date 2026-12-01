@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { buscarFotosPublicas, urlFotoPublica } from "@/lib/fotosPublicas";
 import { createServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -157,6 +158,7 @@ const fetchLpPraiaGrande = createServerFn({ method: "GET" }).handler(async (): P
 
   const capas: Record<string, string> = {};
   if (selecionados.length) {
+    const mapaFotos = await buscarFotosPublicas(selecionados.map((i) => i.id));
     const { data: fotos } = await sb
       .from("imovel_fotos")
       .select("imovel_id,storage_path,capa,ordem")
@@ -170,11 +172,8 @@ const fetchLpPraiaGrande = createServerFn({ method: "GET" }).handler(async (): P
       storage_path: string;
       capa: boolean;
     }[]) {
-      if (!capas[f.imovel_id] || f.capa) {
-        capas[f.imovel_id] = sb.storage
-          .from("imovel-fotos")
-          .getPublicUrl(f.storage_path).data.publicUrl;
-      }
+      const url = urlFotoPublica(mapaFotos, f.imovel_id, f.storage_path);
+      if (url && (!capas[f.imovel_id] || f.capa)) capas[f.imovel_id] = url;
     }
   }
   const imoveis: ImovelLp[] = selecionados.map((i) => ({ ...i, capa: capas[i.id] ?? null }));
@@ -348,6 +347,7 @@ function LpPraiaGrande() {
       <section className="relative overflow-hidden bg-[#0f1e3a] text-white">
         {data.heroImg && (
           <img
+            decoding="async"
             src={data.heroImg}
             alt=""
             className="absolute inset-0 h-full w-full object-cover opacity-35"
@@ -445,6 +445,7 @@ function LpPraiaGrande() {
                 <div className="relative aspect-[4/3] bg-[#0f1e3a]/10">
                   {e.capa ? (
                     <img
+                      decoding="async"
                       src={e.capa}
                       alt={e.nome}
                       loading="lazy"
@@ -512,6 +513,7 @@ function LpPraiaGrande() {
                   <div className="relative aspect-[4/3] bg-[#0f1e3a]/10">
                     {i.capa ? (
                       <img
+                        decoding="async"
                         src={i.capa}
                         alt={i.titulo}
                         loading="lazy"

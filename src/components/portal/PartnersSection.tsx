@@ -38,7 +38,13 @@ export function PartnersSection() {
                 rel="noopener noreferrer"
                 className="opacity-60 hover:opacity-100 transition-opacity"
               >
-                <img src={p.logo_url} alt={p.nome} className="h-10 object-contain" />
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  src={p.logo_url}
+                  alt={p.nome}
+                  className="h-10 object-contain"
+                />
               </a>
             ) : (
               <span key={p.id} className="text-sm font-bold text-muted-foreground opacity-60">

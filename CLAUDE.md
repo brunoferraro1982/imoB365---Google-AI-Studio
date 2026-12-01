@@ -49,6 +49,7 @@ Transform imoB365 (luxury real estate agency) into a SaaS product, using its own
 ```bash
 # Development
 npm run dev          # Start dev server (Vite, port 8080)
+npm run dev:sync     # atualiza o checkout para origin/develop e reinicia o dev na 8080
 npm run build        # Production build
 npm run build:dev    # Development build
 npm run preview      # Preview production build
@@ -992,6 +993,63 @@ Decisões do dono. Leitura e edição de contratos existentes seguem liberadas e
 | Migration | `20261228120000_planos_contratos_inadimplencia.sql` | Coluna `pagamento_pendencia_desde`, RPC `contrato_situacao_criacao` (membro do tenant ou super_admin, GRANT explícito) e as triggers acima |
 
 **Pendente antes de produção**: aplicar a migration manualmente na VPS (SSH + psql); agendar o job pg_cron `planos-inadimplencia-diario` apontando para a URL de produção (o SQL está no cabeçalho da rota, não agendado em dev para não disparar a rota de produção).
+
+### 📷 Fotos do anúncio do proprietário PF (2026-11-29)
+
+Fecha a pendência da Fase 3a: o proprietário agora envia, ordena, define capa e remove fotos do próprio imóvel.
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `supabase/migrations/20261231160000_proprietario_fotos.sql` | Policies do dono em `storage.objects` (`proprietario/<uid>/<imovel_id>/<uuid>.webp`) e em `imovel_fotos` (só imóvel próprio em rascunho ou rejeitado, teto de 20 fotos por trigger). Restrição RESTRICTIVE: foto de imóvel de proprietário só é escrita pelo dono ou super_admin, então corretor e admin do Tenant 0 ficam de fora. Recria as 6 policies de `imovel-fotos` que faziam `::uuid` no primeiro segmento sem guarda (quebravam qualquer caminho `proprietario/`) usando `_uuid_seguro()`. Sem policy para anon |
+| `src/components/proprietario/FotosAnuncioSection.tsx`, `src/lib/proprietarioFotos.ts` | Upload de até 20 fotos (JPEG/PNG/WebP, 5 MB), compressão com `comprimirImagem`, reordenar, capa, remover; validação Zod; mostra quantas fotos faltam para o mínimo |
+| `src/routes/conta.imovel.$id.tsx` | Seção de fotos no lugar do texto provisório; envio para análise bloqueado com mensagem enquanto faltarem fotos (`proprietario_config.min_fotos`) |
+
+Validado no dev em transação com rollback (18 casos): dono insere no próprio rascunho, rejeitado e nunca em imóvel de outro, em análise ou aprovado; corretor e anon bloqueados; limite de 20 com a 21ª barrada; regressão de foto de imóvel de tenant preservada.
+
+### 🔐 Perfil proprietário: exclusão e bucket de fotos (2026-11-29)
+
+Fecha duas exposições do perfil proprietário PF (`origem='proprietario'`), validadas no dev em transação com rollback.
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `supabase/migrations/20261231170000_excluir_proprietario_super_admin.sql` | `excluir_imovel_se_sem_locacao` (SECURITY DEFINER) passa a exigir `super_admin` para `origem='proprietario'`, com reteste da origem sob o `FOR UPDATE`. Demais regras inalteradas. Admin do tenant continua excluindo imóvel de tenant |
+| `src/lib/imovelExclusao.functions.ts` | `excluirImovel` checa a origem e devolve mensagem amigável para não super_admin |
+| `src/routes/app.imoveis.index.tsx` | Botão Excluir de imóvel de proprietário só para super_admin |
+
+Testes no dev (rollback): admin do T0 bloqueado em imóvel de proprietário (antes: excluía), DELETE direto bloqueado (0 linhas), corretor bloqueado, super_admin exclui, admin exclui imóvel de tenant (regressão OK). Storage `imovel-fotos`: admin e corretor do T0 bloqueados em `proprietario/<outro uid>/`, dono e super_admin escrevem, admin bloqueado em caminho de tenant apontando para imóvel de proprietário.
+
+**Decisão pendente do dono**: o bucket `imovel-fotos` é público e a policy `imovel-fotos public read` vale para `anon` sem checar status. Fotos de rascunho ou em análise do proprietário ficam listáveis e acessíveis pela URL (confirmado: anon lista objetos `proprietario/`). Opções: (a) manter público e aceitar; (b) mover fotos de proprietário para bucket privado com URL assinada de 15 min. Nenhuma mudança de leitura foi feita.
+
+**Pendência de produto**: o dono excluir o próprio rascunho ou rejeitado (se o plano permitir) não foi incluído.
+
+### 🪪 CPF do proprietário na contratação (2026-11-29)
+
+Decisão do dono: o CPF do proprietário PF não fica em claro em `proprietarios_perfil` (só o hash). Quando o imóvel tem `proprietario_user_id` e o tipo tem papel de proprietário (venda/permuta/exclusividade/captação → `vendedor`; locação/administração → `locador`), o CPF é pedido na contratação e gravado em `contrato_partes.documento` (coluna já existente, sem migration).
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `src/lib/proprietarioCpfContrato.ts` (novo) | Regras puras: mapa de papel por tipo, validação de CPF com DV (`isValidCPF`), gate de partes |
+| `src/lib/contratos.functions.ts` | `criarContrato` recusa a parte proprietária sem CPF válido antes de gravar; `ativarContrato` bloqueia a ativação sem CPF válido na parte proprietária |
+| `src/components/locacao/LocacaoWizard.tsx` | Imóvel de proprietário: o locador precisa de CPF (não CNPJ) ao salvar; a busca de imóveis passou a trazer `proprietario_user_id` |
+
+Testes: `src/lib/proprietarioCpfContrato.test.ts` (node:test, 14 casos). Pendente: teste de ponta a ponta com contrato real em dev.
+
+### 🔐 Cadastro: onboarding obrigatório para profissional + tipo_usuario protegido (2026-11-30)
+
+Decisões do dono: corretor/imobiliária sempre passam pelo onboarding (CRECI/CNPJ, trial Business, aprovação automática); proprietário PF cadastra só nome, e-mail, senha e telefone; CPF e aceites são pedidos só no envio do anúncio para análise; usuário comum não troca o próprio `tipo_usuario` por UPDATE.
+
+| Arquivo | O que foi feito |
+| :--- | :--- |
+| `supabase/migrations/20261231230000_tipo_usuario_protegido.sql` | `protect_profile_privileged_cols` bloqueia troca de `tipo_usuario` por usuário comum (bypass `app.system_op` e service role do servidor). `handle_new_user` ignora `tipo_usuario` dos metadados (só o e-mail do super admin recebe tipo) |
+| `supabase/migrations/20261231230100_proprietario_rascunho_cliente.sql` | Cliente com e-mail confirmado cria e edita o rascunho do anúncio; `proprietario_enviar_para_analise` exige `tipo_usuario = 'proprietario'` (só entra via `become_proprietario`) |
+| `src/routes/signup.tsx` | Cadastro profissional não envia `tipo_usuario` nos metadados; grava `intencao_cadastro: 'profissional'` e leva ao onboarding após confirmar o e-mail |
+| `src/routes/auth.callback.tsx` | Intenção profissional (localStorage ou metadado) vai para `/onboarding`; proprietário vai para `/conta/meus-imoveis` |
+| `src/components/auth/SignupProprietarioForm.tsx` | Cadastro mínimo: nome, e-mail, telefone, senha (sem CPF nem aceite de termos) |
+| `src/routes/conta.imovel.$id.tsx` | No envio para análise, quem ainda não é proprietário informa CPF, telefone e aceita os Termos do Proprietário (`concluirCadastroProprietario`) antes do aceite do imóvel |
+| `src/routes/conta.concluir-proprietario.tsx` | Virou redirecionamento para `/conta/meus-imoveis` |
+| `src/hooks/useAuth.tsx`, `src/lib/anunciarDestino.ts`, `src/lib/onboarding.functions.ts` | `tipo_usuario` vem só do perfil (sem fallback de metadados); CTA "Anunciar" de cliente vai para `/conta/meus-imoveis`; `registerAsClient` aceita telefone opcional |
+
+Testes no dev (contas fictícias, apagadas): cliente comum não troca tipo por UPDATE (corretor, imobiliária, proprietário e sem tipo); become_proprietario funciona e não vira corretor depois; onboarding do servidor cria tenant trial Business e aprova; cliente segue aprovado automaticamente; rascunho como cliente funciona e envio exige proprietário. UI: cadastro de corretor pelo /signup leva ao /onboarding, onboarding concluído pela tela cria tenant trial; cadastro de proprietário pede só os 4 campos e o CPF/aceite aparecem no envio. Pendente: envio completo do anúncio com fotos e CPF em dev.
 
 ### 📋 Backlog (próximas versões)
 

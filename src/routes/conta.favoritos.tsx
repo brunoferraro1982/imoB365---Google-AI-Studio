@@ -18,7 +18,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import { MapPin, Bed, Bath, Maximize2, Heart, Trash2, Tag } from "lucide-react";
+import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +39,7 @@ function FavoritosPage() {
   const remover = useServerFn(removerFavorito);
   const atualizarPasta = useServerFn(atualizarFavoritoPasta);
   const [items, setItems] = useState<any[]>([]);
+  const fotosMapa = useFotosPublicas(items.map((f: any) => f.imoveis?.id).filter(Boolean));
   const [loading, setLoading] = useState(true);
   const [filtro, setFiltro] = useState<string | null>(null);
 
@@ -51,11 +54,6 @@ function FavoritosPage() {
       .catch((e: any) => toast.error(e?.message ?? "Erro ao carregar"))
       .finally(() => setLoading(false));
   }, [user, authLoading, listar, navigate]);
-
-  function publicUrl(path: string | null | undefined) {
-    if (!path) return null;
-    return supabase.storage.from("imovel-fotos").getPublicUrl(path).data.publicUrl;
-  }
 
   async function handleRemove(imovelId: string) {
     try {
@@ -102,9 +100,8 @@ function FavoritosPage() {
 
   return (
     <div>
-      <div className="flex items-center gap-2">
-        <Heart className="h-6 w-6 fill-red-500 text-red-500" />
-        <h1 className="text-3xl font-bold tracking-tight">Meus favoritos</h1>
+      <div>
+        <ContaCabecalho icon={Heart} tom="primary" titulo="Meus favoritos" />
       </div>
       <p className="mt-2 text-sm text-muted-foreground">Imóveis que você salvou para acompanhar.</p>
 
@@ -123,7 +120,7 @@ function FavoritosPage() {
                   "rounded-full border px-3 py-1 text-xs font-medium transition",
                   active
                     ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-muted-foreground hover:bg-muted",
+                    : "border-border text-muted-foreground hover:bg-white/40 dark:hover:bg-white/5",
                 )}
               >
                 {f.label} <span className="opacity-70">({count})</span>
@@ -137,7 +134,8 @@ function FavoritosPage() {
         {loading ? (
           <p className="text-center text-sm text-muted-foreground">Carregando…</p>
         ) : items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-16 text-center">
+          <div className="conta-vidro flex flex-col items-center gap-4 rounded-2xl border-dashed px-6 py-14 text-center">
+            <ContaIcone icon={Heart} tom="primary" tamanho="xl" />
             <p className="text-sm text-muted-foreground">Você ainda não favoritou nenhum imóvel.</p>
             <Link to="/buscar">
               <Button className="mt-4">Buscar imóveis</Button>
@@ -159,13 +157,13 @@ function FavoritosPage() {
               return (
                 <div
                   key={f.id}
-                  className="group overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-lg"
+                  className="group overflow-hidden conta-vidro rounded-2xl transition-shadow hover:shadow-lg"
                 >
                   <Link to="/imovel/$slug" params={{ slug: i.slug }} className="block">
                     <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
-                      {capa ? (
+                      {capa && urlFotoPublica(fotosMapa, i.id, capa) ? (
                         <img
-                          src={publicUrl(capa)!}
+                          src={urlFotoPublica(fotosMapa, i.id, capa)}
                           alt={i.titulo}
                           className="h-full w-full object-cover transition-transform group-hover:scale-105"
                         />

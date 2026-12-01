@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Building2, Pencil, Copy, Trash2, GitCompare, Wand2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/app/imoveis/")({
 
 type Imovel = {
   id: string;
+  origem: string;
   titulo: string;
   codigo_interno: string | null;
   finalidade: string;
@@ -28,39 +29,117 @@ type Imovel = {
   endereco_uf: string | null;
   publicado: boolean;
   updated_at: string;
+  tenant_id: string | null;
 };
+
+type TenantOpcao = { id: string; nome: string };
+
+// Filtro do super_admin sem tenant: "__pf__" = anúncios de pessoa física (origem='proprietario').
+// Esses anúncios ficam no Tenant 0 (imob365), então o filtro por origem é o que os isola.
+const FILTRO_TODOS = "todos";
+const FILTRO_PF = "__pf__";
+// Teto da lista global (super_admin sem tenant) para não baixar o catálogo inteiro.
+const LIMITE_LISTA_GLOBAL = 500;
+
+const COLUNAS_IMOVEL =
+  "id,origem,titulo,codigo_interno,finalidade,tipo,status,preco,endereco_cidade,endereco_uf,publicado,updated_at,tenant_id";
+
+// Consulta que não responde nunca deixa a tela em "Carregando…": após este tempo vira erro
+// com botão "Tentar de novo".
+const TEMPO_LIMITE_CONSULTA_MS = 15_000;
+
+function comTempoLimite<T>(consulta: PromiseLike<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("a consulta demorou demais para responder.")),
+      TEMPO_LIMITE_CONSULTA_MS,
+    );
+  });
+  return Promise.race([Promise.resolve(consulta), limite]).finally(() => clearTimeout(timer));
+}
 
 function ImoveisList() {
   const [items, setItems] = useState<Imovel[]>([]);
-  const { tenantId } = useAuth();
+  const { tenantId, isSuperAdmin, loading: authLoading } = useAuth();
   // Só admin e super_admin excluem imóvel (matriz RBAC: imobiliario/delete). Servidor e RLS checam de novo.
+  // Imóvel de proprietário (origem='proprietario'): excluir só super_admin.
   const podeExcluir = usePermission("imobiliario", "delete");
   const { confirmDialog, ConfirmDialog } = useConfirm();
   const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [duplicandoId, setDuplicandoId] = useState<string | null>(null);
+  const [tenants, setTenants] = useState<TenantOpcao[]>([]);
+  const [filtroTenant, setFiltroTenant] = useState<string>(FILTRO_TODOS);
+  const reqRef = useRef(0);
+
+  // Super_admin sem tenant de contexto: lista os imóveis de TODOS os tenants (a RLS
+  // `imoveis_super_admin_all` já permite). Com tenant de contexto, segue o escopo do tenant.
+  const modoGlobal = !tenantId && isSuperAdmin;
 
   async function load() {
+    if (authLoading) return;
+    const reqId = ++reqRef.current;
     setLoading(true);
-    if (!tenantId) {
+    setErro(null);
+
+    if (!tenantId && !isSuperAdmin) {
+      setItems([]);
+      setErro("Sua conta não está vinculada a uma imobiliária. Fale com o administrador.");
       setLoading(false);
       return;
     }
-    const { data, error } = await supabase
-      .from("imoveis")
-      .select(
-        "id,titulo,codigo_interno,finalidade,tipo,status,preco,endereco_cidade,endereco_uf,publicado,updated_at",
-      )
-      .eq("tenant_id", tenantId)
-      .order("updated_at", { ascending: false });
-    if (error) toast.error("Erro ao carregar imóveis: " + error.message);
-    setItems((data as Imovel[]) ?? []);
-    setLoading(false);
+
+    try {
+      let query = supabase
+        .from("imoveis")
+        .select(COLUNAS_IMOVEL)
+        .order("updated_at", { ascending: false });
+      if (tenantId) {
+        query = query.eq("tenant_id", tenantId);
+      } else {
+        if (filtroTenant === FILTRO_PF) query = query.eq("origem", "proprietario");
+        else if (filtroTenant !== FILTRO_TODOS) query = query.eq("tenant_id", filtroTenant);
+        query = query.limit(LIMITE_LISTA_GLOBAL);
+      }
+      const { data, error } = await comTempoLimite(query);
+      if (reqId !== reqRef.current) return;
+      if (error) throw new Error(error.message);
+      setItems((data as Imovel[]) ?? []);
+
+      if (modoGlobal && tenants.length === 0) {
+        // O filtro de tenant é opcional: se falhar, a lista de imóveis segue normal.
+        try {
+          const { data: lista } = await comTempoLimite(
+            supabase.from("tenants").select("id,nome").order("nome"),
+          );
+          if (reqId === reqRef.current) setTenants((lista as TenantOpcao[]) ?? []);
+        } catch (e) {
+          console.warn("[imoveis] falha ao carregar lista de tenants:", e);
+        }
+      }
+    } catch (e) {
+      if (reqId !== reqRef.current) return;
+      setItems([]);
+      setErro(
+        "Não foi possível carregar os imóveis" +
+          (e instanceof Error && e.message ? `: ${e.message}` : "."),
+      );
+    } finally {
+      if (reqId === reqRef.current) setLoading(false);
+    }
   }
 
   useEffect(() => {
-    if (tenantId) load();
-  }, [tenantId]);
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, tenantId, isSuperAdmin, filtroTenant]);
+
+  function rotuloOrigem(i: Imovel): string {
+    if (i.origem === "proprietario") return "Anúncio de pessoa física";
+    return tenants.find((t) => t.id === i.tenant_id)?.nome ?? "";
+  }
 
   async function remove(id: string) {
     if (!(await confirmDialog("Excluir este imóvel? Esta ação não pode ser desfeita."))) return;
@@ -79,17 +158,21 @@ function ImoveisList() {
   // política de leitura do bucket não restringe por pasta, só por
   // bucket_id, então não é preciso copiar o arquivo em si).
   async function duplicar(id: string) {
-    if (!tenantId) return;
     setDuplicandoId(id);
     try {
       const { data: original, error: fetchError } = await supabase
         .from("imoveis")
         .select("*")
         .eq("id", id)
-        .eq("tenant_id", tenantId)
         .maybeSingle();
       if (fetchError || !original) {
         toast.error(fetchError?.message ?? "Imóvel não encontrado");
+        return;
+      }
+      // Anúncio de proprietário tem dono próprio (proprietario_user_id): copiá-lo criaria
+      // um anúncio PF órfão. A duplicação fica restrita a imóveis de tenant.
+      if (original.origem === "proprietario" || !original.tenant_id) {
+        toast.error("Anúncios de pessoa física não podem ser duplicados.");
         return;
       }
 
@@ -115,7 +198,7 @@ function ImoveisList() {
         .from("imoveis")
         .insert({
           ...resto,
-          tenant_id: tenantId,
+          tenant_id: original.tenant_id,
           titulo: novoTitulo,
           slug: novoSlug,
           codigo_interno: null,
@@ -139,7 +222,7 @@ function ImoveisList() {
         const { error: fotosError } = await supabase.from("imovel_fotos").insert(
           fotos.map((f) => ({
             imovel_id: novo.id,
-            tenant_id: tenantId,
+            tenant_id: original.tenant_id,
             storage_path: f.storage_path,
             ordem: f.ordem,
             capa: f.capa,
@@ -173,7 +256,9 @@ function ImoveisList() {
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Imóveis</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Catálogo da sua imobiliária</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {modoGlobal ? "Visão de super administrador" : "Catálogo da sua imobiliária"}
+          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" asChild>
@@ -194,18 +279,47 @@ function ImoveisList() {
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-col gap-3 md:flex-row md:items-center">
         <Input
           placeholder="Buscar por título, código ou cidade…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="max-w-md"
         />
+        {modoGlobal && (
+          <select
+            aria-label="Filtrar por tenant"
+            value={filtroTenant}
+            onChange={(e) => setFiltroTenant(e.target.value)}
+            className="h-9 max-w-sm rounded-md border border-input bg-background px-3 text-sm"
+          >
+            <option value={FILTRO_TODOS}>Todos os tenants</option>
+            <option value={FILTRO_PF}>Anúncios de pessoa física</option>
+            {tenants.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nome}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
+      {modoGlobal && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Você não tem um tenant de contexto, então vê os imóveis de todos os tenants (até{" "}
+          {LIMITE_LISTA_GLOBAL}). Use o filtro para restringir a um tenant.
+        </p>
+      )}
 
       <div className="mt-6 overflow-hidden rounded-xl border border-border bg-card">
         {loading ? (
           <div className="p-10 text-center text-sm text-muted-foreground">Carregando…</div>
+        ) : erro ? (
+          <div className="flex flex-col items-center gap-3 p-16 text-center">
+            <p className="text-sm text-destructive">{erro}</p>
+            <Button size="sm" variant="outline" onClick={() => load()}>
+              Tentar de novo
+            </Button>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center gap-3 p-16 text-center">
             <Building2 className="h-10 w-10 text-muted-foreground/40" />
@@ -214,7 +328,7 @@ function ImoveisList() {
                 ? "Nenhum imóvel cadastrado ainda."
                 : "Nenhum resultado para a busca."}
             </p>
-            {items.length === 0 && (
+            {items.length === 0 && !modoGlobal && (
               <Button asChild size="sm">
                 <Link to="/app/imoveis/novo">Cadastrar primeiro imóvel</Link>
               </Button>
@@ -247,6 +361,9 @@ function ImoveisList() {
                     {i.codigo_interno && (
                       <div className="text-xs text-muted-foreground">#{i.codigo_interno}</div>
                     )}
+                    {modoGlobal && (
+                      <div className="text-xs text-muted-foreground">{rotuloOrigem(i)}</div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">
                     {TIPO_LABEL[i.tipo] ?? i.tipo}
@@ -273,16 +390,18 @@ function ImoveisList() {
                           <Pencil className="h-4 w-4" />
                         </Link>
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        title="Duplicar anúncio"
-                        disabled={duplicandoId === i.id}
-                        onClick={() => duplicar(i.id)}
-                      >
-                        <Copy className="h-4 w-4" />
-                      </Button>
-                      {podeExcluir && (
+                      {i.origem !== "proprietario" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          title="Duplicar anúncio"
+                          disabled={duplicandoId === i.id}
+                          onClick={() => duplicar(i.id)}
+                        >
+                          <Copy className="h-4 w-4" />
+                        </Button>
+                      )}
+                      {(i.origem === "proprietario" ? isSuperAdmin : podeExcluir) && (
                         <Button
                           size="sm"
                           variant="ghost"

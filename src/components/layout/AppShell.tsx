@@ -7,6 +7,7 @@ import { FaturamentoNavBadge } from "@/components/admin/FaturamentoNavBadge";
 import { LogOut, Menu, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { useAuth } from "@/hooks/useAuth";
+import { useAnunciante } from "@/hooks/useAnunciante";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/layout/NotificationBell";
@@ -34,6 +35,11 @@ export function AppShell({ variant }: { variant: "tenant" | "admin" }) {
   const showForbidden = searchParams.forbidden === "1";
   const navigate = useNavigate();
   const router = useRouterState();
+  // Anunciante (proprietário PF) sem tenant não é profissional: vai para /conta,
+  // mesmo que o tipo do perfil esteja vazio ou fora de sincronia.
+  const { anunciante, carregando: checandoAnunciante } = useAnunciante({
+    enabled: !tenantId && !isSuperAdmin,
+  });
   const [mfaGate, setMfaGate] = useState<"checking" | "ok" | "pending">("checking");
   // Submenu recolhível (desktop). Preferência salva no navegador.
   const [submenuAberto, setSubmenuAberto] = useState(
@@ -56,27 +62,38 @@ export function AppShell({ variant }: { variant: "tenant" | "admin" }) {
   }, [user, loading, variant, isSuperAdmin, navigate]);
 
   useEffect(() => {
-    if (!loading && user && profile && !isSuperAdmin && !profile.tipo_usuario) {
+    if (
+      !loading &&
+      user &&
+      profile &&
+      !isSuperAdmin &&
+      !profile.tipo_usuario &&
+      !checandoAnunciante &&
+      !anunciante
+    ) {
       navigate({ to: "/onboarding", replace: true });
     }
-  }, [loading, user, profile, isSuperAdmin, navigate]);
+  }, [loading, user, profile, isSuperAdmin, navigate, anunciante, checandoAnunciante]);
 
-  // Cliente final (comprador/locatário) nunca tem tenant — deixá-lo cair em
-  // /app quebraria silenciosamente em queries que assumem tenantId. A área
-  // dele é /conta; virar profissional é opt-in via "Anunciar Imóvel" →
-  // /onboarding, não uma variação de /app.
+  // Cliente final (comprador/locatário) e proprietário PF nunca têm tenant —
+  // deixá-los cair em /app quebraria silenciosamente em queries que assumem
+  // tenantId. A área deles é /conta; virar profissional é opt-in via
+  // "Anunciar Imóvel" → /onboarding, não uma variação de /app.
   useEffect(() => {
     if (
       !loading &&
       user &&
       profile &&
       !isSuperAdmin &&
-      profile.tipo_usuario === "cliente" &&
-      !tenantId
+      (profile.tipo_usuario === "cliente" ||
+        profile.tipo_usuario === "proprietario" ||
+        anunciante) &&
+      !tenantId &&
+      !checandoAnunciante
     ) {
       navigate({ to: "/conta", replace: true });
     }
-  }, [loading, user, profile, isSuperAdmin, tenantId, navigate]);
+  }, [loading, user, profile, isSuperAdmin, tenantId, navigate, anunciante, checandoAnunciante]);
 
   // Achado de segurança de 2026-07-24: MFA era exigido só na tela de login,
   // não na sessão em si — uma sessão aal1 (senha, sem o desafio TOTP) já
@@ -141,8 +158,7 @@ export function AppShell({ variant }: { variant: "tenant" | "admin" }) {
           <h1 className="text-xl font-bold tracking-tight">Cadastro em Análise</h1>
           <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
             Olá, <span className="font-semibold text-foreground">{profile.nome || user.email}</span>
-            ! Sua conta foi criada com sucesso e está aguardando homologação do Administrador Geral
-            imob365.
+            . Sua conta foi criada com sucesso e está aguardando aprovação da equipe imob365.
           </p>
 
           <div className="mt-5 border border-border/80 rounded-xl p-4 bg-muted/20 text-left text-xs space-y-3">

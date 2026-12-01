@@ -16,6 +16,17 @@ export interface UserProfile {
   pagamento_metodo: string | null;
 }
 
+/**
+ * pagamento_validado é liberado só pela linha de `profiles` (definida pelo servidor).
+ * Nunca lê user_metadata (editável pelo próprio usuário). Sem perfil carregado,
+ * o valor é false: o padrão seguro é "não validado".
+ */
+export function pagamentoValidadoDoPerfil(
+  row: { pagamento_validado?: unknown } | null | undefined,
+): boolean {
+  return row?.pagamento_validado === true;
+}
+
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -35,7 +46,12 @@ export function useAuth() {
         // FIX [QA-04]: setTimeout(0) para defer fora do callback síncrono do Supabase.
         // O setLoading(false) é controlado pelo getSession().then() com Promise.all abaixo.
         setTimeout(() => {
-          void Promise.all([loadRoles(s.user.id), loadProfile(s.user.id, s.user)]);
+          // Sem catch, uma falha aqui deixava `profile` nulo para sempre, com `user` já
+          // preenchido. Cai no perfil mínimo, igual ao caminho de linha ausente.
+          Promise.all([loadRoles(s.user.id), loadProfile(s.user.id, s.user)]).catch((err) => {
+            console.error("[useAuth] Falha ao carregar perfil após mudança de sessão:", err);
+            aplicarPerfilMinimo(s.user);
+          });
         }, 0);
       } else {
         setRoles([]);
@@ -101,11 +117,13 @@ export function useAuth() {
       if (basicData) {
         profileData = {
           ...basicData,
-          tipo_usuario: currentUser?.user_metadata?.tipo_usuario ?? null,
+          // tipo_usuario nunca vem de user_metadata: só do perfil (definido pelo servidor).
+          tipo_usuario: null,
           plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
           imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
           aprovado: false,
-          pagamento_validado: currentUser?.user_metadata?.pagamento_validado === true,
+          // Sem as colunas completas do perfil, o valor fica no padrão seguro (não validado).
+          pagamento_validado: false,
           pagamento_metodo: currentUser?.user_metadata?.pagamento_metodo ?? null,
         };
       }
@@ -117,16 +135,13 @@ export function useAuth() {
       setProfile({
         nome: profileData.nome ?? null,
         avatar_url: profileData.avatar_url ?? null,
-        tipo_usuario: profileData.tipo_usuario ?? currentUser?.user_metadata?.tipo_usuario ?? null,
+        tipo_usuario: profileData.tipo_usuario ?? null,
         plano_pretendido:
           profileData.plano_pretendido ?? currentUser?.user_metadata?.plano_pretendido ?? null,
         imobiliaria_nome:
           profileData.imobiliaria_nome ?? currentUser?.user_metadata?.imobiliaria_nome ?? null,
         aprovado: profileData.aprovado === true,
-        pagamento_validado:
-          profileData.pagamento_validado === true ||
-          currentUser?.user_metadata?.pagamento_validado === true ||
-          false,
+        pagamento_validado: pagamentoValidadoDoPerfil(profileData),
         pagamento_metodo:
           profileData.pagamento_metodo ?? currentUser?.user_metadata?.pagamento_metodo ?? null,
       });
@@ -156,19 +171,25 @@ export function useAuth() {
       // RLS falhava silenciosamente com "row-level security policy".
       // Tratar como perfil incompleto força o mesmo redirecionamento para
       // /onboarding que um profile com tipo_usuario nulo já recebe.
-      setTenantId(null);
-      setProfile({
-        nome: currentUser?.user_metadata?.nome ?? currentUser?.email ?? null,
-        avatar_url: null,
-        tipo_usuario: currentUser?.user_metadata?.tipo_usuario ?? null,
-        plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
-        imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
-        aprovado: false,
-        pagamento_validado: currentUser?.user_metadata?.pagamento_validado === true,
-        pagamento_metodo: currentUser?.user_metadata?.pagamento_metodo ?? null,
-      });
-      setEnabledModules(["imobiliario", "ajustes"]);
+      aplicarPerfilMinimo(currentUser);
     }
+  }
+
+  /** Perfil mínimo (sem tenant, tipo desconhecido). Usado quando não há linha em `profiles`
+   * ou quando a consulta falha: `profile` nunca fica nulo com `user` já preenchido. */
+  function aplicarPerfilMinimo(currentUser?: User) {
+    setTenantId(null);
+    setProfile({
+      nome: currentUser?.user_metadata?.nome ?? currentUser?.email ?? null,
+      avatar_url: null,
+      tipo_usuario: null,
+      plano_pretendido: currentUser?.user_metadata?.plano_pretendido ?? null,
+      imobiliaria_nome: currentUser?.user_metadata?.imobiliaria_nome ?? null,
+      aprovado: false,
+      pagamento_validado: false,
+      pagamento_metodo: currentUser?.user_metadata?.pagamento_metodo ?? null,
+    });
+    setEnabledModules(["imobiliario", "ajustes"]);
   }
 
   const isSuperAdmin = roles.includes("super_admin");

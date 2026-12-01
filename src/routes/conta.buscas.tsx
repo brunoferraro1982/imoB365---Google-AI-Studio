@@ -7,16 +7,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { formatBRL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import {
   Bookmark,
   Search as SearchIcon,
   Trash2,
   Sparkles,
   AlertCircle,
-  RefreshCw,
   CheckCircle2,
 } from "lucide-react";
+import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { toast } from "sonner";
+import { useIntencaoCliente } from "@/hooks/useIntencaoCliente";
+import { finalidadeBuscaDaIntencao } from "@/lib/clienteIntencao";
 
 export const Route = createFileRoute("/conta/buscas")({
   head: () => ({ meta: [{ title: "Minhas buscas — imob365" }] }),
@@ -111,12 +114,16 @@ function MinhasBuscasPage() {
   const listar = useServerFn(listarBuscas);
   const remover = useServerFn(removerBusca);
   const toggle = useServerFn(toggleAlertaBusca);
+  const { intencao } = useIntencaoCliente();
+  // Finalidade sugerida pelo perfil ("comprar" -> venda, "alugar" -> aluguel).
+  // Só preenche quando a busca salva não define finalidade. "ambos" não restringe.
+  const finalidadePerfil = finalidadeBuscaDaIntencao(intencao);
 
   const [items, setItems] = useState<Busca[]>([]);
   const [imoveis, setImoveis] = useState<any[]>([]);
+  const fotosMapa = useFotosPublicas(imoveis.map((i: any) => i.id).filter(Boolean));
   const [loading, setLoading] = useState(true);
   const [expandedMatches, setExpandedMatches] = useState<Record<string, boolean>>({});
-  const [runningSync, setRunningSync] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -169,27 +176,12 @@ function MinhasBuscasPage() {
     }
   }
 
-  function publicUrl(path: string | null) {
-    if (!path) return null;
-    return supabase.storage.from("imovel-fotos").getPublicUrl(path).data.publicUrl;
-  }
-
   function toggleMatches(buscaId: string) {
     setExpandedMatches((prev) => ({
       ...prev,
       [buscaId]: !prev[buscaId],
     }));
   }
-
-  const handleSimulateSync = () => {
-    setRunningSync(true);
-    setTimeout(() => {
-      setRunningSync(false);
-      toast.success(
-        "Fila de buscas processada com sucesso! 0 e-mails de alerta pendentes na fila.",
-      );
-    }, 1500);
-  };
 
   function resumo(f: Record<string, any>) {
     const parts: string[] = [];
@@ -220,6 +212,10 @@ function MinhasBuscasPage() {
     ]) {
       if (f[k]) sp[k] = String(f[k]);
     }
+    // Busca sem finalidade definida: usa a do perfil (ver finalidadePerfil acima).
+    if ((!f.finalidade || f.finalidade === "todos") && finalidadePerfil) {
+      sp.finalidade = finalidadePerfil;
+    }
     return sp as any;
   }
 
@@ -228,7 +224,7 @@ function MinhasBuscasPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <Bookmark className="h-6 w-6 text-primary" />
-          <h1 className="text-3xl font-bold tracking-tight">Minhas buscas</h1>
+          <ContaCabecalho icon={Bookmark} tom="azul" titulo="Minhas buscas" />
         </div>
         <div className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           <CheckCircle2 className="h-3.5 w-3.5" /> Fila de Alertas: Ativa
@@ -244,7 +240,8 @@ function MinhasBuscasPage() {
         {loading ? (
           <p className="text-center text-sm text-muted-foreground">Carregando…</p>
         ) : items.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-16 text-center">
+          <div className="conta-vidro flex flex-col items-center gap-4 rounded-2xl border-dashed px-6 py-14 text-center">
+            <ContaIcone icon={Bookmark} tom="azul" tamanho="xl" />
             <p className="text-sm text-muted-foreground">
               Você ainda não salvou nenhuma busca no catálogo.
             </p>
@@ -267,7 +264,7 @@ function MinhasBuscasPage() {
               const isExpanded = !!expandedMatches[b.id];
 
               return (
-                <div key={b.id} className="rounded-xl border border-border bg-card overflow-hidden">
+                <div key={b.id} className="conta-vidro rounded-2xl overflow-hidden">
                   <div className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -283,6 +280,13 @@ function MinhasBuscasPage() {
                         <p className="mt-1.5 text-xs text-muted-foreground font-mono">
                           {resumo(b.filtros)}
                         </p>
+                        {finalidadePerfil &&
+                          (!b.filtros.finalidade || b.filtros.finalidade === "todos") && (
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                              Ao abrir, usamos {finalidadePerfil === "venda" ? "venda" : "aluguel"}{" "}
+                              (seu perfil).
+                            </p>
+                          )}
                         {b.ultimo_envio && (
                           <p className="mt-1 text-[11px] text-muted-foreground opacity-90">
                             Último disparo da fila:{" "}
@@ -334,9 +338,9 @@ function MinhasBuscasPage() {
                             className="flex gap-3 bg-card border border-border p-3 rounded-lg overflow-hidden shrink-0"
                           >
                             <div className="h-16 w-16 bg-muted rounded-md overflow-hidden relative flex-shrink-0">
-                              {imovel.capa ? (
+                              {imovel.capa && urlFotoPublica(fotosMapa, imovel.id, imovel.capa) ? (
                                 <img
-                                  src={publicUrl(imovel.capa)!}
+                                  src={urlFotoPublica(fotosMapa, imovel.id, imovel.capa)}
                                   alt=""
                                   className="h-full w-full object-cover"
                                 />
@@ -384,40 +388,6 @@ function MinhasBuscasPage() {
             })}
           </div>
         )}
-      </div>
-
-      {/* Status da Fila e pg_cron (Backend Match Engine Monitor) */}
-      <div className="rounded-xl border border-border bg-card p-5 mt-8 space-y-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <RefreshCw className={`h-4.5 w-4.5 ${runningSync ? "animate-spin" : ""}`} />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold">Monitor da Fila & background Matcher</h3>
-              <p className="text-xs text-muted-foreground">
-                Fila assíncrona por banco de dados monitorando novos imóveis
-              </p>
-            </div>
-          </div>
-          <Button size="sm" variant="outline" disabled={runningSync} onClick={handleSimulateSync}>
-            ⚽ Executar Matcher Agora
-          </Button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3 text-xs pt-1">
-          <div className="rounded-lg bg-muted/40 p-3 flex flex-col justify-between">
-            <span className="text-muted-foreground font-semibold">Database Schema pg_net:</span>
-            <span className="mt-1 font-bold text-emerald-600 font-mono">Conectado / Saudável</span>
-          </div>
-          <div className="rounded-lg bg-muted/40 p-3 flex flex-col justify-between">
-            <span className="text-muted-foreground font-semibold">Intervalo de Processamento:</span>
-            <span className="mt-1 font-bold font-mono">A cada 15 min (cron)</span>
-          </div>
-          <div className="rounded-lg bg-muted/40 p-3 flex flex-col justify-between">
-            <span className="text-muted-foreground font-semibold">Pendentes no Buffer:</span>
-            <span className="mt-1 font-bold text-primary font-mono">0 e-mails</span>
-          </div>
-        </div>
       </div>
     </div>
   );

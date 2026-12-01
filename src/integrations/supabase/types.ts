@@ -6,8 +6,81 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.5";
   };
+  graphql_public: {
+    Tables: {
+      [_ in never]: never;
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json;
+          operationName?: string;
+          query?: string;
+          variables?: Json;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
   public: {
     Tables: {
+      aceites_termos: {
+        Row: {
+          aceito_em: string;
+          hash: string | null;
+          id: string;
+          imovel_id: string | null;
+          ip: unknown;
+          termo_versao_id: string;
+          user_agent: string | null;
+          user_id: string;
+        };
+        Insert: {
+          aceito_em?: string;
+          hash?: string | null;
+          id?: string;
+          imovel_id?: string | null;
+          ip?: unknown;
+          termo_versao_id: string;
+          user_agent?: string | null;
+          user_id: string;
+        };
+        Update: {
+          aceito_em?: string;
+          hash?: string | null;
+          id?: string;
+          imovel_id?: string | null;
+          ip?: unknown;
+          termo_versao_id?: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "aceites_termos_imovel_id_fkey";
+            columns: ["imovel_id"];
+            isOneToOne: false;
+            referencedRelation: "imoveis";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "aceites_termos_termo_versao_id_fkey";
+            columns: ["termo_versao_id"];
+            isOneToOne: false;
+            referencedRelation: "termos_versoes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ai_knowledge_base: {
         Row: {
           ativo: boolean;
@@ -1072,6 +1145,38 @@ export type Database = {
             columns: ["lancamento_id"];
             isOneToOne: false;
             referencedRelation: "lancamentos_financeiros";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      condicoes_comerciais_imovel: {
+        Row: {
+          congelado_em: string;
+          imovel_id: string;
+          pct_admin_aluguel: number | null;
+          pct_primeiro_aluguel: number | null;
+          pct_venda: number | null;
+        };
+        Insert: {
+          congelado_em?: string;
+          imovel_id: string;
+          pct_admin_aluguel?: number | null;
+          pct_primeiro_aluguel?: number | null;
+          pct_venda?: number | null;
+        };
+        Update: {
+          congelado_em?: string;
+          imovel_id?: string;
+          pct_admin_aluguel?: number | null;
+          pct_primeiro_aluguel?: number | null;
+          pct_venda?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "condicoes_comerciais_imovel_imovel_id_fkey";
+            columns: ["imovel_id"];
+            isOneToOne: true;
+            referencedRelation: "imoveis";
             referencedColumns: ["id"];
           },
         ];
@@ -2355,6 +2460,38 @@ export type Database = {
           },
         ];
       };
+      denuncias_imovel: {
+        Row: {
+          created_at: string;
+          denunciante_user_id: string | null;
+          id: string;
+          imovel_id: string;
+          motivo: string;
+        };
+        Insert: {
+          created_at?: string;
+          denunciante_user_id?: string | null;
+          id?: string;
+          imovel_id: string;
+          motivo: string;
+        };
+        Update: {
+          created_at?: string;
+          denunciante_user_id?: string | null;
+          id?: string;
+          imovel_id?: string;
+          motivo?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "denuncias_imovel_imovel_id_fkey";
+            columns: ["imovel_id"];
+            isOneToOne: false;
+            referencedRelation: "imoveis";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       dimob_municipios: {
         Row: {
           codigo: string;
@@ -3343,9 +3480,14 @@ export type Database = {
           latitude: number | null;
           longitude: number | null;
           marca_dagua_ativa: boolean;
+          moderacao_motivo: string | null;
+          moderacao_status: string | null;
+          moderado_em: string | null;
           mostrar_endereco_publico: boolean;
+          origem: string;
           preco: number;
           preco_anterior: number | null;
+          proprietario_user_id: string | null;
           publicado: boolean;
           publicado_em: string | null;
           quartos: number | null;
@@ -3389,9 +3531,14 @@ export type Database = {
           latitude?: number | null;
           longitude?: number | null;
           marca_dagua_ativa?: boolean;
+          moderacao_motivo?: string | null;
+          moderacao_status?: string | null;
+          moderado_em?: string | null;
           mostrar_endereco_publico?: boolean;
+          origem?: string;
           preco?: number;
           preco_anterior?: number | null;
+          proprietario_user_id?: string | null;
           publicado?: boolean;
           publicado_em?: string | null;
           quartos?: number | null;
@@ -3435,9 +3582,14 @@ export type Database = {
           latitude?: number | null;
           longitude?: number | null;
           marca_dagua_ativa?: boolean;
+          moderacao_motivo?: string | null;
+          moderacao_status?: string | null;
+          moderado_em?: string | null;
           mostrar_endereco_publico?: boolean;
+          origem?: string;
           preco?: number;
           preco_anterior?: number | null;
+          proprietario_user_id?: string | null;
           publicado?: boolean;
           publicado_em?: string | null;
           quartos?: number | null;
@@ -5900,6 +6052,78 @@ export type Database = {
           },
         ];
       };
+      proprietario_config: {
+        Row: {
+          denuncias_para_pausar: number;
+          divisao_corretor_locacao_pct: number;
+          divisao_corretor_venda_pct: number;
+          faixas_preco: Json;
+          id: boolean;
+          limite_imoveis: number;
+          max_rascunhos: number;
+          min_fotos: number;
+          pct_admin_aluguel: number;
+          pct_primeiro_aluguel: number;
+          pct_venda: number;
+        };
+        Insert: {
+          denuncias_para_pausar?: number;
+          divisao_corretor_locacao_pct?: number;
+          divisao_corretor_venda_pct?: number;
+          faixas_preco?: Json;
+          id?: boolean;
+          limite_imoveis?: number;
+          max_rascunhos?: number;
+          min_fotos?: number;
+          pct_admin_aluguel?: number;
+          pct_primeiro_aluguel?: number;
+          pct_venda?: number;
+        };
+        Update: {
+          denuncias_para_pausar?: number;
+          divisao_corretor_locacao_pct?: number;
+          divisao_corretor_venda_pct?: number;
+          faixas_preco?: Json;
+          id?: boolean;
+          limite_imoveis?: number;
+          max_rascunhos?: number;
+          min_fotos?: number;
+          pct_admin_aluguel?: number;
+          pct_primeiro_aluguel?: number;
+          pct_venda?: number;
+        };
+        Relationships: [];
+      };
+      proprietarios_perfil: {
+        Row: {
+          chave_pix: string | null;
+          cpf_cifrado: string | null;
+          cpf_hash: string;
+          created_at: string;
+          telefone: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          chave_pix?: string | null;
+          cpf_cifrado?: string | null;
+          cpf_hash: string;
+          created_at?: string;
+          telefone?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          chave_pix?: string | null;
+          cpf_cifrado?: string | null;
+          cpf_hash?: string;
+          created_at?: string;
+          telefone?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       roteiro_visita_etapas: {
         Row: {
           cor: string | null;
@@ -7415,6 +7639,33 @@ export type Database = {
           },
         ];
       };
+      termos_versoes: {
+        Row: {
+          hash_texto: string;
+          id: string;
+          texto: string | null;
+          tipo: string;
+          versao: number;
+          vigente_desde: string;
+        };
+        Insert: {
+          hash_texto: string;
+          id?: string;
+          texto?: string | null;
+          tipo: string;
+          versao: number;
+          vigente_desde?: string;
+        };
+        Update: {
+          hash_texto?: string;
+          id?: string;
+          texto?: string | null;
+          tipo?: string;
+          versao?: number;
+          vigente_desde?: string;
+        };
+        Relationships: [];
+      };
       testimonials: {
         Row: {
           ativo: boolean | null;
@@ -7760,16 +8011,44 @@ export type Database = {
         Args: { _cadencia: string; _lead: string };
         Returns: number;
       };
+      _imovel_foto_escrita_ok: {
+        Args: { p_imovel_id: string };
+        Returns: boolean;
+      };
+      _proprietario_e_dono_imovel: {
+        Args: { p_imovel_id: string };
+        Returns: boolean;
+      };
+      _proprietario_imovel_do_path: {
+        Args: { p_name: string };
+        Returns: string;
+      };
+      _proprietario_imovel_editavel: {
+        Args: { p_imovel_id: string };
+        Returns: boolean;
+      };
+      _proprietario_sem_tenant: { Args: { p_uid: string }; Returns: undefined };
+      _proprietario_uid_confirmado: { Args: never; Returns: string };
+      _proprietario_validar_campos: {
+        Args: { p_dados: Json };
+        Returns: undefined;
+      };
       _recalcular_scores: { Args: { _tenant: string }; Returns: number };
+      _uuid_seguro: { Args: { p: string }; Returns: string };
       aplicar_cadencia_lead: {
         Args: { _cadencia: string; _lead: string };
         Returns: number;
       };
       assign_lead_round_robin: { Args: { _tenant_id: string }; Returns: string };
       auth_tenant_id: { Args: never; Returns: string };
+      become_proprietario: { Args: never; Returns: string };
       broker_pode_editar_locacao: {
         Args: { p_contrato_id: string; p_tenant_id: string };
         Returns: boolean;
+      };
+      cadastrar_cpf_proprietario: {
+        Args: { p_cpf: string; p_telefone: string };
+        Returns: Json;
       };
       compute_lead_matches: { Args: { _lead_id: string }; Returns: number };
       concluir_tarefa_cadencia: {
@@ -7788,6 +8067,7 @@ export type Database = {
         Args: { p_corretor_id: string; p_tenant_id: string };
         Returns: boolean;
       };
+      cpf_dv_valido: { Args: { p: string }; Returns: boolean };
       criar_imovel_e_locacao: {
         Args: {
           p_contrato?: Json;
@@ -7852,6 +8132,8 @@ export type Database = {
       };
       is_super_admin_safe: { Args: never; Returns: boolean };
       mascarar_documento_cliente: { Args: { p: string }; Returns: string };
+      mascarar_primeiro_nome: { Args: { p_nome: string }; Returns: string };
+      mascarar_telefone_fim: { Args: { p_telefone: string }; Returns: string };
       move_to_dlq: {
         Args: {
           dlq_name: string;
@@ -7861,6 +8143,33 @@ export type Database = {
         };
         Returns: number;
       };
+      proprietario_aplicar_moderacao: {
+        Args: { p_imovel_id: string; p_motivo?: string; p_status: string };
+        Returns: undefined;
+      };
+      proprietario_atualizar_perfil: {
+        Args: { p_chave_pix: string; p_telefone: string };
+        Returns: Json;
+      };
+      proprietario_denunciar_imovel: {
+        Args: { p_imovel_id: string; p_motivo: string };
+        Returns: Json;
+      };
+      proprietario_enviar_para_analise: {
+        Args: { p_aceite_imovel_versao_id: string; p_imovel_id: string };
+        Returns: Json;
+      };
+      proprietario_meu_perfil: { Args: never; Returns: Json };
+      proprietario_pausar: { Args: { p_imovel_id: string }; Returns: undefined };
+      proprietario_registrar_aceite_imovel: {
+        Args: { p_imovel_id: string };
+        Returns: string;
+      };
+      proprietario_salvar_rascunho: {
+        Args: { p_dados?: Json; p_imovel_id?: string };
+        Returns: string;
+      };
+      proprietario_uid_autorizado: { Args: never; Returns: string };
       provision_trial_business: {
         Args: {
           p_imob_nome?: string;
@@ -7956,6 +8265,7 @@ export type Database = {
           valor: number;
         }[];
       };
+      public_minhas_interacoes_imoveis: { Args: never; Returns: Json };
       public_minhas_visitas: {
         Args: never;
         Returns: {
@@ -8003,6 +8313,16 @@ export type Database = {
         }[];
       };
       recalcular_scores_tenant: { Args: { _tenant: string }; Returns: number };
+      registrar_aceite_termos: {
+        Args: {
+          p_imovel_id?: string;
+          p_ip?: unknown;
+          p_tipo: string;
+          p_user_agent?: string;
+          p_versao: number;
+        };
+        Returns: string;
+      };
       registrar_evento_lead: {
         Args: { _evento: string; _lead: string; _ref?: string };
         Returns: undefined;
@@ -8031,6 +8351,17 @@ export type Database = {
         Returns: {
           quota: number;
           used: number;
+        }[];
+      };
+      tenant0_id: { Args: never; Returns: string };
+      termos_vigentes: {
+        Args: { p_tipo: string };
+        Returns: {
+          hash_texto: string;
+          texto: string;
+          tipo: string;
+          versao: number;
+          vigente_desde: string;
         }[];
       };
       unaccent: { Args: { "": string }; Returns: string };
@@ -8246,6 +8577,9 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: ["super_admin", "admin", "broker", "juridico", "financeiro", "atendente"],

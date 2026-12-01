@@ -7,9 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/brand/Logo";
 import { SocialLoginButtons } from "@/components/auth/SocialLoginButtons";
+import { SignupProprietarioForm } from "@/components/auth/SignupProprietarioForm";
 import { registerAsClient } from "@/lib/onboarding.functions";
+import { IntencaoClienteField } from "@/components/auth/IntencaoClienteField";
+import type { IntencaoCliente } from "@/lib/clienteIntencao";
 import { markProfessionalSignupIntent, consumeProfessionalSignupIntent } from "@/lib/signupIntent";
 import { toast } from "sonner";
+import {
+  contaJaExisteNoCadastro,
+  mensagemContaJaExiste,
+  mensagemErroCadastro,
+} from "@/lib/authErrors";
 import {
   ShieldCheck,
   Fingerprint,
@@ -29,6 +37,8 @@ import {
 
 type SearchParams = {
   plano?: string;
+  // "proprietario": vindo do CTA "Anunciar Imóvel" de visitantes; destaca o caminho de anúncio.
+  caminho?: string;
 };
 
 export const Route = createFileRoute("/signup")({
@@ -37,12 +47,13 @@ export const Route = createFileRoute("/signup")({
   }),
   validateSearch: (raw: Record<string, unknown>): SearchParams => ({
     plano: typeof raw.plano === "string" ? raw.plano : undefined,
+    caminho: typeof raw.caminho === "string" ? raw.caminho : undefined,
   }),
   component: SignupPage,
 });
 
 type Step = 1 | 2 | 3 | 4;
-type Mode = "cliente" | "profissional" | null;
+type Mode = "cliente" | "profissional" | "proprietario" | null;
 
 const PLANS = [
   { id: "free", name: "Free", value: "Free", price: 0, desc: "Essencial para começar" },
@@ -80,7 +91,8 @@ function planoFromSlug(slug: string | undefined): string {
 
 function SignupPage() {
   const navigate = useNavigate();
-  const { plano } = Route.useSearch();
+  const { plano, caminho } = Route.useSearch();
+  const destacarAnuncio = caminho === "proprietario";
   // Vindo de /planos (?plano=...) já expressa intenção profissional — pula a
   // tela de escolha. Fora isso, a tela de escolha decide o modo.
   const [mode, setMode] = useState<Mode>(plano ? "profissional" : null);
@@ -94,6 +106,8 @@ function SignupPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [tipoUsuario, setTipoUsuario] = useState<"imobiliaria" | "corretor">("imobiliaria");
+  // Intenção do cliente (opcional: null = não respondeu, tratado como "ambos").
+  const [intencaoCliente, setIntencaoCliente] = useState<IntencaoCliente | null>(null);
 
   // Imobiliaria Fields
   const [cnpj, setCnpj] = useState("");
@@ -146,6 +160,13 @@ function SignupPage() {
     const computedImobiliariaNome =
       tipoUsuario === "imobiliaria" ? imobiliariaNome || nome : agenciaInformada;
 
+    // Cadastro profissional NÃO define tipo_usuario nem tenant: o tipo só nasce
+    // no onboarding (CRECI/CNPJ, trial Business, aprovação automática), feito
+    // pelo servidor. Aqui só guardamos a intenção, para o /auth/callback levar o
+    // usuário ao /onboarding depois de confirmar o e-mail e logar (inclusive se
+    // o link de confirmação abrir em outro navegador, por isso vai no metadado).
+    markProfessionalSignupIntent();
+
     const { data: signUpData, error } = await supabase.auth.signUp({
       email,
       password,
@@ -153,11 +174,9 @@ function SignupPage() {
         emailRedirectTo: redirectUrl,
         data: {
           nome,
-          tipo_usuario: tipoUsuario,
+          intencao_cadastro: "profissional",
           plano_pretendido: planoPretendido,
           imobiliaria_nome: computedImobiliariaNome,
-          aprovado: false,
-          pagamento_validado: false,
           pagamento_metodo: planoPretendido === "Free" ? "Isento" : pagamentoMetodo,
           creci: tipoUsuario === "corretor" ? creci : creciJuridico,
           telefone: telefone,
@@ -168,32 +187,26 @@ function SignupPage() {
 
     if (error) {
       setLoading(false);
-      toast.error(error.message);
+      toast.error(mensagemErroCadastro(error));
       return;
     }
 
-    // Try to execute a fallback write in profiles table directly to guarantee database sync
-    if (signUpData?.user) {
-      try {
-        await supabase
-          .from("profiles")
-          .update({
-            tipo_usuario: tipoUsuario,
-            plano_pretendido: planoPretendido,
-            imobiliaria_nome: computedImobiliariaNome,
-            aprovado: false,
-            pagamento_validado: false,
-            pagamento_metodo: planoPretendido === "Free" ? "Isento" : pagamentoMetodo,
-            telefone: telefone || null,
-          } as any)
-          .eq("id", signUpData.user.id);
-      } catch (e) {
-        console.warn("Direct profile update skipped (using trigger instead)", e);
-      }
+    if (contaJaExisteNoCadastro(signUpData)) {
+      // Conta já existente: não enviamos nada novo e não devemos deixar a
+      // intenção profissional pendente (o próximo login levaria ao onboarding).
+      consumeProfessionalSignupIntent();
+      setLoading(false);
+      toast.info(mensagemContaJaExiste(), { duration: 8000 });
+      return;
     }
 
     setLoading(false);
-    toast.success("Cadastro recebido! Sua conta foi enviada para aprovação do Super Admin.");
+    if (signUpData?.session) {
+      // Sem confirmação de e-mail: já há sessão, segue direto pelo callback.
+      navigate({ to: "/auth/callback", replace: true });
+      return;
+    }
+    toast.success("Cadastro recebido! Confirme seu e-mail para continuar no onboarding.");
     navigate({ to: "/login" });
   }
 
@@ -225,18 +238,33 @@ function SignupPage() {
     const { data: signUpData, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: redirectUrl, data: { nome } },
+      options: {
+        emailRedirectTo: redirectUrl,
+        data: {
+          nome,
+          intencao_cadastro: "cliente",
+          ...(intencaoCliente ? { intencao_cliente: intencaoCliente } : {}),
+        },
+      },
     });
 
     if (error) {
       setLoading(false);
-      toast.error(error.message);
+      toast.error(mensagemErroCadastro(error));
+      return;
+    }
+
+    if (contaJaExisteNoCadastro(signUpData)) {
+      setLoading(false);
+      toast.info(mensagemContaJaExiste(), { duration: 8000 });
       return;
     }
 
     if (signUpData?.session) {
       try {
-        await registerAsClientFn({ data: { nome } });
+        await registerAsClientFn({
+          data: { nome, ...(intencaoCliente ? { intencao_cliente: intencaoCliente } : {}) },
+        });
       } catch (err) {
         console.error("Erro ao concluir cadastro de cliente:", err);
       }
@@ -285,6 +313,31 @@ function SignupPage() {
 
             <button
               type="button"
+              onClick={() => setMode("proprietario")}
+              className={`flex items-start gap-3 rounded-xl border-2 p-4 text-left transition hover:border-primary/40 hover:bg-muted/30 ${
+                destacarAnuncio
+                  ? "border-primary bg-primary/5 ring-2 ring-primary/30"
+                  : "border-border"
+              }`}
+            >
+              <Home className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+              <span>
+                <span className="block text-sm font-semibold">
+                  Tenho um imóvel para anunciar
+                  {destacarAnuncio && (
+                    <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-[10px] text-primary-foreground">
+                      Você está aqui
+                    </span>
+                  )}
+                </span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  Sem CRECI. Anuncie gratuitamente; a imob365 administra o seu imóvel.
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMode("profissional")}
               className="flex items-start gap-3 rounded-xl border-2 border-border p-4 text-left transition hover:border-primary/40 hover:bg-muted/30"
             >
@@ -308,6 +361,9 @@ function SignupPage() {
           </p>
         </div>
       )}
+
+      {/* CADASTRO DE PROPRIETÁRIO PF — aviso de administração, termos, captcha */}
+      {mode === "proprietario" && <SignupProprietarioForm onBack={() => setMode(null)} />}
 
       {/* CADASTRO DE CLIENTE FINAL — simples, sem etapas, sem aprovação manual */}
       {mode === "cliente" && (
@@ -385,6 +441,19 @@ function SignupPage() {
               {confirmPassword && password !== confirmPassword && (
                 <p className="text-xs text-red-500">As senhas não conferem</p>
               )}
+            </div>
+
+            <div className="space-y-2">
+              <Label>
+                O que você procura?{" "}
+                <span className="text-xs text-muted-foreground">(opcional)</span>
+              </Label>
+              <IntencaoClienteField
+                value={intencaoCliente}
+                onChange={setIntencaoCliente}
+                disabled={loading}
+                name="cliente-intencao"
+              />
             </div>
 
             <div className="pt-2">

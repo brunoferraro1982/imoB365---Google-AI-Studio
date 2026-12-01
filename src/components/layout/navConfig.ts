@@ -45,7 +45,6 @@ import {
   Upload,
   Receipt,
   Eye,
-  CreditCard,
   Target,
   Activity,
   PenTool,
@@ -215,11 +214,6 @@ export const tenantModules: Module[] = [
       { to: "/app/configuracoes/equipe", label: "Equipe", icon: Users },
       { to: "/app/configuracoes/integracoes", label: "Integrações", icon: Plug },
       {
-        to: "/app/configuracoes/integracoes-bancarias",
-        label: "Integrações Bancárias",
-        icon: CreditCard,
-      },
-      {
         to: "/app/configuracoes/conciliacao-bancaria",
         label: "Conciliação Bancária",
         icon: Landmark,
@@ -262,6 +256,7 @@ export const adminNav: Item[] = [
   { to: "/admin/atendimento", label: "Central de Atendimento", icon: Headset },
   { to: "/admin/atendimento/painel", label: "Painel de Atendimento", icon: BarChart3 },
   { to: "/admin/faturamento", label: "Faturamento", icon: Receipt },
+  { to: "/admin/proprietarios-moderacao", label: "Moderação de proprietários", icon: ShieldCheck },
   { to: "/admin/blog", label: "Blog corporativo", icon: FileText },
   { to: "/admin/planos", label: "Planos", icon: Banknote },
   { to: "/admin/limites", label: "Limites por plano", icon: Gauge },
@@ -297,6 +292,7 @@ export const adminGroups: AdminGroup[] = [
       "/admin/importar-imoveis",
       "/admin/vitrine-parceiros",
       "/admin/dimob-municipios",
+      "/admin/proprietarios-moderacao",
     ),
   },
   {

@@ -36,7 +36,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL, imovelFotoUrl } from "@/lib/format";
+import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 import { CORPORATE_TENANT_SLUG } from "@/lib/corporateTenant";
 import { comporDestaques, type TenantMeta } from "@/lib/featuredImoveis";
 import { getVisitorRegion } from "@/lib/geo.functions";
@@ -151,109 +152,100 @@ function Landing() {
   }, [displayText, isDeleting, currentPhraseIndex, typingSpeed]);
 
   const [imoveis, setImoveis] = useState<ImovelCard[]>([]);
+  const fotosMapa = useFotosPublicas(imoveis.map((i) => i.id));
   const [empreendimentos, setEmpreendimentos] = useState<EmpreendCard[]>([]);
   const [tenants, setTenants] = useState<TenantCard[]>([]);
   const [tenantsLoaded, setTenantsLoaded] = useState(false);
 
   useEffect(() => {
     (async () => {
-      const [{ data }, region] = await Promise.all([
+      // Consultas independentes em paralelo (antes eram em cascata: imóveis →
+      // tenants do pool → tenants da vitrine → contagens → empreendimentos).
+      // O metadado do tenant (slug/tipo) vem embutido no próprio select de
+      // imóveis, então não há segunda ida ao banco pra classificar o pool.
+      const [{ data }, region, { data: ts }, { data: empData }] = await Promise.all([
         supabase
           .from("imoveis")
           .select(
-            "id,slug,titulo,finalidade,tipo,preco,quartos,banheiros,area_util,endereco_cidade,endereco_uf,endereco_bairro,tenant_id,updated_at,imovel_fotos(storage_path,capa,ordem)",
+            "id,slug,titulo,finalidade,tipo,preco,quartos,banheiros,area_util,endereco_cidade,endereco_uf,endereco_bairro,tenant_id,updated_at,tenants(slug,tipo_tenant),imovel_fotos(storage_path,capa,ordem)",
           )
           .eq("publicado", true)
           .eq("status", "ativo")
-          // Pool bem maior que os 8 exibidos — a vitrine final é COMPOSTA em JS
+          // Pool de 60 (não exibidos todos): a vitrine final é COMPOSTA em JS
           // (região do visitante + intercalação por tenant/corretor×imobiliária +
-          // preferência Bruno/imob365), não é mais só recência. Precisa ser
-          // generoso o bastante pra sobreviver a uma importação em massa de um
-          // único tenant sem excluir os outros do pool inteiro (achado real:
-          // com limit(40), a importação da Daniela Fonseca — 44 imóveis
-          // recém-ativados — tomou 100% das posições, zerando a vitrine dos
-          // demais corretores/imobiliárias até esse fix).
+          // preferência Bruno/imob365), não é só recência. Só a capa de cada
+          // imóvel é trazida (embed com order+limit 1), não a galeria inteira.
           .order("updated_at", { ascending: false })
-          .limit(200),
+          .order("id", { ascending: true })
+          .order("capa", { referencedTable: "imovel_fotos", ascending: false })
+          .order("ordem", { referencedTable: "imovel_fotos", ascending: true })
+          .limit(1, { referencedTable: "imovel_fotos" })
+          .limit(60),
         getVisitorRegion().catch(() => null),
-      ]);
-      const pool: ImovelCard[] = (data ?? []).map((d: any) => {
-        const fotos = (d.imovel_fotos ?? [])
-          .slice()
-          .sort((a: any, b: any) => (b.capa ? 1 : 0) - (a.capa ? 1 : 0) || a.ordem - b.ordem);
-        return { ...d, capa: fotos[0]?.storage_path ?? null };
-      });
-      // Metadados do tenant (slug/tipo) pra classificar corretor×imobiliária e
-      // identificar os preferidos — segunda query por ids, mesmo padrão do
-      // bloco `counts` logo abaixo (não depende de embed do PostgREST).
-      const tIds = Array.from(
-        new Set(pool.map((p) => p.tenant_id).filter((x): x is string => !!x)),
-      );
-      let tenantMeta: Record<string, TenantMeta | undefined> = {};
-      if (tIds.length) {
-        const { data: tm } = await supabase
+        supabase
           .from("tenants")
-          .select("id,slug,tipo_tenant")
-          .in("id", tIds);
-        tenantMeta = Object.fromEntries(
-          (tm ?? []).map((t: any) => [t.id, { slug: t.slug, tipo_tenant: t.tipo_tenant }]),
-        );
-      }
-      setImoveis(comporDestaques(pool, tenantMeta, region, { limit: 8 }));
-
-      const { data: ts } = await supabase
-        .from("tenants")
-        .select("id,slug,nome,tema,cidades_atuacao,regiao_atuacao")
-        .in("status", ["active", "trial"])
-        // imoB365 (Tenant 0) é a fornecedora da plataforma, não uma cliente —
-        // não pode aparecer na vitrine de "Imobiliárias parceiras" ao lado
-        // dos próprios clientes que usam o SaaS.
-        .neq("slug", CORPORATE_TENANT_SLUG)
-        // Vitrine de parceiros "premium" — só aparece quem o super_admin
-        // liberou explicitamente em /admin/tenants ("Exibir na Home").
-        .eq("exibir_na_home", true)
-        .limit(12);
-      const ids = (ts ?? []).map((t: any) => t.id);
-      const counts: Record<string, number> = {};
-      if (ids.length) {
-        const { data: cs } = await supabase
-          .from("imoveis")
-          .select("tenant_id")
-          .in("tenant_id", ids)
+          .select("id,slug,nome,tema,cidades_atuacao,regiao_atuacao")
+          .in("status", ["active", "trial"])
+          // imoB365 (Tenant 0) é a fornecedora da plataforma, não uma cliente —
+          // não pode aparecer na vitrine de "Imobiliárias parceiras" ao lado
+          // dos próprios clientes que usam o SaaS.
+          .neq("slug", CORPORATE_TENANT_SLUG)
+          // Vitrine de parceiros "premium" — só aparece quem o super_admin
+          // liberou explicitamente em /admin/tenants ("Exibir na Home").
+          .eq("exibir_na_home", true)
+          .limit(12),
+        (supabase as any)
+          .from("empreendimentos")
+          .select(
+            "id,slug,nome,construtora,fase,endereco_cidade,endereco_uf,endereco_bairro,entrega_prevista,unidades_total,fotos_urls,descricao",
+          )
           .eq("publicado", true)
-          .eq("status", "ativo");
-        for (const r of cs ?? [])
-          counts[(r as any).tenant_id] = (counts[(r as any).tenant_id] ?? 0) + 1;
-      }
+          .order("created_at", { ascending: false })
+          .limit(6),
+      ]);
+
+      const pool: ImovelCard[] = (data ?? []).map((d: any) => ({
+        ...d,
+        capa: d.imovel_fotos?.[0]?.storage_path ?? null,
+      }));
+      const tenantMeta: Record<string, TenantMeta | undefined> = Object.fromEntries(
+        (data ?? [])
+          .filter((d: any) => d.tenant_id && d.tenants)
+          .map((d: any) => [
+            d.tenant_id,
+            { slug: d.tenants.slug, tipo_tenant: d.tenants.tipo_tenant },
+          ]),
+      );
+      setImoveis(comporDestaques(pool, tenantMeta, region, { limit: 8 }));
+      setEmpreendimentos((empData as EmpreendCard[]) ?? []);
+
+      // Contagem por tenant em paralelo (head: sem corpo, só o total).
+      const tenantRows = (ts ?? []) as any[];
+      const totais = await Promise.all(
+        tenantRows.map(async (t) => {
+          const { count } = await supabase
+            .from("imoveis")
+            .select("id", { count: "exact", head: true })
+            .eq("tenant_id", t.id)
+            .eq("publicado", true)
+            .eq("status", "ativo");
+          return count ?? 0;
+        }),
+      );
       setTenants(
-        (ts ?? []).map((t: any) => ({
+        tenantRows.map((t, idx) => ({
           id: t.id,
           slug: t.slug,
           nome: t.nome,
-          total: counts[t.id] ?? 0,
+          total: totais[idx],
           logoUrl: (t.tema as { logo_url?: string } | null)?.logo_url ?? null,
           cidadesAtuacao: t.cidades_atuacao ?? null,
           regiaoAtuacao: t.regiao_atuacao ?? null,
         })),
       );
       setTenantsLoaded(true);
-
-      const { data: empData } = await (supabase as any)
-        .from("empreendimentos")
-        .select(
-          "id,slug,nome,construtora,fase,endereco_cidade,endereco_uf,endereco_bairro,entrega_prevista,unidades_total,fotos_urls,descricao",
-        )
-        .eq("publicado", true)
-        .order("created_at", { ascending: false })
-        .limit(6);
-      setEmpreendimentos((empData as EmpreendCard[]) ?? []);
     })();
   }, []);
-
-  function publicUrl(path: string | null) {
-    if (!path) return null;
-    return imovelFotoUrl(path);
-  }
 
   return (
     <div className="min-h-screen bg-background text-foreground animate-fade-in">
@@ -446,7 +438,7 @@ function Landing() {
               <div key={i} className="h-72 animate-pulse rounded-xl border border-border bg-card" />
             ))}
           {imoveis.map((i) => {
-            const url = publicUrl(i.capa);
+            const url = urlFotoPublica(fotosMapa, i.id, i.capa);
             return (
               <Link
                 key={i.id}

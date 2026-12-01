@@ -18,6 +18,7 @@ import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
 import { waLink } from "@/lib/whatsapp";
 import { baixarVCard } from "@/lib/vcard";
 import { Button } from "@/components/ui/button";
+import { buscarFotosPublicas, urlFotoPublica } from "@/lib/fotosPublicas";
 
 type Corretor = {
   id: string;
@@ -87,6 +88,7 @@ const fetchCorretorBySlug = createServerFn({ method: "GET" })
     const imoveis = (imv as Imovel[]) ?? [];
     let capas: Record<string, string> = {};
     if (imoveis.length) {
+      const fotosMapa = await buscarFotosPublicas(imoveis.map((i) => i.id));
       const { data: fotos } = await supabase
         .from("imovel_fotos")
         .select("imovel_id,storage_path,capa")
@@ -98,7 +100,7 @@ const fetchCorretorBySlug = createServerFn({ method: "GET" })
       capas = Object.fromEntries(
         ((fotos ?? []) as { imovel_id: string; storage_path: string }[]).map((f) => [
           f.imovel_id,
-          supabase.storage.from("imovel-fotos").getPublicUrl(f.storage_path).data.publicUrl,
+          urlFotoPublica(fotosMapa, f.imovel_id, f.storage_path),
         ]),
       );
     }
@@ -174,6 +176,7 @@ function CorretorPublic() {
           <aside className="h-fit rounded-xl border border-border bg-card p-6 text-center">
             {corretor.foto_url ? (
               <img
+                decoding="async"
                 src={corretor.foto_url}
                 alt={corretor.nome}
                 className="mx-auto h-32 w-32 rounded-full object-cover"
@@ -324,6 +327,8 @@ function CorretorPublic() {
                       <div className="aspect-[4/3] bg-muted">
                         {capas[i.id] && (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={capas[i.id]}
                             alt={i.titulo}
                             className="h-full w-full object-cover transition-transform group-hover:scale-105"

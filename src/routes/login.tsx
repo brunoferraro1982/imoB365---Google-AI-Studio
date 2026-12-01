@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/brand/Logo";
 import { SocialLoginButtons } from "@/components/auth/SocialLoginButtons";
 import { getPendingMfaFactorId, verifyMfaChallenge } from "@/lib/mfaGate";
+import { mensagemErroLogin } from "@/lib/authErrors";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/login")({
@@ -30,11 +31,32 @@ function LoginPage() {
   // Cobre o caso de o AppShell redirecionar pra cá por já existir uma sessão
   // aal1 pendente (ex.: login feito pelo mega menu, ou aba reaberta) — pula
   // direto pro desafio em vez de pedir e-mail/senha de novo.
+  // Já com sessão válida (e sem desafio MFA pendente), não mostra o formulário: passa
+  // pelo /auth/callback, que decide o destino (/conta para pessoa física, /app para
+  // profissional). Com MFA pendente, mostra o desafio em vez de pular a verificação.
   useEffect(() => {
-    getPendingMfaFactorId().then((factorId) => {
-      if (factorId) setMfaFactorId(factorId);
-    });
-  }, []);
+    let cancelado = false;
+    void (async () => {
+      try {
+        const factorId = await getPendingMfaFactorId();
+        if (cancelado) return;
+        if (factorId) {
+          setMfaFactorId(factorId);
+          return;
+        }
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (cancelado) return;
+        if (session) void navigate({ to: "/auth/callback", replace: true });
+      } catch {
+        // Falha ao checar a sessão: segue mostrando o formulário de login.
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [navigate]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,7 +64,7 @@ function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       setLoading(false);
-      toast.error(error.message);
+      toast.error(mensagemErroLogin(error), { duration: 8000 });
       return;
     }
     const factorId = await getPendingMfaFactorId();

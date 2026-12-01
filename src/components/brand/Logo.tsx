@@ -27,6 +27,7 @@ const LOGO_H = 97;
 export function LogoIcon({ className = "h-8 w-8" }: { className?: string }) {
   return (
     <img
+      decoding="async"
       src={eloGlass64}
       srcSet={`${eloGlass64} 1x, ${eloGlass128} 2x`}
       alt=""
@@ -53,6 +54,7 @@ export function Logo({
       : [chapadoPreto200, chapadoPreto400];
     return (
       <img
+        decoding="async"
         src={x1}
         srcSet={`${x1} 1x, ${x2} 2x`}
         alt="imoB365"
@@ -69,6 +71,7 @@ export function Logo({
       style={{ "--logo-mask": `url(${x1})` } as CSSProperties}
     >
       <img
+        decoding="async"
         src={x1}
         srcSet={`${x1} 1x, ${x2} 2x`}
         alt="imoB365"

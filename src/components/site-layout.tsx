@@ -18,7 +18,6 @@ import {
   CreditCard,
   Calculator,
   Layers,
-  Terminal,
   BookOpen,
   PlusCircle,
   Truck,
@@ -32,12 +31,12 @@ import {
   Quote,
   Receipt,
   MapPinned,
-  ServerCog,
   LayoutGrid,
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { HeaderUserMenu } from "@/components/layout/HeaderUserMenu";
 import { useAuth } from "@/hooks/useAuth";
+import { destinoAnunciar } from "@/lib/anunciarDestino";
 import { supabase } from "@/integrations/supabase/client";
 import {
   IconeVidro,
@@ -94,11 +93,15 @@ const CORPORATE_A_IMOB365_LEAVES: MegaNavLeaf[] = [
   },
 ];
 
-function buildCorporateNavConfig(user: unknown, tenantId: string | null): MegaNavConfig {
-  // Cliente final (comprador/locatário) está logado mas nunca tem tenant —
-  // "Anunciar Imóvel" precisa levar pro onboarding profissional (vira
-  // corretor/imobiliária), não pra /app/imoveis/novo, que quebraria sem tenant.
-  const anunciarTo = !user ? "/signup" : tenantId ? "/app/imoveis/novo" : "/onboarding";
+function buildCorporateNavConfig(
+  user: unknown,
+  tenantId: string | null,
+  tipoUsuario: string | null,
+): MegaNavConfig {
+  // Roteamento por perfil (ver destinoAnunciar): visitante → /signup com o
+  // caminho de proprietário; proprietário → /conta/meus-imoveis; corretor e
+  // imobiliária → cadastro de imóvel; cliente → concluir cadastro de proprietário.
+  const anunciarTo = destinoAnunciar({ user, tenantId, tipoUsuario });
   return {
     tema: "brand",
     logo: <Logo className="h-8 w-auto" variant="white" />,
@@ -265,42 +268,6 @@ function buildCorporateNavConfig(user: unknown, tenantId: string | null): MegaNa
           },
         ],
       },
-      {
-        key: "tecnico",
-        label: "Área Técnica",
-        mobileLabel: "Área Técnica (Devs)",
-        flatMobileStyle: true,
-        panelClassName:
-          "absolute right-0 top-full mt-2 w-[280px] rounded-2xl border border-border bg-background p-4.5 shadow-xl flex flex-col gap-3.5 z-50 overflow-hidden",
-        columns: [
-          {
-            eyebrow: "Recursos Integradores",
-            leaves: [
-              {
-                key: "ajuda",
-                to: "/ajuda",
-                label: "Central de Ajuda",
-                desc: "Guias rápidos por jornada: cadastro, comissões, portais e contratos.",
-                icon: BookOpen,
-              },
-              {
-                key: "docs-api",
-                to: "/docs/api",
-                label: "Documentação API",
-                desc: "Disparadores REST e webhooks técnicos para ERPs de imobiliárias.",
-                icon: Terminal,
-              },
-              {
-                key: "status",
-                to: "/status",
-                label: "Servidores & APIs",
-                desc: "Verificação em tempo real da integridade de bancos de dados.",
-                icon: ServerCog,
-              },
-            ],
-          },
-        ],
-      },
     ],
     ctaButton: { label: "Anunciar Imóvel", to: anunciarTo, icon: PlusCircle },
     mobileQuickAction: { label: "Anunciar meu Imóvel", to: anunciarTo, icon: PlusCircle },
@@ -309,8 +276,8 @@ function buildCorporateNavConfig(user: unknown, tenantId: string | null): MegaNa
 }
 
 function SiteHeaderImpl() {
-  const { user, tenantId } = useAuth();
-  const config = buildCorporateNavConfig(user, tenantId);
+  const { user, tenantId, profile } = useAuth();
+  const config = buildCorporateNavConfig(user, tenantId, profile?.tipo_usuario ?? null);
   return <MegaNavHeader config={config} />;
 }
 
@@ -327,7 +294,13 @@ const CHIP_CLASS =
 
 function VitrineChip({ it }: { it: VitrineItem }) {
   const inner = it.logoUrl ? (
-    <img src={it.logoUrl} alt={it.nome} className="h-9 w-auto object-contain" />
+    <img
+      loading="lazy"
+      decoding="async"
+      src={it.logoUrl}
+      alt={it.nome}
+      className="h-9 w-auto object-contain"
+    />
   ) : (
     <span className="flex items-center gap-1.5 text-sm font-semibold text-neutral-700">
       {it.tipo === "construtora" ? (

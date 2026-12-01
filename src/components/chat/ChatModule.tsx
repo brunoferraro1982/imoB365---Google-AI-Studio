@@ -17,13 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBRL } from "@/lib/format";
+import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
 
 type Role = "corretor" | "interessado";
-
-function fotoUrl(path: string | null) {
-  if (!path) return null;
-  return supabase.storage.from("imovel-fotos").getPublicUrl(path).data.publicUrl;
-}
 
 function timeAgo(iso: string) {
   const d = new Date(iso);
@@ -60,6 +56,11 @@ export function ChatModule({
   });
 
   useChatRealtime(selectedId);
+
+  // Fotos de imóvel PF aprovado vêm assinadas do servidor (bucket privado).
+  const fotosMapa = useFotosPublicas(
+    (convsQuery.data?.items ?? []).map((c: any) => c.imovel?.id).filter(Boolean) as string[],
+  );
 
   return (
     <div
@@ -111,7 +112,7 @@ export function ChatModule({
           )}
           {(convsQuery.data?.items ?? []).map((c: any) => {
             const active = c.id === selectedId;
-            const img = fotoUrl(c.imovel?.fotoPath ?? null);
+            const img = urlFotoPublica(fotosMapa, c.imovel?.id ?? "", c.imovel?.fotoPath ?? null);
             return (
               <Link
                 key={c.id}
@@ -123,7 +124,13 @@ export function ChatModule({
               >
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
                   {img ? (
-                    <img src={img} alt="" className="h-full w-full object-cover" />
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={img}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                       <MessageCircle className="h-5 w-5" />
@@ -249,6 +256,9 @@ function ConversationView({ id, role, basePath }: { id: string; role: Role; base
     sendMut.mutate({ content, kind: "text" });
   }
 
+  // Fotos de imóvel PF aprovado vêm assinadas do servidor (bucket privado).
+  const fotosMapa = useFotosPublicas([convQuery.data?.imovel?.id].filter(Boolean) as string[]);
+
   if (convQuery.isLoading) {
     return <div className="p-6 text-sm text-muted-foreground">Carregando…</div>;
   }
@@ -257,7 +267,7 @@ function ConversationView({ id, role, basePath }: { id: string; role: Role; base
   }
 
   const conv = convQuery.data;
-  const imgUrl = fotoUrl(conv.imovel?.fotoPath ?? null);
+  const imgUrl = urlFotoPublica(fotosMapa, conv.imovel?.id ?? "", conv.imovel?.fotoPath ?? null);
 
   return (
     <>
@@ -289,7 +299,13 @@ function ConversationView({ id, role, basePath }: { id: string; role: Role; base
             <div className="flex items-center gap-3 min-w-0">
               <div className="h-10 w-10 shrink-0 overflow-hidden rounded bg-muted border border-border">
                 {imgUrl ? (
-                  <img src={imgUrl} alt="" className="h-full w-full object-cover" />
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={imgUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-muted-foreground">
                     <MessageCircle className="h-4 w-4" />
@@ -433,7 +449,15 @@ function ConversationView({ id, role, basePath }: { id: string; role: Role; base
       <aside className="hidden flex-col border-l border-border bg-card xl:flex h-full min-h-0">
         {conv.imovel ? (
           <>
-            {imgUrl && <img src={imgUrl} alt="" className="h-48 w-full object-cover" />}
+            {imgUrl && (
+              <img
+                loading="lazy"
+                decoding="async"
+                src={imgUrl}
+                alt=""
+                className="h-48 w-full object-cover"
+              />
+            )}
             <div className="p-4">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 {conv.imovel.finalidade === "venda" ? "Venda" : "Locação"}

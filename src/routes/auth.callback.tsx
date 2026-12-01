@@ -3,8 +3,13 @@ import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { registerAsClient } from "@/lib/onboarding.functions";
-import { consumeProfessionalSignupIntent } from "@/lib/signupIntent";
+import { dadosClienteDoUsuario } from "@/lib/clienteDados";
+import {
+  consumeProfessionalSignupIntent,
+  consumeProprietarioSignupIntent,
+} from "@/lib/signupIntent";
 import { toast } from "sonner";
+import { intencaoClienteValida } from "@/lib/clienteIntencao";
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({ meta: [{ name: "robots", content: "noindex, follow" }] }),
@@ -33,9 +38,12 @@ function AuthCallback() {
 
         const user = session.user;
 
+        // Veio do cadastro "Tenho um imóvel para anunciar" (lido uma única vez).
+        const anunciarComoProprietario = consumeProprietarioSignupIntent();
+
         const { data: profile, error: profileErr } = await supabase
           .from("profiles")
-          .select("nome, tipo_usuario, aprovado")
+          .select("nome, tipo_usuario, aprovado, tenant_id")
           .eq("id", user.id)
           .maybeSingle();
 
@@ -45,26 +53,66 @@ function AuthCallback() {
         if (profileErr) throw profileErr;
 
         if (!profile?.tipo_usuario) {
-          // Sinal de intenção profissional só existe quando o usuário veio do
-          // branch "corretor/imobiliária" do /signup (marcado em localStorage
-          // antes do redirect OAuth, já que o roundtrip perde estado React).
+          // Intenção profissional: vem do localStorage (marcado antes do redirect
+          // OAuth ou do cadastro por e-mail) ou do metadado `intencao_cadastro`
+          // gravado no signUp, que sobrevive à confirmação em outro navegador.
+          // Em qualquer dos dois casos o destino é o onboarding, nunca o tipo
+          // direto: o tipo só nasce lá (CRECI/CNPJ, trial, aprovação).
           // Sem esse sinal, todo cadastro novo vira cliente por padrão — mesmo
-          // padrão das plataformas de referência (Zillow, Redfin, QuintoAndar,
-          // QuintoAndar): virar profissional é sempre opt-in e posterior.
-          if (consumeProfessionalSignupIntent()) {
+          // padrão das plataformas de referência: virar profissional é opt-in.
+          const intencaoLocal = consumeProfessionalSignupIntent();
+          const intencaoMetadado = user.user_metadata?.intencao_cadastro;
+          if (intencaoLocal || intencaoMetadado === "profissional") {
             void navigate({ to: "/onboarding", replace: true });
             return;
           }
 
-          const nome =
-            profile?.nome ||
-            (user.user_metadata?.nome as string | undefined) ||
-            (user.user_metadata?.full_name as string | undefined) ||
-            (user.user_metadata?.name as string | undefined) ||
-            user.email?.split("@")[0] ||
-            "Cliente";
+          // Conta sem perfil e sem intenção registrada nunca vira cliente sozinha:
+          // a pessoa escolhe o próprio perfil em /escolher-perfil. Só seguem direto
+          // os cadastros com escolha explícita já feita (cliente ou proprietário,
+          // gravada no signUp ou no marcador de proprietário).
+          const escolhaExplicita: "cliente" | "proprietario" | null =
+            anunciarComoProprietario || intencaoMetadado === "proprietario"
+              ? "proprietario"
+              : intencaoMetadado === "cliente"
+                ? "cliente"
+                : null;
 
-          await registerAsClientFn({ data: { nome } });
+          if (!escolhaExplicita) {
+            void navigate({ to: "/escolher-perfil", replace: true });
+            return;
+          }
+
+          // Intenção escolhida no cadastro (metadado do signUp). Ausente em OAuth: fica NULL.
+          const intencao = intencaoClienteValida(user.user_metadata?.intencao_cliente);
+          await registerAsClientFn({
+            data: {
+              ...dadosClienteDoUsuario(user, profile?.nome),
+              ...(intencao ? { intencao_cliente: intencao } : {}),
+            },
+          });
+          void navigate({
+            to: escolhaExplicita === "proprietario" ? "/conta/meus-imoveis" : "/conta",
+            replace: true,
+          });
+          return;
+        }
+
+        // Proprietário já concluído: o login sempre passa por aqui, então
+        // não pode cair no painel profissional (/app).
+        if (profile.tipo_usuario === "proprietario") {
+          void navigate({ to: "/conta/meus-imoveis", replace: true });
+          return;
+        }
+
+        if (anunciarComoProprietario && profile.tipo_usuario === "cliente") {
+          void navigate({ to: "/conta/meus-imoveis", replace: true });
+          return;
+        }
+
+        // Pessoa física (cliente sem tenant profissional) vai direto para /conta.
+        // Cair em /app só geraria um redirect extra via AppShell.
+        if (profile.tipo_usuario === "cliente" && !profile.tenant_id) {
           void navigate({ to: "/conta", replace: true });
           return;
         }

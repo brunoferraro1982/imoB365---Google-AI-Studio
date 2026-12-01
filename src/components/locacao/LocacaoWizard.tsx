@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useAuth } from "@/hooks/useAuth";
 import { isValidCPF, slugify, TIPO_LABEL } from "@/lib/format";
+import { erroCpfProprietario } from "@/lib/proprietarioCpfContrato";
 import { consultarCreditoLocatario, type ConsultaCreditoView } from "@/lib/credito.functions";
 import { LeituraDocumentoIdentidade } from "@/components/locacao/LeituraDocumentoIdentidade";
 import { type ContratoParaOcupacao, idsImoveisOcupados } from "@/lib/locacaoDisponibilidade";
@@ -39,6 +40,8 @@ import {
   type EncargoItem,
   type EncargosNaCobranca,
 } from "@/lib/locacaoEncargos";
+import { valorMensalCobrado } from "@/lib/locacaoValores";
+import { sugestoesDoTipo } from "@/lib/checklistContratos";
 
 // Colunas que ainda não estão em types.ts (a migração é aplicada pelo dono em
 // separado). Estende o Insert/Update gerados; o cast restrito fica só nos pontos de gravação.
@@ -405,8 +408,34 @@ const garantiaSchema = z
     apolice: z.string().trim().max(60),
     vigencia_inicio: z.string(),
     vigencia_fim: z.string(),
+    fiador_nome: z.string().trim().max(200),
+    fiador_documento: z.string().trim().max(30),
+    fiador_telefone: z.string().trim().max(30),
   })
   .superRefine((g, ctx) => {
+    if (g.tipo === "fiador") {
+      if (g.fiador_nome.length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fiador_nome"],
+          message: "Informe o nome do fiador",
+        });
+      }
+      if (!documentoSchema.safeParse(g.fiador_documento).success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fiador_documento"],
+          message: "Informe o CPF ou CNPJ do fiador",
+        });
+      }
+      if (g.fiador_telefone.length < 8) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fiador_telefone"],
+          message: "Informe o telefone do fiador",
+        });
+      }
+    }
     if (g.tipo !== "seguro_incendio") return;
     if (g.seguradora.length < 2) {
       ctx.addIssue({
@@ -609,6 +638,9 @@ type GarantiaForm = {
   apolice: string;
   vigencia_inicio: string;
   vigencia_fim: string;
+  fiador_nome: string;
+  fiador_documento: string;
+  fiador_telefone: string;
 };
 
 type NovoImovelForm = {
@@ -702,6 +734,9 @@ const garantiaVazia = (): GarantiaForm => ({
   apolice: "",
   vigencia_inicio: "",
   vigencia_fim: "",
+  fiador_nome: "",
+  fiador_documento: "",
+  fiador_telefone: "",
 });
 
 const procuradorVazio = (): ProcuradorForm => ({
@@ -918,7 +953,19 @@ function valoresMensais(f: LocacaoForm) {
     })),
     encargos_na_cobranca: flags,
   });
-  const cobranca = calcularCobranca(aluguel, incluidos);
+  // Mesma regra da listagem de locações (locacaoValores.ts): aluguel + encargos marcados.
+  const cobranca = valorMensalCobrado({
+    aluguel,
+    valor_iptu: iptu,
+    valor_condominio: condominio,
+    valor_seguro: seguro,
+    taxas_adicionais: taxas.map((t) => ({
+      descricao: t.descricao,
+      valor: t.valor,
+      incluir_na_cobranca: t.incluir,
+    })),
+    encargos_na_cobranca: flags,
+  });
   return {
     aluguel,
     iptu,
@@ -927,8 +974,8 @@ function valoresMensais(f: LocacaoForm) {
     taxas,
     flags,
     incluidos,
-    cobranca: cobranca.valor_cobrado,
-    total: cobranca.valor_cobrado,
+    cobranca,
+    total: cobranca,
   };
 }
 
@@ -1038,9 +1085,25 @@ function dadosLocatario(l: LocatarioForm): ParteDados {
   return dadosParte(l);
 }
 
+// Documentos do locatário: itens de documentação do checklist padrão de locação (reaproveitado,
+// não duplicado). Comprovante de renda é pedido só do locatário, nunca do comprador.
+const DOCUMENTOS_LOCATARIO = sugestoesDoTipo("locacao")
+  .filter((i) => i.etapa === "documentacao")
+  .map((i) => i.titulo);
+
 // Garantia locatícia: gravada em locacao_garantias (tipo 'seguro_incendio' para seguro incêndio).
 // Seguro incêndio guarda seguradora, apólice e início da vigência em dados; o fim vai em vencimento.
 function dadosGarantia(g: GarantiaForm) {
+  if (g.tipo === "fiador") {
+    return {
+      dados: {
+        fiador_nome: g.fiador_nome.trim(),
+        fiador_documento: g.fiador_documento.trim(),
+        fiador_telefone: g.fiador_telefone.trim(),
+      },
+      vencimento: null as string | null,
+    };
+  }
   if (g.tipo !== "seguro_incendio") {
     return { dados: {}, vencimento: null as string | null };
   }
@@ -1062,6 +1125,8 @@ type ImovelOpcao = {
   endereco_bairro: string | null;
   endereco_cidade: string | null;
   preco: number;
+  // Imóvel de proprietário cadastrado: o locador precisa de CPF válido na contratação.
+  proprietario_user_id?: string | null;
 };
 
 // Colunas de chave PIX e endereço estruturado: ainda fora de types.ts (migração de locação).
@@ -1140,6 +1205,14 @@ function formularioDeContrato(
           vigencia_inicio:
             typeof garantiaDados.vigencia_inicio === "string" ? garantiaDados.vigencia_inicio : "",
           vigencia_fim: garantia.vencimento ?? "",
+          fiador_nome:
+            typeof garantiaDados.fiador_nome === "string" ? garantiaDados.fiador_nome : "",
+          fiador_documento:
+            typeof garantiaDados.fiador_documento === "string"
+              ? garantiaDados.fiador_documento
+              : "",
+          fiador_telefone:
+            typeof garantiaDados.fiador_telefone === "string" ? garantiaDados.fiador_telefone : "",
         }
       : garantiaVazia();
   const taxasBrutas = (c as ContratoLinha & { taxas_adicionais?: unknown }).taxas_adicionais;
@@ -1274,7 +1347,7 @@ async function sincronizarGarantia(
 ): Promise<string | null> {
   const dados = dadosGarantia(g);
   if (atual && atual.tipo === g.tipo && g.tipo !== "nenhuma") {
-    if (g.tipo !== "seguro_incendio") return null;
+    if (g.tipo !== "seguro_incendio" && g.tipo !== "fiador") return null;
     const { error } = await supabase
       .from("locacao_garantias")
       .update({ dados: dados.dados, vencimento: dados.vencimento })
@@ -1508,7 +1581,7 @@ function CarregarLocacao({ contratoId }: { contratoId: string }) {
         const { data: imovel } = await supabase
           .from("imoveis")
           .select(
-            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco",
+            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco,proprietario_user_id",
           )
           .eq("id", contrato.imovel_id)
           .eq("tenant_id", tenantId)
@@ -1725,6 +1798,10 @@ function FormularioLocacao(props: FormularioProps) {
   const [carregandoImoveis, setCarregandoImoveis] = useState(true);
   const [abaPartes, setAbaPartes] = useState("locador");
   const [saving, setSaving] = useState(false);
+  // Criação da locação (modo novo): gravada uma única vez. `criacaoRef` guarda o id do contrato
+  // criado nesta tela; `criandoRef` trava chamadas concorrentes antes do re-render.
+  const criacaoRef = useRef<{ contratoId: string } | null>(null);
+  const criandoRef = useRef(false);
   // Plano de recálculo aguardando confirmação do usuário (edição com parcelas a vencer alteradas).
   const [recalculoPendente, setRecalculoPendente] = useState<ItemRecalculo[] | null>(null);
   const editando = modo === "editar";
@@ -1741,7 +1818,7 @@ function FormularioLocacao(props: FormularioProps) {
         supabase
           .from("imoveis")
           .select(
-            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco",
+            "id,titulo,endereco_logradouro,endereco_numero,endereco_bairro,endereco_cidade,preco,proprietario_user_id",
           )
           .eq("tenant_id", tenantId)
           .eq("finalidade", "aluguel")
@@ -1951,6 +2028,17 @@ function FormularioLocacao(props: FormularioProps) {
     const v = rValores.data;
     const { locador, locatario } = rPartes.data;
 
+    // CPF do proprietário (imóvel com proprietário cadastrado): o locador precisa de CPF válido,
+    // não basta CPF/CNPJ. O CPF é gravado em contrato_partes, nunca em proprietarios_perfil.
+    if (imovelSelecionado?.proprietario_user_id) {
+      const erroCpf = erroCpfProprietario(form.locador.documento);
+      if (erroCpf) {
+        toast.error(erroCpf);
+        setEtapa(1);
+        return;
+      }
+    }
+
     const parcelasBase = {
       valor: v.aluguel,
       data_inicio: v.data_inicio,
@@ -2042,6 +2130,17 @@ function FormularioLocacao(props: FormularioProps) {
           ? null
           : { tipo: v.garantia.tipo, ...dadosGarantia(v.garantia) };
 
+      // Trava síncrona: um segundo clique/Enter antes do re-render não pode disparar outra
+      // criação. Depois de criado, qualquer nova tentativa reaproveita o mesmo contrato.
+      if (criacaoRef.current) {
+        setSaving(false);
+        await gerarRascunhoContrato(criacaoRef.current.contratoId);
+        navigate({ to: "/app/locacao" });
+        return;
+      }
+      if (criandoRef.current) return;
+      criandoRef.current = true;
+
       try {
         const { contratoId } = await criarImovelELocacao({
           data: {
@@ -2061,11 +2160,13 @@ function FormularioLocacao(props: FormularioProps) {
           },
         });
 
+        criacaoRef.current = { contratoId };
         setSaving(false);
         toast.success("Locação cadastrada");
         await gerarRascunhoContrato(contratoId);
         navigate({ to: "/app/locacao" });
       } catch (err) {
+        criandoRef.current = false;
         setSaving(false);
         toast.error(
           "Não foi possível cadastrar a locação: " +
@@ -2550,6 +2651,21 @@ function FormularioLocacao(props: FormularioProps) {
                   nome={form.locatario.nome}
                   checagens={checagensDaAba("locatario", form).checagens}
                 />
+                <div className="space-y-2 rounded-md border p-3 text-sm">
+                  <p>
+                    <span className="font-medium">Locatário:</span> quem aluga o imóvel e assina o
+                    contrato. Pague o aluguel e responde pelas obrigações da locação.
+                  </p>
+                  <p className="font-medium">Documentos do locatário</p>
+                  <ul className="list-disc pl-5 text-muted-foreground">
+                    {DOCUMENTOS_LOCATARIO.map((d) => (
+                      <li key={d}>{d}</li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-muted-foreground">
+                    Itens do checklist padrão de locação. Acompanhe no checklist do contrato.
+                  </p>
+                </div>
                 <ParteCampos
                   prefixo="locatario"
                   valor={form.locatario}
@@ -2808,8 +2924,9 @@ function FormularioLocacao(props: FormularioProps) {
               <div>
                 <Label htmlFor="garantia-tipo">Garantia locatícia</Label>
                 <p className="text-xs text-muted-foreground">
-                  Uma garantia principal por locação. Para seguro incêndio, informe a apólice e a
-                  vigência.
+                  Escolha uma garantia. A lei não permite cumular mais de uma no mesmo contrato (Lei
+                  8.245/1991, art. 37, parágrafo único). Seguro incêndio é seguro do imóvel, não
+                  garantia locatícia: informe a apólice e a vigência.
                 </p>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -2829,6 +2946,31 @@ function FormularioLocacao(props: FormularioProps) {
                     ))}
                   </select>
                 </Campo>
+                {form.garantia.tipo === "fiador" && (
+                  <>
+                    <p className="md:col-span-2 text-xs text-muted-foreground">
+                      Dados mínimos do fiador. Ele assina o contrato como garantidor da locação.
+                    </p>
+                    <Campo label="Nome do fiador" erro={erros["garantia.fiador_nome"]}>
+                      <Input
+                        value={form.garantia.fiador_nome}
+                        onChange={(e) => setGarantia("fiador_nome", e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="CPF ou CNPJ do fiador" erro={erros["garantia.fiador_documento"]}>
+                      <Input
+                        value={form.garantia.fiador_documento}
+                        onChange={(e) => setGarantia("fiador_documento", e.target.value)}
+                      />
+                    </Campo>
+                    <Campo label="Telefone do fiador" erro={erros["garantia.fiador_telefone"]}>
+                      <Input
+                        value={form.garantia.fiador_telefone}
+                        onChange={(e) => setGarantia("fiador_telefone", e.target.value)}
+                      />
+                    </Campo>
+                  </>
+                )}
                 {form.garantia.tipo === "seguro_incendio" && (
                   <>
                     <Campo label="Seguradora" erro={erros["garantia.seguradora"]}>
@@ -3031,12 +3173,15 @@ function FormularioLocacao(props: FormularioProps) {
           <Button type="button" variant="outline" onClick={voltar} disabled={etapa === 0 || saving}>
             <ChevronLeft className="mr-1 h-4 w-4" /> Voltar
           </Button>
+          {/* keys distintas: o botão "Próximo" (type=button) nunca vira o "Confirmar"
+              (type=submit) no mesmo nó DOM. Trocar o type durante o clique faz o navegador
+              disparar o submit do formulário, gravando a locação ao avançar de Valores. */}
           {etapa < STEPS.length - 1 ? (
-            <Button type="button" onClick={proximo}>
+            <Button key="proximo" type="button" onClick={proximo}>
               Próximo <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           ) : (
-            <Button type="submit" disabled={saving}>
+            <Button key="confirmar" type="submit" disabled={saving}>
               {saving ? "Salvando…" : editando ? "Salvar alterações" : "Confirmar locação"}
             </Button>
           )}

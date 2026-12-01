@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { Headset } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Headset, Plus } from "lucide-react";
+import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
+import { NovoChamadoForm } from "@/components/conta/NovoChamadoForm";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { STATUS_LABEL, STATUS_VARIANT, CATEGORIA_LABEL } from "@/lib/chamadosLabels";
 
@@ -22,11 +25,13 @@ type MeuChamado = {
 function MeusChamadosPage() {
   const [itens, setItens] = useState<MeuChamado[]>([]);
   const [loading, setLoading] = useState(true);
+  const [formAberto, setFormAberto] = useState(false);
+  const [ultimoNumero, setUltimoNumero] = useState<string | null>(null);
 
-  useEffect(() => {
+  const carregar = useCallback(() => {
     // RLS (chamados_solicitante_read) já restringe aos chamados do próprio
     // usuário logado — não precisa de RPC nem filtro extra aqui.
-    supabase
+    return supabase
       .from("chamados")
       .select("id,numero,assunto,categoria,status,created_at")
       .order("created_at", { ascending: false })
@@ -36,33 +41,70 @@ function MeusChamadosPage() {
       });
   }, []);
 
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  function aoCriarChamado(numero: string) {
+    setFormAberto(false);
+    setUltimoNumero(numero);
+    setLoading(true);
+    carregar();
+  }
+
+  const abrirFormulario = (
+    <Button onClick={() => setFormAberto(true)} className="rounded-full">
+      <Plus className="mr-1 h-4 w-4" />
+      Abrir um chamado
+    </Button>
+  );
+
   return (
     <div>
-      <div className="flex items-center gap-2">
-        <Headset className="h-6 w-6 text-primary" />
-        <h1 className="text-3xl font-bold tracking-tight">Meus chamados</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Headset className="h-6 w-6 text-primary" />
+          <ContaCabecalho icon={Headset} tom="neutro" titulo="Meus chamados" />
+        </div>
+        {!loading && itens.length > 0 && !formAberto && abrirFormulario}
       </div>
       <p className="mt-2 text-sm text-muted-foreground">
         Chamados que você abriu com a imoB365 ou com uma imobiliária parceira.
       </p>
 
+      {ultimoNumero && !formAberto && (
+        <p className="mt-4 rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          Chamado {ultimoNumero} aberto. Você acompanha a resposta por aqui.
+        </p>
+      )}
+
+      {formAberto && (
+        <div className="mt-6">
+          <NovoChamadoForm onCriado={aoCriarChamado} onCancelar={() => setFormAberto(false)} />
+        </div>
+      )}
+
       <div className="mt-8">
         {loading ? (
           <p className="text-center text-sm text-muted-foreground">Carregando…</p>
         ) : itens.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card p-16 text-center">
-            <p className="text-sm text-muted-foreground">
-              Você ainda não abriu nenhum chamado.{" "}
-              <a href="/atendimento" className="text-primary underline">
+          !formAberto && (
+            <div className="conta-vidro flex flex-col items-center gap-4 rounded-2xl border-dashed px-6 py-14 text-center">
+              <ContaIcone icon={Headset} tom="neutro" tamanho="xl" />
+              <p className="text-sm text-muted-foreground">Você ainda não abriu nenhum chamado.</p>
+              <Button
+                variant="link"
+                onClick={() => setFormAberto(true)}
+                className="h-auto p-0 text-primary"
+              >
                 Abrir um chamado agora
-              </a>
-              .
-            </p>
-          </div>
+              </Button>
+            </div>
+          )
         ) : (
           <div className="space-y-3">
             {itens.map((c) => (
-              <div key={c.id} className="rounded-xl border border-border bg-card p-5">
+              <div key={c.id} className="conta-vidro rounded-2xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

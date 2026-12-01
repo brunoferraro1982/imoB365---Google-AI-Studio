@@ -24,9 +24,13 @@ import {
 import { FINALIDADE_LABEL, STATUS_LABEL, TIPO_LABEL, slugify } from "@/lib/format";
 import { CheckCircle2, FileText, Globe, Droplets, Ban, Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { MENSAGEM_PRECO_PUBLICACAO, podePublicarComPreco } from "@/lib/imovelPublicacao";
+import { descricaoValida, MENSAGEM_DESCRICAO_OBRIGATORIA } from "@/lib/descricaoAnuncio";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { aplicarMarcaDagua } from "@/lib/watermark";
+import { consultarCepCliente, digitosCep } from "@/lib/cepBusca";
 import { AiImovelPanel } from "./AiImovelPanel";
 
 export type ImovelFormSectionKey =
@@ -173,6 +177,9 @@ export function ImovelForm({
       });
   }, [tenantId]);
 
+  const [erroPreco, setErroPreco] = useState<string | null>(null);
+  const [erroDescricao, setErroDescricao] = useState<string | null>(null);
+
   function update<K extends keyof ImovelFormData>(k: K, v: ImovelFormData[K]) {
     setData((d) => {
       const next = { ...d, [k]: v };
@@ -186,26 +193,36 @@ export function ImovelForm({
   }
 
   async function lookupCep(cep: string) {
-    const clean = cep.replace(/\D/g, "");
+    const clean = digitosCep(cep);
     if (clean.length !== 8) return;
-    try {
-      const res = await fetch(`https://viacep.com.br/ws/${clean}/json/`);
-      const json = await res.json();
-      if (json.erro) return;
-      setData((d) => ({
-        ...d,
-        endereco_logradouro: json.logradouro ?? d.endereco_logradouro,
-        endereco_bairro: json.bairro ?? d.endereco_bairro,
-        endereco_cidade: json.localidade ?? d.endereco_cidade,
-        endereco_uf: json.uf ?? d.endereco_uf,
-      }));
-    } catch {
-      /* silent */
-    }
+    const r = await consultarCepCliente(clean);
+    if (r.status !== "encontrado") return;
+    const e = r.endereco;
+    setData((d) => ({
+      ...d,
+      endereco_logradouro: e.logradouro || d.endereco_logradouro,
+      endereco_bairro: e.bairro || d.endereco_bairro,
+      endereco_cidade: e.cidade || d.endereco_cidade,
+      endereco_uf: e.uf || d.endereco_uf,
+    }));
   }
 
   function submitWith(action: "save" | "publish" | "unpublish", e?: FormEvent) {
     e?.preventDefault();
+    // Publicar (ou salvar um imóvel já publicado) exige preço > 0. Rascunho pode ficar sem preço.
+    const exigePreco = action === "publish" || (action === "save" && data.publicado);
+    if (exigePreco && !podePublicarComPreco(data.preco)) {
+      setErroPreco(MENSAGEM_PRECO_PUBLICACAO);
+      toast.error(MENSAGEM_PRECO_PUBLICACAO);
+      return;
+    }
+    // Publicar (ou salvar um imóvel já publicado) exige descrição mínima. Rascunho pode ficar sem.
+    const exigeDescricao = action === "publish" || (action === "save" && data.publicado);
+    if (exigeDescricao && !descricaoValida(data.descricao)) {
+      setErroDescricao(MENSAGEM_DESCRICAO_OBRIGATORIA);
+      toast.error(MENSAGEM_DESCRICAO_OBRIGATORIA);
+      return;
+    }
     let payload: ImovelFormData = { ...data, slug: data.slug || slugify(data.titulo) };
     if (action === "publish") {
       payload = { ...payload, publicado: true, status: "ativo" };
@@ -299,8 +316,24 @@ export function ImovelForm({
             <Textarea
               rows={5}
               value={data.descricao}
-              onChange={(e) => update("descricao", e.target.value)}
+              aria-invalid={erroDescricao ? true : undefined}
+              aria-describedby={erroDescricao ? "erro-descricao-imovel" : undefined}
+              className={
+                erroDescricao ? "border-destructive focus-visible:ring-destructive" : undefined
+              }
+              onChange={(e) => {
+                update("descricao", e.target.value);
+                if (descricaoValida(e.target.value)) setErroDescricao(null);
+              }}
             />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Obrigatória para publicar o imóvel (mínimo de 30 caracteres).
+            </p>
+            {erroDescricao && (
+              <p id="erro-descricao-imovel" role="alert" className="mt-1 text-xs text-destructive">
+                {erroDescricao}
+              </p>
+            )}
           </Field>
           <AiImovelPanel
             data={data}
@@ -314,7 +347,24 @@ export function ImovelForm({
         <Section title="Valores e medidas">
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Preço (R$) *">
-              <NumberInput required value={data.preco} onChange={(v) => update("preco", v ?? 0)} />
+              <NumberInput
+                required
+                aria-invalid={erroPreco ? true : undefined}
+                aria-describedby={erroPreco ? "erro-preco" : undefined}
+                className={
+                  erroPreco ? "border-destructive focus-visible:ring-destructive" : undefined
+                }
+                value={data.preco}
+                onChange={(v) => {
+                  update("preco", v ?? 0);
+                  if (v != null && v > 0) setErroPreco(null);
+                }}
+              />
+              {erroPreco && (
+                <p id="erro-preco" role="alert" className="mt-1 text-xs text-destructive">
+                  {erroPreco}
+                </p>
+              )}
             </Field>
             <Field label="Condomínio (R$)">
               <NumberInput value={data.condominio} onChange={(v) => update("condominio", v)} />
@@ -750,6 +800,8 @@ function WatermarkPreview({ logoUrl }: { logoUrl: string }) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <img
+              loading="lazy"
+              decoding="async"
               src={antes ?? undefined}
               alt="Antes"
               className="w-full rounded-md border border-border"
@@ -758,6 +810,8 @@ function WatermarkPreview({ logoUrl }: { logoUrl: string }) {
           </div>
           <div>
             <img
+              loading="lazy"
+              decoding="async"
               src={depois ?? undefined}
               alt="Depois"
               className="w-full rounded-md border border-border"

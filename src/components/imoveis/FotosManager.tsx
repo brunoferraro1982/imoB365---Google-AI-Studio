@@ -52,6 +52,8 @@ function SortableItem({
       className="group relative overflow-hidden rounded-lg border border-border bg-card"
     >
       <img
+        loading="lazy"
+        decoding="async"
         src={publicUrl(foto.storage_path)}
         alt=""
         className="aspect-square w-full object-cover"

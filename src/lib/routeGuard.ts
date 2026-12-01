@@ -94,6 +94,66 @@ export function moduleGuard(module: AppModule) {
 }
 
 /**
+ * Pessoa física = conta sem tenant e sem papel profissional: cliente comum, ou
+ * anunciante (tipo 'proprietario', linha em proprietarios_perfil ou imóvel de origem
+ * 'proprietario' do próprio usuário). Só consulta o banco quando não há roles, então
+ * corretores e admins (que sempre têm role) não pagam nenhuma consulta extra.
+ */
+async function ehPessoaFisica(userId: string): Promise<boolean> {
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("tenant_id, tipo_usuario")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw new Error(`Falha ao carregar perfil: ${error.message}`);
+  if (profile?.tenant_id) return false;
+  if (profile?.tipo_usuario === "cliente" || profile?.tipo_usuario === "proprietario") {
+    return true;
+  }
+  const [perfil, imovel] = await Promise.all([
+    supabase.from("proprietarios_perfil").select("user_id").eq("user_id", userId).maybeSingle(),
+    supabase
+      .from("imoveis")
+      .select("id")
+      .eq("origem", "proprietario")
+      .eq("proprietario_user_id", userId)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  return Boolean(perfil.data) || Boolean(imovel.data);
+}
+
+/**
+ * Guard da área profissional (/app/*) e do admin (/admin/*). Aplicado no layout da
+ * rota, então vale para todas as sub-rotas e roda ANTES de qualquer componente ou
+ * consulta de dados interna:
+ * - sem sessão: /login
+ * - pessoa física (cliente ou anunciante sem tenant): /conta, sem renderizar nada de /app
+ * - `exigeRole` informado e ausente nas roles: /app com forbidden=1
+ *
+ * Quem não é pessoa física e não tem roles (ex.: onboarding ainda não concluído) segue
+ * o fluxo normal: o AppShell o encaminha para /onboarding.
+ */
+export function areaProfissionalGuard(opts: { exigeRole?: AppRole } = {}) {
+  return async () => {
+    if (typeof window === "undefined") return;
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session?.user) throw redirect({ to: "/login" });
+
+    const roles = await getRolesComTimeout();
+    if (roles.length === 0) {
+      if (await ehPessoaFisica(session.user.id)) throw redirect({ to: "/conta" });
+      return;
+    }
+    if (opts.exigeRole && !roles.includes(opts.exigeRole)) {
+      throw redirect({ to: "/app", search: { forbidden: "1" } });
+    }
+  };
+}
+
+/**
  * Guard de ação específica: bloqueia se não tem a ação requerida.
  */
 export function actionGuard(module: AppModule, action: AppAction) {

@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { resolverFotosPublicas } from "@/lib/fotosPublicas.server";
+import { TTL_FEED_SEGUNDOS } from "@/lib/proprietarioFotos";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { checkRateLimit, getClientIpFromRequest } from "@/lib/rateLimit";
+import { FILTRO_CANAL_EXTERNO_OR } from "@/lib/canaisExternos";
 
 // Catálogo de produtos (vertical "Real Estate") pro Commerce Manager da
 // Meta — o tenant cola esta URL como "Data Feed" agendado no próprio painel
@@ -50,6 +53,7 @@ export const Route = createFileRoute("/api/public/feeds/$tenantSlug/meta-catalog
           .eq("tenant_id", tenant.id)
           .eq("publicado", true)
           .eq("status", "ativo")
+          .or(FILTRO_CANAL_EXTERNO_OR)
           .order("updated_at", { ascending: false })
           .limit(1000);
 
@@ -63,13 +67,18 @@ export const Route = createFileRoute("/api/public/feeds/$tenantSlug/meta-catalog
               .order("ordem")
           : { data: [] as any[] };
 
+        // Anúncio PF: URL assinada (7 dias) só se aprovado; nunca link para PF não aprovado.
+        const mapaFotos = await resolverFotosPublicas(ids, TTL_FEED_SEGUNDOS);
         const capaMap = new Map<string, string>();
         for (const f of fotos ?? []) {
           if (capaMap.has(f.imovel_id)) continue;
-          capaMap.set(
-            f.imovel_id,
-            supabaseAdmin.storage.from("imovel-fotos").getPublicUrl(f.storage_path).data.publicUrl,
-          );
+          const pf = mapaFotos[f.imovel_id];
+          const url =
+            pf === undefined
+              ? supabaseAdmin.storage.from("imovel-fotos").getPublicUrl(f.storage_path).data
+                  .publicUrl
+              : pf?.find((x) => x.storage_path === f.storage_path)?.url;
+          if (url) capaMap.set(f.imovel_id, url);
         }
 
         const origin = new URL(request.url).origin;

@@ -4,12 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import type { SiteCtx } from "@/components/site/TenantSiteLayout";
 import type { ImovelCard } from "@/components/site/sections/ImoveisSection";
 import type { EmpreendimentoCard } from "@/components/site/sections/EmpreendimentosSection";
-import { imovelFotoUrl } from "@/lib/format";
+import { buscarFotosPublicas, urlFotoPublica } from "@/lib/fotosPublicas";
 
 // Carregamento comum do site público do tenant (/site/$slug e rotas filhas):
 // tenant + configurações publicadas + páginas + presença de blog/lançamentos
 // + CRECI. Antes cada rota repetia essa busca à mão.
 export type SiteSettingsRow = SiteCtx["settings"] & Record<string, unknown>;
+
+const COLS_SETTINGS_SITE =
+  "como_funciona,contato_email,contato_telefone,contato_whatsapp,cor_destaque,diferenciais,endereco,facebook_url,fb_pixel_id,ga4_id,google_ads_id,gtm_id,head_custom_html,hero_cta_label,hero_formulario,hero_imagem_url,hero_subtitulo,hero_titulo,hotjar_id,instagram_url,layout,linkedin_url,meta_description,secoes,sobre_html,youtube_url";
 
 export async function carregarSiteCtx(
   slug: string,
@@ -26,7 +29,13 @@ export async function carregarSiteCtx(
   // próprio membro do tenant está olhando o seu site — a policy RLS
   // `site_settings_members_read` já cobre esse acesso.
   const isOwnTenantPreview = !!opts.preview && opts.authTenantId === tenant.id;
-  let settingsQuery = supabase.from("tenant_site_settings").select("*").eq("tenant_id", tenant.id);
+  // Só as colunas que o site público lê (SiteCtx["settings"], pixels, layout,
+  // seções e textos). Antes era select("*") — trazia created_at/updated_at/tenant_id
+  // e qualquer coluna futura sem uso aqui.
+  let settingsQuery = supabase
+    .from("tenant_site_settings")
+    .select(COLS_SETTINGS_SITE)
+    .eq("tenant_id", tenant.id);
   if (!isOwnTenantPreview) settingsQuery = settingsQuery.eq("publicado", true);
 
   const [
@@ -169,9 +178,15 @@ export async function carregarImoveisSite(tenantId: string, limite?: number): Pr
   // Antes era uma 2ª consulta com `imovel_id=in.(...)` listando todos os IDs:
   // com ~180 imóveis a URL passava de 7 KB e a requisição falhava no navegador,
   // deixando a página sem nenhuma foto e refazendo a consulta várias vezes.
+  // O total só é exibido na home (com `limite`, "N imóveis disponíveis"). Na
+  // listagem completa (sem limite) ele não é usado e equivale ao tamanho da
+  // lista, então o COUNT exato é pulado — evita uma contagem extra no banco.
   let q = supabase
     .from("imoveis")
-    .select(`${COLS_IMOVEL},imovel_fotos(storage_path,capa,ordem)`, { count: "exact" })
+    .select(
+      `${COLS_IMOVEL},imovel_fotos(storage_path,capa,ordem)`,
+      limite ? { count: "exact" } : {},
+    )
     .eq("tenant_id", tenantId)
     .eq("publicado", true)
     .eq("status", "ativo")
@@ -185,11 +200,15 @@ export async function carregarImoveisSite(tenantId: string, limite?: number): Pr
   const linhas = (data as unknown as Linha[]) ?? [];
   const imoveis: ImovelCard[] = linhas.map(({ imovel_fotos: _fotos, ...imovel }) => imovel);
   const fotosMap: Record<string, string> = {};
+  const mapaFotos = await buscarFotosPublicas(linhas.map((l) => l.id));
   for (const l of linhas) {
     const capa = [...(l.imovel_fotos ?? [])].sort(
       (a, b) => Number(!!b.capa) - Number(!!a.capa) || (a.ordem ?? 0) - (b.ordem ?? 0),
     )[0];
-    if (capa) fotosMap[l.id] = imovelFotoUrl(capa.storage_path);
+    if (capa) {
+      const url = urlFotoPublica(mapaFotos, l.id, capa.storage_path);
+      if (url) fotosMap[l.id] = url;
+    }
   }
   return { imoveis, total: count ?? imoveis.length, fotosMap };
 }

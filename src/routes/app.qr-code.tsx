@@ -445,6 +445,8 @@ function QrCodePage() {
             {ultimoQr ? (
               <>
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={ultimoQr.dataUrl}
                   alt="QR Code gerado"
                   className="mx-auto h-56 w-56 rounded-lg border border-border"
@@ -551,6 +553,8 @@ function QrCodePage() {
                     {aberto === item.id && previewAberto[item.id] && (
                       <div className="shrink-0 text-center">
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={previewAberto[item.id]}
                           alt="QR Code"
                           className="h-28 w-28 rounded border border-border"

@@ -254,6 +254,8 @@ function CourseCard({ course: c }: { course: CourseWithProgress }) {
       <div className="relative h-36 bg-gradient-to-br from-primary/20 to-primary/5 overflow-hidden">
         {c.imagem_capa_url ? (
           <img
+            loading="lazy"
+            decoding="async"
             src={c.imagem_capa_url}
             alt={c.titulo}
             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
