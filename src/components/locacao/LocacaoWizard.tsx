@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { ChevronLeft, ChevronRight, Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -1798,6 +1798,10 @@ function FormularioLocacao(props: FormularioProps) {
   const [carregandoImoveis, setCarregandoImoveis] = useState(true);
   const [abaPartes, setAbaPartes] = useState("locador");
   const [saving, setSaving] = useState(false);
+  // Criação da locação (modo novo): gravada uma única vez. `criacaoRef` guarda o id do contrato
+  // criado nesta tela; `criandoRef` trava chamadas concorrentes antes do re-render.
+  const criacaoRef = useRef<{ contratoId: string } | null>(null);
+  const criandoRef = useRef(false);
   // Plano de recálculo aguardando confirmação do usuário (edição com parcelas a vencer alteradas).
   const [recalculoPendente, setRecalculoPendente] = useState<ItemRecalculo[] | null>(null);
   const editando = modo === "editar";
@@ -2126,6 +2130,17 @@ function FormularioLocacao(props: FormularioProps) {
           ? null
           : { tipo: v.garantia.tipo, ...dadosGarantia(v.garantia) };
 
+      // Trava síncrona: um segundo clique/Enter antes do re-render não pode disparar outra
+      // criação. Depois de criado, qualquer nova tentativa reaproveita o mesmo contrato.
+      if (criacaoRef.current) {
+        setSaving(false);
+        await gerarRascunhoContrato(criacaoRef.current.contratoId);
+        navigate({ to: "/app/locacao" });
+        return;
+      }
+      if (criandoRef.current) return;
+      criandoRef.current = true;
+
       try {
         const { contratoId } = await criarImovelELocacao({
           data: {
@@ -2145,11 +2160,13 @@ function FormularioLocacao(props: FormularioProps) {
           },
         });
 
+        criacaoRef.current = { contratoId };
         setSaving(false);
         toast.success("Locação cadastrada");
         await gerarRascunhoContrato(contratoId);
         navigate({ to: "/app/locacao" });
       } catch (err) {
+        criandoRef.current = false;
         setSaving(false);
         toast.error(
           "Não foi possível cadastrar a locação: " +
