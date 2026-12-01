@@ -8,6 +8,9 @@ import { useAnunciante } from "@/hooks/useAnunciante";
 import { uploadTenantBrandingImage } from "@/lib/tenantBranding";
 import { useConfirm } from "@/hooks/useConfirm";
 import { mensagemErroVinculo } from "@/lib/authErrors";
+import { useIntencaoCliente } from "@/hooks/useIntencaoCliente";
+import { IntencaoClienteField } from "@/components/auth/IntencaoClienteField";
+import type { IntencaoCliente } from "@/lib/clienteIntencao";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -36,6 +39,11 @@ function PerfilPage() {
   const [telefonePf, setTelefonePf] = useState("");
   const [chavePix, setChavePix] = useState("");
   const [savingPf, setSavingPf] = useState(false);
+  const { intencao, setIntencao, carregando: carregandoIntencao } = useIntencaoCliente();
+  const [savingIntencao, setSavingIntencao] = useState(false);
+  // Clientes (e proprietários) veem a pergunta; corretor e imobiliária, não.
+  const mostrarIntencao =
+    !!profile && profile.tipo_usuario !== "corretor" && profile.tipo_usuario !== "imobiliaria";
 
   useEffect(() => {
     setNome(profile?.nome ?? "");
@@ -51,6 +59,25 @@ function PerfilPage() {
       setChavePix(p?.chave_pix ?? "");
     });
   }, [loading, isProprietario]);
+
+  async function salvarIntencao(valor: IntencaoCliente) {
+    if (!user) return;
+    const anterior = intencao;
+    setIntencao(valor);
+    setSavingIntencao(true);
+    const { data, error } = await (supabase.from("profiles") as any)
+      .update({ intencao_cliente: valor })
+      .eq("id", user.id)
+      .select("id");
+    setSavingIntencao(false);
+    if (error || !data || data.length === 0) {
+      setIntencao(anterior);
+      return toast.error(
+        error?.message ?? "Não foi possível salvar o que você procura. Tente de novo.",
+      );
+    }
+    toast.success("Preferência salva");
+  }
 
   async function salvarPerfilPf(e: FormEvent) {
     e.preventDefault();
@@ -199,6 +226,35 @@ function PerfilPage() {
           {saving ? "Salvando…" : "Salvar alterações"}
         </Button>
       </form>
+
+      {mostrarIntencao && (
+        <div className="mt-6 max-w-lg space-y-4 conta-vidro rounded-2xl p-6">
+          <div>
+            <h2 className="text-sm font-semibold">O que você procura?</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Usamos essa preferência para sugerir imóveis e preencher suas buscas. Você pode mudar
+              quando quiser.
+            </p>
+          </div>
+          {carregandoIntencao ? (
+            <p className="text-xs text-muted-foreground">Carregando…</p>
+          ) : (
+            <>
+              <IntencaoClienteField
+                value={intencao}
+                onChange={(v) => void salvarIntencao(v)}
+                disabled={savingIntencao}
+                name="perfil-intencao"
+              />
+              <p className="text-xs text-muted-foreground">
+                {intencao
+                  ? ""
+                  : "Você ainda não respondeu. Por enquanto, mostramos imóveis para comprar e para alugar."}
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
       {isProprietario && (
         <form

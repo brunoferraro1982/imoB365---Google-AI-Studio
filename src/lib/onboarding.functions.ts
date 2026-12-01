@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
+import { INTENCOES_CLIENTE } from "@/lib/clienteIntencao";
 
 const onboardingInput = z.object({
   nome: z.string().min(1),
@@ -137,6 +138,8 @@ const clientSignupInput = z.object({
     .string()
     .regex(/^\d{10,11}$/)
     .optional(),
+  // Opcional: intenção de compra/aluguel. Sem resposta, fica NULL (tratado como "ambos").
+  intencao_cliente: z.enum(INTENCOES_CLIENTE).optional(),
 });
 
 // Cadastro de cliente final (comprador/locatário) — deliberadamente sem
@@ -179,6 +182,15 @@ export const registerAsClient = createServerFn({ method: "POST" })
     );
 
     if (error) throw new Error("Erro ao concluir cadastro: " + error.message);
+
+    // Intenção (comprar/alugar/ambos): coluna nova fora dos tipos gerados. Opcional;
+    // falha aqui não desfaz o cadastro (o cliente ajusta depois em /conta/perfil).
+    if (data.intencao_cliente) {
+      const { error: errIntencao } = await (supabaseAdmin.from("profiles") as any)
+        .update({ intencao_cliente: data.intencao_cliente })
+        .eq("id", userId);
+      if (errIntencao) console.error("registerAsClient: intencao_cliente não gravada", errIntencao);
+    }
 
     return { success: true };
   });

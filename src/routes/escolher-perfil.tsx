@@ -9,6 +9,9 @@ import { Logo } from "@/components/brand/Logo";
 import { registerAsClient } from "@/lib/onboarding.functions";
 import { markProfessionalSignupIntent } from "@/lib/signupIntent";
 import { dadosClienteDoUsuario } from "@/lib/clienteDados";
+import { IntencaoClienteField } from "@/components/auth/IntencaoClienteField";
+import type { IntencaoCliente } from "@/lib/clienteIntencao";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/escolher-perfil")({
   head: () => ({ meta: [{ name: "robots", content: "noindex, follow" }] }),
@@ -61,6 +64,9 @@ function EscolherPerfil() {
   const [nomePerfil, setNomePerfil] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [ocupado, setOcupado] = useState<OpcaoPerfil["id"] | null>(null);
+  // Cliente: antes de registrar, pergunta o que a pessoa procura (opcional).
+  const [etapaCliente, setEtapaCliente] = useState(false);
+  const [intencao, setIntencao] = useState<IntencaoCliente | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -110,6 +116,10 @@ function EscolherPerfil() {
       return;
     }
     if (!usuario) return;
+    if (opcao === "cliente") {
+      setEtapaCliente(true);
+      return;
+    }
 
     setOcupado(opcao);
     try {
@@ -132,6 +142,66 @@ function EscolherPerfil() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="h-8 w-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  async function concluirCliente() {
+    if (!usuario) return;
+    setOcupado("cliente");
+    try {
+      await registerAsClientFn({
+        data: {
+          ...dadosClienteDoUsuario(usuario, nomePerfil),
+          ...(intencao ? { intencao_cliente: intencao } : {}),
+        },
+      });
+      void navigate({ to: "/conta", replace: true });
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível concluir seu cadastro. Tente de novo.",
+      );
+      setOcupado(null);
+    }
+  }
+
+  if (etapaCliente) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-muted/40 px-4 py-12">
+        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 shadow-sm">
+          <div className="text-center mb-6">
+            <Logo className="h-8 w-auto mx-auto" />
+            <h1 className="mt-4 text-2xl font-bold tracking-tight">O que você procura?</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Isso ajuda a mostrar os imóveis certos. É opcional: se preferir, pule e veja tudo.
+            </p>
+          </div>
+          <IntencaoClienteField
+            value={intencao}
+            onChange={setIntencao}
+            disabled={ocupado !== null}
+            name="escolher-perfil-intencao"
+          />
+          <div className="mt-6 flex flex-col gap-2">
+            <Button
+              type="button"
+              onClick={() => void concluirCliente()}
+              disabled={ocupado !== null}
+            >
+              {ocupado === "cliente" ? "Aguarde…" : "Continuar"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setEtapaCliente(false)}
+              disabled={ocupado !== null}
+            >
+              Voltar
+            </Button>
+          </div>
+        </div>
       </div>
     );
   }
