@@ -36,6 +36,11 @@ export type ConfigModeracao = {
   denunciasParaPausar: number;
   /** Ver formato em proprietario_config.faixas_preco (migração 20261231130000). */
   faixasPreco: unknown;
+  /**
+   * Exceção de TESTE, somente dev (proprietario_config.moderacao_teste_aprova).
+   * Quando true, a checagem de fotos é pulada. Demais regras seguem.
+   */
+  moderacaoTesteAprova: boolean;
 };
 
 export type AnuncioModeracao = {
@@ -394,7 +399,8 @@ export function avaliarAnuncio(e: EntradaModeracao, config: ConfigModeracao): Av
     cadastro: regraCadastro(e),
     cep: regraCep(e),
     cpf: regraCpf(e),
-    fotos: regraFotos(e, config.minFotos),
+    // Exceção de teste (somente dev): pula a checagem de fotos. Ver proprietario_config.
+    fotos: config.moderacaoTesteAprova ? OK : regraFotos(e, config.minFotos),
     preco: regraPreco(e, config.faixasPreco),
     duplicidade: regraDuplicidade(e),
     contato: regraContato(e),
