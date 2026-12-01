@@ -3173,12 +3173,15 @@ function FormularioLocacao(props: FormularioProps) {
           <Button type="button" variant="outline" onClick={voltar} disabled={etapa === 0 || saving}>
             <ChevronLeft className="mr-1 h-4 w-4" /> Voltar
           </Button>
+          {/* keys distintas: o botão "Próximo" (type=button) nunca vira o "Confirmar"
+              (type=submit) no mesmo nó DOM. Trocar o type durante o clique faz o navegador
+              disparar o submit do formulário, gravando a locação ao avançar de Valores. */}
           {etapa < STEPS.length - 1 ? (
-            <Button type="button" onClick={proximo}>
+            <Button key="proximo" type="button" onClick={proximo}>
               Próximo <ChevronRight className="ml-1 h-4 w-4" />
             </Button>
           ) : (
-            <Button type="submit" disabled={saving}>
+            <Button key="confirmar" type="submit" disabled={saving}>
               {saving ? "Salvando…" : editando ? "Salvar alterações" : "Confirmar locação"}
             </Button>
           )}
