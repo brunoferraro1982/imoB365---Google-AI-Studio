@@ -9,6 +9,8 @@ import { Logo } from "@/components/brand/Logo";
 import { SocialLoginButtons } from "@/components/auth/SocialLoginButtons";
 import { SignupProprietarioForm } from "@/components/auth/SignupProprietarioForm";
 import { registerAsClient } from "@/lib/onboarding.functions";
+import { IntencaoClienteField } from "@/components/auth/IntencaoClienteField";
+import type { IntencaoCliente } from "@/lib/clienteIntencao";
 import { markProfessionalSignupIntent, consumeProfessionalSignupIntent } from "@/lib/signupIntent";
 import { toast } from "sonner";
 import {
@@ -104,6 +106,8 @@ function SignupPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [tipoUsuario, setTipoUsuario] = useState<"imobiliaria" | "corretor">("imobiliaria");
+  // Intenção do cliente (opcional: null = não respondeu, tratado como "ambos").
+  const [intencaoCliente, setIntencaoCliente] = useState<IntencaoCliente | null>(null);
 
   // Imobiliaria Fields
   const [cnpj, setCnpj] = useState("");
@@ -236,7 +240,11 @@ function SignupPage() {
       password,
       options: {
         emailRedirectTo: redirectUrl,
-        data: { nome, intencao_cadastro: "cliente" },
+        data: {
+          nome,
+          intencao_cadastro: "cliente",
+          ...(intencaoCliente ? { intencao_cliente: intencaoCliente } : {}),
+        },
       },
     });
 
@@ -254,7 +262,9 @@ function SignupPage() {
 
     if (signUpData?.session) {
       try {
-        await registerAsClientFn({ data: { nome } });
+        await registerAsClientFn({
+          data: { nome, ...(intencaoCliente ? { intencao_cliente: intencaoCliente } : {}) },
+        });
       } catch (err) {
         console.error("Erro ao concluir cadastro de cliente:", err);
       }
@@ -431,6 +441,19 @@ function SignupPage() {
               {confirmPassword && password !== confirmPassword && (
                 <p className="text-xs text-red-500">As senhas não conferem</p>
               )}
+            </div>
+
+            <div className="space-y-2">
+              <Label>
+                O que você procura?{" "}
+                <span className="text-xs text-muted-foreground">(opcional)</span>
+              </Label>
+              <IntencaoClienteField
+                value={intencaoCliente}
+                onChange={setIntencaoCliente}
+                disabled={loading}
+                name="cliente-intencao"
+              />
             </div>
 
             <div className="pt-2">

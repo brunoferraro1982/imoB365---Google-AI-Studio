@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { toast } from "sonner";
+import { useIntencaoCliente } from "@/hooks/useIntencaoCliente";
+import { finalidadeBuscaDaIntencao } from "@/lib/clienteIntencao";
 
 export const Route = createFileRoute("/conta/buscas")({
   head: () => ({ meta: [{ title: "Minhas buscas — imob365" }] }),
@@ -112,6 +114,10 @@ function MinhasBuscasPage() {
   const listar = useServerFn(listarBuscas);
   const remover = useServerFn(removerBusca);
   const toggle = useServerFn(toggleAlertaBusca);
+  const { intencao } = useIntencaoCliente();
+  // Finalidade sugerida pelo perfil ("comprar" -> venda, "alugar" -> aluguel).
+  // Só preenche quando a busca salva não define finalidade. "ambos" não restringe.
+  const finalidadePerfil = finalidadeBuscaDaIntencao(intencao);
 
   const [items, setItems] = useState<Busca[]>([]);
   const [imoveis, setImoveis] = useState<any[]>([]);
@@ -206,6 +212,10 @@ function MinhasBuscasPage() {
     ]) {
       if (f[k]) sp[k] = String(f[k]);
     }
+    // Busca sem finalidade definida: usa a do perfil (ver finalidadePerfil acima).
+    if ((!f.finalidade || f.finalidade === "todos") && finalidadePerfil) {
+      sp.finalidade = finalidadePerfil;
+    }
     return sp as any;
   }
 
@@ -270,6 +280,13 @@ function MinhasBuscasPage() {
                         <p className="mt-1.5 text-xs text-muted-foreground font-mono">
                           {resumo(b.filtros)}
                         </p>
+                        {finalidadePerfil &&
+                          (!b.filtros.finalidade || b.filtros.finalidade === "todos") && (
+                            <p className="mt-1 text-[11px] text-muted-foreground">
+                              Ao abrir, usamos {finalidadePerfil === "venda" ? "venda" : "aluguel"}{" "}
+                              (seu perfil).
+                            </p>
+                          )}
                         {b.ultimo_envio && (
                           <p className="mt-1 text-[11px] text-muted-foreground opacity-90">
                             Último disparo da fila:{" "}

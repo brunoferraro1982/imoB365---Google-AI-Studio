@@ -9,6 +9,7 @@ import {
   consumeProprietarioSignupIntent,
 } from "@/lib/signupIntent";
 import { toast } from "sonner";
+import { intencaoClienteValida } from "@/lib/clienteIntencao";
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({ meta: [{ name: "robots", content: "noindex, follow" }] }),
@@ -82,7 +83,14 @@ function AuthCallback() {
             return;
           }
 
-          await registerAsClientFn({ data: dadosClienteDoUsuario(user, profile?.nome) });
+          // Intenção escolhida no cadastro (metadado do signUp). Ausente em OAuth: fica NULL.
+          const intencao = intencaoClienteValida(user.user_metadata?.intencao_cliente);
+          await registerAsClientFn({
+            data: {
+              ...dadosClienteDoUsuario(user, profile?.nome),
+              ...(intencao ? { intencao_cliente: intencao } : {}),
+            },
+          });
           void navigate({
             to: escolhaExplicita === "proprietario" ? "/conta/meus-imoveis" : "/conta",
             replace: true,
