@@ -64,10 +64,24 @@ async function carregarConfig(): Promise<ConfigModeracao> {
     .maybeSingle();
   if (error) throw new Error(`config de moderação: ${error.message}`);
   if (!data) throw new Error("config de moderação ausente");
+
+  // Exceção de teste (somente dev). A coluna nova (migração 20261231350000) ainda não está
+  // em types.ts gerado, então é lida numa consulta separada e sem tipagem; o select acima
+  // continua tipado. Remover o cast quando types.ts for regenerado.
+  // Se a coluna não existir (produção sem a migração), o erro falha fechado: nunca aprova.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: linhaTeste, error: erroTeste } = await (supabaseAdmin as any)
+    .from("proprietario_config")
+    .select("moderacao_teste_aprova")
+    .eq("id", true)
+    .maybeSingle();
+  if (erroTeste) throw new Error(`config de moderação (teste): ${erroTeste.message}`);
+
   return {
     minFotos: data.min_fotos,
     denunciasParaPausar: data.denuncias_para_pausar,
     faixasPreco: data.faixas_preco,
+    moderacaoTesteAprova: linhaTeste?.moderacao_teste_aprova === true,
   };
 }
 
@@ -300,7 +314,8 @@ export async function moderarImovelProprietario(imovelId: string): Promise<Resul
         uf: imovel.endereco_uf,
         fotos: fotoPaths.length,
       },
-      fotoPaths,
+      // Exceção de teste (somente dev): a IA analisa só o texto, sem enviar as fotos.
+      config.moderacaoTesteAprova ? [] : fotoPaths,
     ),
   ]);
 
@@ -356,6 +371,21 @@ export async function moderarImovelProprietario(imovelId: string): Promise<Resul
       const motivo = "Limite de anúncios publicados do proprietário atingido";
       await aplicarVeredito(imovel.id, "rejeitado", [motivo]);
       return { imovelId, status: "rejeitado", motivos: [motivo], aplicado: true };
+    }
+    if (config.moderacaoTesteAprova) {
+      // Rastro obrigatório da exceção de teste (somente dev). Falha no log não desfaz a aprovação.
+      const { error: erroAudit } = await supabaseAdmin.from("audit_log").insert({
+        action: "proprietario.moderacao_aprovada",
+        entity: "imoveis",
+        entity_id: imovel.id,
+        user_id: imovel.proprietario_user_id,
+        metadata: {
+          motivo: "moderacao_teste_aprova",
+          fotos_checadas: false,
+          fotos_enviadas: fotoPaths.length,
+        },
+      });
+      if (erroAudit) console.error("[moderacao-proprietario] audit de teste:", erroAudit.message);
     }
     return { imovelId, status: "aprovado", motivos: [], aplicado: true };
   }
