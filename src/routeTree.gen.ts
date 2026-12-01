@@ -241,6 +241,7 @@ import { Route as ApiPublicCronStatusCleanupRouteImport } from './routes/api.pub
 import { Route as ApiPublicCronStatusCheckRouteImport } from './routes/api.public.cron.status-check'
 import { Route as ApiPublicCronSnapshotRouteImport } from './routes/api/public/cron.snapshot'
 import { Route as ApiPublicCronReguaCobrancaRouteImport } from './routes/api.public.cron.regua-cobranca'
+import { Route as ApiPublicCronRascunhosExpiradosRouteImport } from './routes/api.public.cron.rascunhos-expirados'
 import { Route as ApiPublicCronPlanosInadimplenciaRouteImport } from './routes/api.public.cron.planos-inadimplencia'
 import { Route as ApiPublicCronModeracaoProprietariosRouteImport } from './routes/api.public.cron.moderacao-proprietarios'
 import { Route as ApiPublicCronInadimplenciaRouteImport } from './routes/api.public.cron.inadimplencia'
@@ -1472,6 +1473,12 @@ const ApiPublicCronReguaCobrancaRoute =
     path: '/api/public/cron/regua-cobranca',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicCronRascunhosExpiradosRoute =
+  ApiPublicCronRascunhosExpiradosRouteImport.update({
+    id: '/api/public/cron/rascunhos-expirados',
+    path: '/api/public/cron/rascunhos-expirados',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronPlanosInadimplenciaRoute =
   ApiPublicCronPlanosInadimplenciaRouteImport.update({
     id: '/api/public/cron/planos-inadimplencia',
@@ -1806,6 +1813,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
   '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
+  '/api/public/cron/rascunhos-expirados': typeof ApiPublicCronRascunhosExpiradosRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -2056,6 +2064,7 @@ export interface FileRoutesByTo {
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
   '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
+  '/api/public/cron/rascunhos-expirados': typeof ApiPublicCronRascunhosExpiradosRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -2313,6 +2322,7 @@ export interface FileRoutesById {
   '/api/public/cron/inadimplencia': typeof ApiPublicCronInadimplenciaRoute
   '/api/public/cron/moderacao-proprietarios': typeof ApiPublicCronModeracaoProprietariosRoute
   '/api/public/cron/planos-inadimplencia': typeof ApiPublicCronPlanosInadimplenciaRoute
+  '/api/public/cron/rascunhos-expirados': typeof ApiPublicCronRascunhosExpiradosRoute
   '/api/public/cron/regua-cobranca': typeof ApiPublicCronReguaCobrancaRoute
   '/api/public/cron/snapshot': typeof ApiPublicCronSnapshotRoute
   '/api/public/cron/status-check': typeof ApiPublicCronStatusCheckRoute
@@ -2571,6 +2581,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/inadimplencia'
     | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
+    | '/api/public/cron/rascunhos-expirados'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -2821,6 +2832,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/inadimplencia'
     | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
+    | '/api/public/cron/rascunhos-expirados'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -3077,6 +3089,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/inadimplencia'
     | '/api/public/cron/moderacao-proprietarios'
     | '/api/public/cron/planos-inadimplencia'
+    | '/api/public/cron/rascunhos-expirados'
     | '/api/public/cron/regua-cobranca'
     | '/api/public/cron/snapshot'
     | '/api/public/cron/status-check'
@@ -3207,6 +3220,7 @@ export interface RootRouteChildren {
   ApiPublicCronInadimplenciaRoute: typeof ApiPublicCronInadimplenciaRoute
   ApiPublicCronModeracaoProprietariosRoute: typeof ApiPublicCronModeracaoProprietariosRoute
   ApiPublicCronPlanosInadimplenciaRoute: typeof ApiPublicCronPlanosInadimplenciaRoute
+  ApiPublicCronRascunhosExpiradosRoute: typeof ApiPublicCronRascunhosExpiradosRoute
   ApiPublicCronReguaCobrancaRoute: typeof ApiPublicCronReguaCobrancaRoute
   ApiPublicCronSnapshotRoute: typeof ApiPublicCronSnapshotRoute
   ApiPublicCronStatusCheckRoute: typeof ApiPublicCronStatusCheckRoute
@@ -4864,6 +4878,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronReguaCobrancaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/rascunhos-expirados': {
+      id: '/api/public/cron/rascunhos-expirados'
+      path: '/api/public/cron/rascunhos-expirados'
+      fullPath: '/api/public/cron/rascunhos-expirados'
+      preLoaderRoute: typeof ApiPublicCronRascunhosExpiradosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/planos-inadimplencia': {
       id: '/api/public/cron/planos-inadimplencia'
       path: '/api/public/cron/planos-inadimplencia'
@@ -5470,6 +5491,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronModeracaoProprietariosRoute:
     ApiPublicCronModeracaoProprietariosRoute,
   ApiPublicCronPlanosInadimplenciaRoute: ApiPublicCronPlanosInadimplenciaRoute,
+  ApiPublicCronRascunhosExpiradosRoute: ApiPublicCronRascunhosExpiradosRoute,
   ApiPublicCronReguaCobrancaRoute: ApiPublicCronReguaCobrancaRoute,
   ApiPublicCronSnapshotRoute: ApiPublicCronSnapshotRoute,
   ApiPublicCronStatusCheckRoute: ApiPublicCronStatusCheckRoute,

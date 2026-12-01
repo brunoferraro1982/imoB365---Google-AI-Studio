@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Building2, Home, Plus, ShieldCheck } from "lucide-react";
+import { Building2, Clock, Home, Plus, ShieldCheck } from "lucide-react";
+import { formatarPrazoRascunho, tempoRestanteRascunho } from "@/lib/rascunhoCliente";
 import { ContaCabecalho, ContaIcone } from "@/components/conta/ContaVisual";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,8 @@ type ImovelLinha = {
   moderacao_motivo: string | null;
   endereco_cidade: string | null;
   endereco_uf: string | null;
+  // Prazo do rascunho de cliente (migração 20261231340000). Ainda fora de types.ts.
+  rascunho_expira_em: string | null;
 };
 
 const TOM: Record<string, string> = {
@@ -57,7 +60,7 @@ function MeusImoveisPage() {
       const { data, error } = await supabase
         .from("imoveis")
         .select(
-          "id,titulo,preco,finalidade,tipo,status,publicado,moderacao_status,moderacao_motivo,endereco_cidade,endereco_uf",
+          "id,titulo,preco,finalidade,tipo,status,publicado,moderacao_status,moderacao_motivo,endereco_cidade,endereco_uf,rascunho_expira_em",
         )
         .eq("origem", "proprietario")
         .eq("proprietario_user_id", uid)
@@ -66,7 +69,8 @@ function MeusImoveisPage() {
       if (error) {
         setErro(true);
       } else {
-        setItems((data ?? []) as ImovelLinha[]);
+        // rascunho_expira_em ainda fora de types.ts: cast explícito.
+        setItems((data ?? []) as unknown as ImovelLinha[]);
       }
       setLoading(false);
     })().catch(() => {
@@ -160,6 +164,17 @@ function MeusImoveisPage() {
                         {situacao.label}
                       </span>
                     </div>
+                    {imovel.moderacao_status === "rascunho" && imovel.rascunho_expira_em ? (
+                      <p className="mt-2 flex items-start gap-1.5 text-sm text-amber-800 dark:text-amber-200">
+                        <Clock className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>
+                          Rascunho: aceite os Termos do Proprietário até{" "}
+                          {formatarPrazoRascunho(imovel.rascunho_expira_em)} (faltam{" "}
+                          {tempoRestanteRascunho(imovel.rascunho_expira_em)}), ou ele será excluído
+                          automaticamente.
+                        </span>
+                      </p>
+                    ) : null}
                     {imovel.moderacao_status === "rejeitado" && imovel.moderacao_motivo ? (
                       <p className="mt-2 text-sm text-red-700 dark:text-red-300">
                         Motivo: {traduzirMotivoParaDono(imovel.moderacao_motivo)}
