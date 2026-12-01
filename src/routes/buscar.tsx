@@ -49,6 +49,13 @@ import { CompararCheckbox, CompararBar } from "@/components/CompararSelector";
 
 const MapaImoveis = lazy(() => import("@/components/MapaImoveis"));
 
+/** Resultados por página da busca (paginação feita no banco). */
+const PAGE_SIZE = 24;
+
+/** Colunas do card de resultado — só a capa da galeria, nada além do que a tela mostra. */
+const SELECT_CARD =
+  "id,slug,titulo,finalidade,tipo,preco,quartos,banheiros,vagas,area_util,endereco_cidade,endereco_uf,endereco_bairro,latitude,longitude,aceita_financiamento,aceita_permuta,suites,imovel_fotos(storage_path,capa,ordem)";
+
 type SearchParams = {
   q?: string;
   finalidade?: "todos" | "venda" | "aluguel" | "temporada";
@@ -150,6 +157,9 @@ function Buscar() {
   const [saveName, setSaveName] = useState("");
   const [saveAlert, setSaveAlert] = useState(true);
   const [outraFinalidadeCount, setOutraFinalidadeCount] = useState<number | null>(null);
+  // Total de resultados (todas as páginas) e página atual, vinculada à chave dos filtros.
+  const [total, setTotal] = useState(0);
+  const [pag, setPag] = useState<{ key: string; n: number }>({ key: "", n: 1 });
 
   // Advanced filters state
   const [suites, setSuites] = useState<string>("");
@@ -253,56 +263,9 @@ function Buscar() {
       .replace(/[\u0300-\u036f]/g, "");
   }
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      let q = supabase
-        .from("imoveis")
-        .select(
-          "id,slug,titulo,finalidade,tipo,preco,quartos,banheiros,vagas,area_util,endereco_cidade,endereco_uf,endereco_bairro,latitude,longitude,caracteristicas,aceita_financiamento,aceita_permuta,suites,imovel_fotos(storage_path,capa,ordem)",
-        )
-        .eq("publicado", true)
-        .eq("status", "ativo");
-      // Achado real: buscar um pool de imóveis por recência e SÓ DEPOIS
-      // filtrar texto no client fazia imóveis de cidades que não foram
-      // atualizadas recentemente sumirem silenciosamente da busca conforme
-      // o catálogo cresce além do corte — mesma classe de bug já corrigida
-      // antes neste projeto pro ".limit(12)" da vitrine da home. Corrigido
-      // filtrando por texto NO BANCO (coluna gerada busca_localizacao, já
-      // normalizada via unaccent), antes de qualquer limite de linhas —
-      // assim o corte de linhas passa a valer sobre o resultado já
-      // filtrado, nunca sobre o catálogo inteiro.
-      const termoQ = normalizarBusca(searchDebounced || "");
-      if (termoQ) q = q.ilike("busca_localizacao", `%${termoQ}%`);
-      const termoBairro = normalizarBusca(sp.bairro || "");
-      if (termoBairro) q = q.ilike("busca_localizacao", `%${termoBairro}%`);
-      q = q.order("updated_at", { ascending: false }).limit(1000);
-      if (finalidade !== "todos")
-        q = q.eq("finalidade", finalidade as "venda" | "aluguel" | "temporada");
-      if (tipo) q = q.eq("tipo", tipo as any);
-      const quartosN = Number(quartos);
-      if (quartosN > 0) q = q.gte("quartos", quartosN);
-      const banheirosN = Number(banheiros);
-      if (banheirosN > 0) q = q.gte("banheiros", banheirosN);
-      const vagasN = Number(vagas);
-      if (vagasN > 0) q = q.gte("vagas", vagasN);
-      const areaMinN = Number(areaMin);
-      if (areaMinN > 0) q = q.gte("area_util", areaMinN);
-      const precoMinN = Number(precoMin);
-      if (precoMinN > 0) q = q.gte("preco", precoMinN);
-      const precoMaxN = Number(precoMax);
-      if (precoMaxN > 0) q = q.lte("preco", precoMaxN);
-      const { data } = await q;
-      const mapped = (data ?? []).map((d: any) => {
-        const fotos = (d.imovel_fotos ?? [])
-          .slice()
-          .sort((a: any, b: any) => (b.capa ? 1 : 0) - (a.capa ? 1 : 0) || a.ordem - b.ordem);
-        return { ...d, capa: fotos[0]?.storage_path ?? null };
-      });
-      setItems(mapped);
-      setLoading(false);
-    })();
-  }, [
+  // Chave estável dos filtros: quando ela muda, a página volta a 1 (sem precisar
+  // de um effect extra que dispararia uma consulta a mais).
+  const filtrosKey = JSON.stringify([
     finalidade,
     tipo,
     quartos,
@@ -313,30 +276,112 @@ function Buscar() {
     precoMax,
     searchDebounced,
     sp.bairro,
+    suites,
+    aceitaFinanciamento,
+    aceitaPermuta,
+    caracteristicasSelecionadas,
   ]);
+  const paginaAtual = pag.key === filtrosKey ? pag.n : 1;
+  const totalPaginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  const filtered = items.filter((i) => {
-    // Comparação de texto (cidade/bairro/título) já feita no banco — aqui só
-    // sobram os filtros avançados que ainda são client-side.
-    if (suites && i.suites != null && i.suites < Number(suites)) return false;
-    if (aceitaFinanciamento !== null && i.aceita_financiamento !== aceitaFinanciamento)
-      return false;
-    if (aceitaPermuta !== null && i.aceita_permuta !== aceitaPermuta) return false;
+  useEffect(() => {
+    let cancelado = false;
+    (async () => {
+      setLoading(true);
+      // Filtros aplicados NO BANCO, antes da paginação (mesmos critérios de antes).
+      const termoQ = normalizarBusca(searchDebounced || "");
+      const termoBairro = normalizarBusca(sp.bairro || "");
+      const aplicarFiltros = (q: any): any => {
+        q = q.eq("publicado", true).eq("status", "ativo");
+        // Texto (cidade/bairro/palavra-chave) via coluna gerada busca_localizacao (GIN trigram).
+        if (termoQ) q = q.ilike("busca_localizacao", `%${termoQ}%`);
+        if (termoBairro) q = q.ilike("busca_localizacao", `%${termoBairro}%`);
+        if (finalidade !== "todos") q = q.eq("finalidade", finalidade);
+        if (tipo) q = q.eq("tipo", tipo);
+        const quartosN = Number(quartos);
+        if (quartosN > 0) q = q.gte("quartos", quartosN);
+        const banheirosN = Number(banheiros);
+        if (banheirosN > 0) q = q.gte("banheiros", banheirosN);
+        const vagasN = Number(vagas);
+        if (vagasN > 0) q = q.gte("vagas", vagasN);
+        const areaMinN = Number(areaMin);
+        if (areaMinN > 0) q = q.gte("area_util", areaMinN);
+        const precoMinN = Number(precoMin);
+        if (precoMinN > 0) q = q.gte("preco", precoMinN);
+        const precoMaxN = Number(precoMax);
+        if (precoMaxN > 0) q = q.lte("preco", precoMaxN);
+        // Mesmo critério do antigo filtro no cliente: imóvel sem o dado (null) não é excluído.
+        const suitesN = Number(suites);
+        if (suitesN > 0) q = q.or(`suites.is.null,suites.gte.${suitesN}`);
+        if (aceitaFinanciamento !== null) q = q.eq("aceita_financiamento", aceitaFinanciamento);
+        if (aceitaPermuta !== null) q = q.eq("aceita_permuta", aceitaPermuta);
+        return q;
+      };
+      // Só a capa: embed da galeria ordenado (capa primeiro, depois ordem) e limitado a 1.
+      const comCapa = (q: any): any =>
+        q
+          .order("capa", { referencedTable: "imovel_fotos", ascending: false })
+          .order("ordem", { referencedTable: "imovel_fotos", ascending: true })
+          .limit(1, { referencedTable: "imovel_fotos" });
 
-    if (caracteristicasSelecionadas.length > 0) {
-      // Sem diferenciar caixa/acento e aceitando correspondência parcial
-      // ("Piscina" casa com "Piscina aquecida") — a IA e os cadastros não
-      // escrevem as características do mesmo jeito.
-      const itemCaracts: string[] = (i.caracteristicas || []).map(normCaract);
-      const hasAll = caracteristicasSelecionadas.every((c) => {
-        const alvo = normCaract(c);
-        return itemCaracts.some((ic) => ic.includes(alvo));
-      });
-      if (!hasAll) return false;
-    }
+      const from = (paginaAtual - 1) * PAGE_SIZE;
+      let rows: any[] = [];
+      let totalNovo = 0;
 
-    return true;
-  });
+      if (caracteristicasSelecionadas.length === 0) {
+        const { data, count } = await comCapa(
+          aplicarFiltros(supabase.from("imoveis").select(SELECT_CARD, { count: "exact" }))
+            .order("updated_at", { ascending: false })
+            .order("id", { ascending: true })
+            .range(from, from + PAGE_SIZE - 1),
+        );
+        rows = data ?? [];
+        totalNovo = count ?? 0;
+      } else {
+        // Características: a correspondência é parcial ("Piscina" casa com
+        // "Piscina aquecida") e não dá pra expressar com os operadores do
+        // PostgREST sobre array. Então: varre só id+características dos candidatos
+        // (sem fotos, leve), casa no cliente e busca no banco apenas a página pedida.
+        const { data: candidatos } = await aplicarFiltros(
+          supabase.from("imoveis").select("id,caracteristicas"),
+        )
+          .order("updated_at", { ascending: false })
+          .order("id", { ascending: true })
+          .limit(1000);
+        const ids = (candidatos ?? [])
+          .filter((c: any) => {
+            const itemCaracts: string[] = (c.caracteristicas || []).map(normCaract);
+            return caracteristicasSelecionadas.every((sel) => {
+              const alvo = normCaract(sel);
+              return itemCaracts.some((ic) => ic.includes(alvo));
+            });
+          })
+          .map((c: any) => c.id as string);
+        totalNovo = ids.length;
+        const pageIds = ids.slice(from, from + PAGE_SIZE);
+        if (pageIds.length > 0) {
+          const { data } = await comCapa(
+            supabase.from("imoveis").select(SELECT_CARD).in("id", pageIds),
+          );
+          rows = (data ?? []).sort(
+            (a: any, b: any) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id),
+          );
+        }
+      }
+
+      if (cancelado) return;
+      setItems(rows.map((d: any) => ({ ...d, capa: d.imovel_fotos?.[0]?.storage_path ?? null })));
+      setTotal(totalNovo);
+      setLoading(false);
+    })();
+    return () => {
+      cancelado = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtrosKey, paginaAtual]);
+
+  // Os filtros avançados agora vão para o banco; a lista já chega filtrada da página.
+  const filtered = items;
 
   const outraFinalidade =
     finalidade === "venda" ? "aluguel" : finalidade === "aluguel" ? "venda" : null;
@@ -354,7 +399,7 @@ function Buscar() {
       return;
     }
     const term = normalizarBusca(searchDebounced || sp.q || "");
-    if (!term || filtered.length > 0) {
+    if (!term || total > 0) {
       setOutraFinalidadeCount(null);
       return;
     }
@@ -374,7 +419,7 @@ function Buscar() {
       cancelado = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, finalidade, searchDebounced, sp.q, filtered.length]);
+  }, [loading, finalidade, searchDebounced, sp.q, total]);
 
   const pontosMapa = useMemo(() => {
     return filtered
@@ -714,11 +759,7 @@ function Buscar() {
           )}
 
           <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-            <span>
-              {loading
-                ? "Carregando…"
-                : `${filtered.length} resultado${filtered.length === 1 ? "" : "s"}`}
-            </span>
+            <span>{loading ? "Carregando…" : `${total} resultado${total === 1 ? "" : "s"}`}</span>
             {(tipo ||
               quartos ||
               banheiros ||
@@ -880,6 +921,32 @@ function Buscar() {
                 </div>
               ))}
             </div>
+          )}
+          {!loading && total > PAGE_SIZE && (
+            <nav
+              aria-label="Paginação dos resultados"
+              className="mt-8 flex items-center justify-center gap-3 text-sm"
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={paginaAtual <= 1}
+                onClick={() => setPag({ key: filtrosKey, n: paginaAtual - 1 })}
+              >
+                Anterior
+              </Button>
+              <span className="text-muted-foreground">
+                Página {paginaAtual} de {totalPaginas}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={paginaAtual >= totalPaginas}
+                onClick={() => setPag({ key: filtrosKey, n: paginaAtual + 1 })}
+              >
+                Próxima
+              </Button>
+            </nav>
           )}
         </div>
       </main>
