@@ -234,7 +234,10 @@ function SignupPage() {
     const { data: signUpData, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: redirectUrl, data: { nome } },
+      options: {
+        emailRedirectTo: redirectUrl,
+        data: { nome, intencao_cadastro: "cliente" },
+      },
     });
 
     if (error) {

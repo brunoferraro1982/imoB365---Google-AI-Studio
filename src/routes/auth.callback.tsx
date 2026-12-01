@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { registerAsClient } from "@/lib/onboarding.functions";
+import { dadosClienteDoUsuario } from "@/lib/clienteDados";
 import {
   consumeProfessionalSignupIntent,
   consumeProprietarioSignupIntent,
@@ -59,29 +60,31 @@ function AuthCallback() {
           // Sem esse sinal, todo cadastro novo vira cliente por padrão — mesmo
           // padrão das plataformas de referência: virar profissional é opt-in.
           const intencaoLocal = consumeProfessionalSignupIntent();
-          const intencaoMetadado = user.user_metadata?.intencao_cadastro === "profissional";
-          if (intencaoLocal || intencaoMetadado) {
+          const intencaoMetadado = user.user_metadata?.intencao_cadastro;
+          if (intencaoLocal || intencaoMetadado === "profissional") {
             void navigate({ to: "/onboarding", replace: true });
             return;
           }
 
-          const nome =
-            profile?.nome ||
-            (user.user_metadata?.nome as string | undefined) ||
-            (user.user_metadata?.full_name as string | undefined) ||
-            (user.user_metadata?.name as string | undefined) ||
-            user.email?.split("@")[0] ||
-            "Cliente";
+          // Conta sem perfil e sem intenção registrada nunca vira cliente sozinha:
+          // a pessoa escolhe o próprio perfil em /escolher-perfil. Só seguem direto
+          // os cadastros com escolha explícita já feita (cliente ou proprietário,
+          // gravada no signUp ou no marcador de proprietário).
+          const escolhaExplicita: "cliente" | "proprietario" | null =
+            anunciarComoProprietario || intencaoMetadado === "proprietario"
+              ? "proprietario"
+              : intencaoMetadado === "cliente"
+                ? "cliente"
+                : null;
 
-          const telefoneMeta = user.user_metadata?.telefone;
-          const telefone =
-            typeof telefoneMeta === "string" && /^\d{10,11}$/.test(telefoneMeta)
-              ? telefoneMeta
-              : undefined;
+          if (!escolhaExplicita) {
+            void navigate({ to: "/escolher-perfil", replace: true });
+            return;
+          }
 
-          await registerAsClientFn({ data: { nome, telefone } });
+          await registerAsClientFn({ data: dadosClienteDoUsuario(user, profile?.nome) });
           void navigate({
-            to: anunciarComoProprietario ? "/conta/meus-imoveis" : "/conta",
+            to: escolhaExplicita === "proprietario" ? "/conta/meus-imoveis" : "/conta",
             replace: true,
           });
           return;

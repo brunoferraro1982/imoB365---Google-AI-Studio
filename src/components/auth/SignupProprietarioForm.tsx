@@ -67,7 +67,7 @@ export function SignupProprietarioForm({ onBack }: { onBack: () => void }) {
       password,
       options: {
         emailRedirectTo: `${window.location.origin}/auth/callback`,
-        data: { nome: nome.trim(), telefone: telDigitos },
+        data: { nome: nome.trim(), telefone: telDigitos, intencao_cadastro: "proprietario" },
         captchaToken: captchaToken ?? undefined,
       },
     });
