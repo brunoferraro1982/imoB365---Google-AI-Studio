@@ -393,7 +393,7 @@ function Landing() {
             <p className="text-center text-sm md:text-left">
               <span className="font-bold">Você ou sua imobiliária ainda não estão aqui?</span>{" "}
               <span className="text-white/85">
-                Cadastre-se em 3 passos. 30 dias, sem cartão de crédito.
+                30 dias, sem cartão de crédito. Tenha todas as funcionalidades por 30 dias.
               </span>
             </p>
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
