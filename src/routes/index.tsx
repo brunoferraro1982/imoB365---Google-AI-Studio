@@ -105,14 +105,14 @@ const NOVIDADES = [
     titulo: "Administração de locação",
     descricao: "Repasses, parcelas e recibos do proprietário, em um só lugar.",
     icon: Wallet,
-    to: "/plataforma" as const,
-    hash: "financeiro",
+    to: "/plataforma/locacao" as const,
+    hash: undefined,
   },
   {
     titulo: "DIMOB",
     descricao: "Declaração anual à Receita, com assistente e validação.",
     icon: FileCheck,
-    to: "/ajuda/dimob" as const,
+    to: "/plataforma/dimob" as const,
     hash: undefined,
   },
   {
@@ -126,8 +126,8 @@ const NOVIDADES = [
     titulo: "Captação automática de leads",
     descricao: "Imóveis de sites de anúncios entram direto no seu funil de vendas.",
     icon: Radar,
-    to: "/plataforma" as const,
-    hash: "imoveis-e-leads",
+    to: "/plataforma/captacao" as const,
+    hash: undefined,
   },
   {
     titulo: "Nota fiscal de serviço",

@@ -346,7 +346,7 @@ function DimobPage() {
         <h1 className="text-2xl font-semibold">DIMOB — Declaração de Locação</h1>
         <p className="text-sm text-muted-foreground">{DIMOB_LEIAUTE_AVISO}</p>
         <Link
-          to="/ajuda/dimob"
+          to="/ajuda/dimob-guia"
           target="_blank"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
         >
