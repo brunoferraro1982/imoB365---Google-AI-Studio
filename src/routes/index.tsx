@@ -392,9 +392,7 @@ function Landing() {
           <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-[22px] border border-white/20 bg-[#0f1e3a]/55 px-5 py-4 text-white shadow-lg backdrop-blur-md md:flex-row">
             <p className="text-center text-sm md:text-left">
               <span className="font-bold">Você ou sua imobiliária ainda não estão aqui?</span>{" "}
-              <span className="text-white/85">
-                30 dias, sem cartão de crédito. Tenha todas as funcionalidades por 30 dias.
-              </span>
+              <span className="text-white/85">Tenha todas as funcionalidades por 30 dias.</span>
             </p>
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
               <Link
