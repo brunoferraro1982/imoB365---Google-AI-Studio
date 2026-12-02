@@ -334,8 +334,16 @@ function Landing() {
       <section
         id="novidades"
         aria-labelledby="novidades-titulo"
-        className="hero-brand relative isolate overflow-hidden border-t border-border bg-gradient-to-b from-primary/15 via-primary/5 to-background"
+        className="hero-brand relative isolate overflow-hidden border-t border-border bg-[#c3d7ef] dark:bg-[#0f1e3a]"
       >
+        {/* Mesmo tratamento da landing /lp/praia-grande: cidade ao fundo (opacity-35)
+            + overlay azul. Claro no tema claro (texto escuro), navy no escuro. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-30 bg-cover bg-center bg-no-repeat opacity-35"
+          style={{ backgroundImage: `url(${citySkylineHero})` }}
+        />
+        <div className="absolute inset-0 -z-20 bg-gradient-to-br from-[#c3d7ef]/85 via-[#c3d7ef]/80 to-[#c3d7ef]/75 dark:from-[#0f1e3a] dark:via-[#0f1e3a]/85 dark:to-[#0f1e3a]/40" />
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(620px_380px_at_15%_0%,rgba(237,125,49,.22),transparent_70%),radial-gradient(560px_360px_at_90%_35%,rgba(237,125,49,.14),transparent_70%)]" />
         <div className="mx-auto max-w-6xl px-6 py-14">
           <div className="flex items-center justify-center gap-3">
