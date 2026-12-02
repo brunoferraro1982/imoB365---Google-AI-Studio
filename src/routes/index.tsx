@@ -334,22 +334,22 @@ function Landing() {
       <section
         id="novidades"
         aria-labelledby="novidades-titulo"
-        className="hero-brand relative isolate overflow-hidden border-t border-border bg-[#c3d7ef] dark:bg-[#0f1e3a]"
+        className="hero-brand relative isolate overflow-hidden border-t border-white/10 bg-[#0f1e3a] text-white"
       >
         {/* Mesmo tratamento da landing /lp/praia-grande: cidade ao fundo (opacity-35)
-            + overlay azul. Claro no tema claro (texto escuro), navy no escuro. */}
+            sobre overlay navy em gradiente (#0f1e3a), igual em ambos os temas. */}
         <div
           aria-hidden="true"
           className="absolute inset-0 -z-30 bg-cover bg-center bg-no-repeat opacity-35"
           style={{ backgroundImage: `url(${citySkylineHero})` }}
         />
-        <div className="absolute inset-0 -z-20 bg-gradient-to-br from-[#c3d7ef]/85 via-[#c3d7ef]/80 to-[#c3d7ef]/75 dark:from-[#0f1e3a] dark:via-[#0f1e3a]/85 dark:to-[#0f1e3a]/40" />
+        <div className="absolute inset-0 -z-20 bg-gradient-to-br from-[#0f1e3a] via-[#0f1e3a]/85 to-[#0f1e3a]/40" />
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(620px_380px_at_15%_0%,rgba(237,125,49,.22),transparent_70%),radial-gradient(560px_360px_at_90%_35%,rgba(237,125,49,.14),transparent_70%)]" />
         <div className="mx-auto max-w-6xl px-6 py-14">
           <div className="flex items-center justify-center gap-3">
             <h2
               id="novidades-titulo"
-              className="text-center text-2xl font-bold tracking-tight md:text-3xl"
+              className="text-center text-2xl font-bold tracking-tight text-white md:text-3xl"
             >
               Novidades para a sua operação
             </h2>
@@ -366,7 +366,7 @@ function Landing() {
               <li key={n.titulo} className="min-w-0">
                 <a
                   href={n.href}
-                  className="glass-fosco group flex h-full min-w-0 items-start gap-3 rounded-[22px] bg-white/55 p-4 transition duration-300 hover:-translate-y-0.5 hover:bg-white/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="group flex h-full min-w-0 items-start gap-3 rounded-[22px] border border-white/20 bg-[#0f1e3a]/55 p-4 text-white shadow-lg backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-[#0f1e3a]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   <span
                     aria-hidden="true"
@@ -376,23 +376,23 @@ function Landing() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold leading-tight">{n.titulo}</span>
-                    <span className="mt-1 block text-xs leading-snug text-muted-foreground">
+                    <span className="mt-1 block text-xs leading-snug text-white/85">
                       {n.descricao}
                     </span>
                   </span>
                   <ArrowRight
                     aria-hidden="true"
-                    className="mt-0.5 h-4 w-4 shrink-0 text-primary opacity-50 transition group-hover:opacity-100"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-orange-200 opacity-70 transition group-hover:opacity-100"
                   />
                 </a>
               </li>
             ))}
           </ul>
 
-          <div className="glass-fosco mt-6 flex flex-col items-center justify-between gap-4 rounded-[22px] bg-white/55 px-5 py-4 md:flex-row">
+          <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-[22px] border border-white/20 bg-[#0f1e3a]/55 px-5 py-4 text-white shadow-lg backdrop-blur-md md:flex-row">
             <p className="text-center text-sm md:text-left">
               <span className="font-bold">Você ou sua imobiliária ainda não estão aqui?</span>{" "}
-              <span className="text-muted-foreground">
+              <span className="text-white/85">
                 Cadastre-se em 3 passos. 30 dias, sem cartão de crédito.
               </span>
             </p>
@@ -406,7 +406,7 @@ function Landing() {
               </Link>
               <Link
                 to="/planos"
-                className="inline-flex min-h-10 items-center justify-center rounded-full border border-primary/40 px-5 py-2 text-sm font-semibold text-foreground transition hover:bg-primary/5"
+                className="inline-flex min-h-10 items-center justify-center rounded-full border border-white/50 px-5 py-2 text-sm font-semibold text-white transition hover:bg-white/10"
               >
                 Ver planos
               </Link>
