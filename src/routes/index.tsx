@@ -98,53 +98,44 @@ type EmpreendCard = {
   descricao: string | null;
 };
 
-// Novidades do bloco da home. Cada uma leva primeiro à página que EXPLICA o recurso
-// (depois, pelo próprio fluxo, ao acesso). Só links para páginas existentes.
+// Seis widgets da home. Cada um leva à página que EXPLICA o recurso (criada à parte).
 const NOVIDADES = [
   {
     titulo: "Administração de locação",
-    descricao: "Repasses, parcelas e recibos do proprietário, em um só lugar.",
+    descricao: "Repasses, parcelas e recibos ao proprietário.",
     icon: Wallet,
-    to: "/plataforma" as const,
-    hash: "financeiro",
+    href: "/plataforma/locacao",
   },
   {
     titulo: "DIMOB",
-    descricao: "Declaração anual à Receita, com assistente e validação.",
+    descricao: "Declaração anual à Receita, com validação.",
     icon: FileCheck,
-    to: "/ajuda/dimob" as const,
-    hash: undefined,
+    href: "/plataforma/dimob",
   },
   {
     titulo: "Contratos com garantias",
-    descricao: "Fiador, seguro-fiança ou caução, com checklist antes de ativar o contrato.",
+    descricao: "Fiador, seguro-fiança ou caução, com checklist.",
     icon: ScrollText,
-    to: "/plataforma" as const,
-    hash: "juridico",
+    href: "/plataforma/contratos",
   },
   {
     titulo: "Captação automática de leads",
-    descricao: "Imóveis de sites de anúncios entram direto no seu funil de vendas.",
+    descricao: "Imóveis de sites de anúncios direto no funil.",
     icon: Radar,
-    to: "/plataforma" as const,
-    hash: "imoveis-e-leads",
+    href: "/plataforma/captacao",
   },
   {
     titulo: "Nota fiscal de serviço",
-    descricao: "Emissão de NFS-e a partir da comissão, com a sua própria conta.",
+    descricao: "NFS-e a partir da comissão, na sua conta.",
     icon: Receipt,
-    to: "/ajuda/nota-fiscal" as const,
-    hash: undefined,
+    href: "/plataforma/nota-fiscal",
   },
-];
-
-const PASSOS_CADASTRO = [
   {
-    titulo: "Escolha seu perfil",
-    texto: "comprar ou alugar, corretor/imobiliária ou proprietário",
+    titulo: "Assistente de IA",
+    descricao: "Tire dúvidas sobre imóveis e sobre a plataforma.",
+    icon: Bot,
+    href: "/plataforma/assistente-ia",
   },
-  { titulo: "Preencha seus dados", texto: "nome, e-mail e senha" },
-  { titulo: "Entre na plataforma", texto: "o teste já começa" },
 ];
 
 const PHRASES = [
@@ -338,118 +329,80 @@ function Landing() {
         </div>
       </section>
 
-      {/* NOVIDADES + CAPTAÇÃO — bloco de fundo azul de marca em liquid glass.
-          Esquerda: novidades; cada uma leva primeiro à página que explica o recurso.
-          Direita: gatilho de captação de novos clientes (cadastro em 3 passos). */}
+      {/* NOVIDADES — seis widgets curtos (um por recurso). Cada um leva à página que
+          explica o recurso. Faixa curta de cadastro logo abaixo. */}
       <section
         id="novidades"
         aria-labelledby="novidades-titulo"
-        className="relative isolate scroll-mt-20 overflow-hidden border-b border-border bg-gradient-to-br from-[#346ED6] via-[#2D62C8] to-[#2454B4] text-white"
+        className="hero-brand relative isolate overflow-hidden border-t border-border bg-gradient-to-b from-primary/15 via-primary/5 to-background"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(520px_340px_at_90%_0%,rgba(255,255,255,.22),transparent_70%),radial-gradient(480px_320px_at_0%_100%,rgba(255,255,255,.14),transparent_70%)]"
-        />
-        <div className="mx-auto max-w-6xl px-6 py-14 md:py-20">
-          <div className="flex flex-col items-center text-center">
-            <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-black uppercase tracking-wider text-[#2454B4] shadow-md">
-              Novo
-            </span>
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(620px_380px_at_15%_0%,rgba(237,125,49,.22),transparent_70%),radial-gradient(560px_360px_at_90%_35%,rgba(237,125,49,.14),transparent_70%)]" />
+        <div className="mx-auto max-w-6xl px-6 py-14">
+          <div className="flex items-center justify-center gap-3">
             <h2
               id="novidades-titulo"
-              className="mt-4 text-2xl font-bold tracking-tight md:text-3xl"
+              className="text-center text-2xl font-bold tracking-tight md:text-3xl"
             >
               Novidades para a sua operação
             </h2>
-            <p className="mt-2 max-w-2xl text-white/90">
-              Cada recurso tem uma página que explica o que ele faz antes de você entrar.
-            </p>
+            <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-primary-foreground">
+              Novo
+            </span>
           </div>
 
-          <div className="mt-10 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
-            <ul className="flex min-w-0 flex-col gap-3" aria-label="Novidades do produto">
-              {NOVIDADES.map((n) => (
-                <li key={n.titulo} className="min-w-0">
-                  <Link
-                    to={n.to}
-                    hash={n.hash}
-                    className="group flex min-h-11 min-w-0 items-start gap-4 rounded-2xl border border-white/25 bg-[#2454B4] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.3),0_12px_30px_-14px_rgba(5,20,60,.6)] transition hover:-translate-y-0.5 hover:border-white/55 supports-[backdrop-filter]:bg-white/10 supports-[backdrop-filter]:backdrop-blur-xl md:p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#2454B4]"
+          <ul
+            className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            aria-label="Novidades do produto"
+          >
+            {NOVIDADES.map((n) => (
+              <li key={n.titulo} className="min-w-0">
+                <a
+                  href={n.href}
+                  className="glass-fosco group flex h-full min-w-0 items-start gap-3 rounded-[22px] bg-white/55 p-4 transition duration-300 hover:-translate-y-0.5 hover:bg-white/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#ed7d31] to-[#b4520f] text-white shadow-md"
                   >
-                    <span
-                      aria-hidden="true"
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/20 text-white"
-                    >
-                      <n.icon className="h-5 w-5" />
+                    <n.icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold leading-tight">{n.titulo}</span>
+                    <span className="mt-1 block text-xs leading-snug text-muted-foreground">
+                      {n.descricao}
                     </span>
-                    <span className="min-w-0 flex-1 break-words">
-                      <span className="block text-base font-bold leading-tight md:text-lg">
-                        {n.titulo}
-                      </span>
-                      <span className="mt-1 block text-sm leading-snug text-white/90">
-                        {n.descricao}
-                      </span>
-                      <span className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-white underline-offset-4 group-hover:underline">
-                        Como funciona
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-primary opacity-50 transition group-hover:opacity-100"
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
 
-            <aside
-              aria-labelledby="captacao-titulo"
-              className="min-w-0 rounded-[26px] border border-white/30 bg-[#2454B4] p-6 shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_18px_40px_-18px_rgba(5,20,60,.7)] supports-[backdrop-filter]:bg-white/15 supports-[backdrop-filter]:backdrop-blur-2xl md:p-8 lg:sticky lg:top-24"
-            >
-              <span className="inline-flex rounded-full bg-white/20 px-3 py-1 text-xs font-semibold uppercase tracking-wider">
-                Teste grátis por 30 dias
+          <div className="glass-fosco mt-6 flex flex-col items-center justify-between gap-4 rounded-[22px] bg-white/55 px-5 py-4 md:flex-row">
+            <p className="text-center text-sm md:text-left">
+              <span className="font-bold">Você ou sua imobiliária ainda não estão aqui?</span>{" "}
+              <span className="text-muted-foreground">
+                Cadastre-se em 3 passos. 30 dias, sem cartão de crédito.
               </span>
-              <h3
-                id="captacao-titulo"
-                className="mt-4 text-2xl font-bold leading-tight tracking-tight md:text-3xl"
+            </p>
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+              <Link
+                to="/signup"
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground shadow-md transition hover:-translate-y-0.5"
               >
-                Você ou sua imobiliária ainda não estão aqui?
-              </h3>
-              <p className="mt-3 text-white/90">
-                Cadastre-se em três passos e use o plano Business por 30 dias. Sem cartão de
-                crédito.
-              </p>
-              <ol className="mt-6 space-y-3 text-sm">
-                {PASSOS_CADASTRO.map((p, idx) => (
-                  <li key={p.titulo} className="flex items-start gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-sm font-bold text-[#2454B4]"
-                    >
-                      {idx + 1}
-                    </span>
-                    <span className="min-w-0 break-words pt-0.5">
-                      <span className="font-semibold">{p.titulo}</span>
-                      <span className="text-white/85"> — {p.texto}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-5 text-sm text-white/85">
-                Após os 30 dias, seus dados continuam salvos. Para seguir usando, escolha um plano.
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  to="/signup"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#2454B4] shadow-lg transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#2454B4]"
-                >
-                  Começar teste grátis
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/planos"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/60 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#2454B4]"
-                >
-                  Ver planos e preços
-                </Link>
-              </div>
-            </aside>
+                Começar teste grátis
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/planos"
+                className="inline-flex min-h-10 items-center justify-center rounded-full border border-primary/40 px-5 py-2 text-sm font-semibold text-foreground transition hover:bg-primary/5"
+              >
+                Ver planos
+              </Link>
+            </div>
           </div>
         </div>
       </section>
