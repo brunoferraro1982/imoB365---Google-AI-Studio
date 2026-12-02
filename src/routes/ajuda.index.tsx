@@ -157,8 +157,8 @@ const ARTIGOS = [
       "Cadastre o declarante, confira locações e vendas e gere a prévia com os totais antes de baixar o TXT.",
       "Importe o arquivo no programa oficial DIMOB, marque a declaração de veracidade e transmita pelo Receitanet.",
     ],
-    href: "/ajuda/dimob",
-    linkLabel: "Ver guia completo, passo a passo",
+    href: "/plataforma/dimob",
+    linkLabel: "Ver como funciona, passo a passo",
   },
 ];
 

@@ -32,13 +32,18 @@ import {
   FileSignature,
   Wallet,
   Route as RouteIcon,
+  FileCheck,
+  ScrollText,
+  Bot,
+  House,
+  Megaphone,
+  Receipt,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBRL, FINALIDADE_LABEL, TIPO_LABEL } from "@/lib/format";
 import { urlFotoPublica, useFotosPublicas } from "@/lib/fotosPublicas";
-import { CORPORATE_TENANT_SLUG } from "@/lib/corporateTenant";
 import { comporDestaques, type TenantMeta } from "@/lib/featuredImoveis";
 import { getVisitorRegion } from "@/lib/geo.functions";
 import { seoHead, getSeoConfig, DEFAULT_SEO_GLOBAL } from "@/lib/seo";
@@ -78,16 +83,6 @@ type ImovelCard = {
   updated_at: string | null;
 };
 
-type TenantCard = {
-  id: string;
-  slug: string;
-  nome: string;
-  total: number;
-  logoUrl: string | null;
-  cidadesAtuacao: string[] | null;
-  regiaoAtuacao: string | null;
-};
-
 type EmpreendCard = {
   id: string;
   slug: string;
@@ -102,6 +97,46 @@ type EmpreendCard = {
   fotos_urls: string[];
   descricao: string | null;
 };
+
+// Seis widgets da home. Cada um leva à página que EXPLICA o recurso (criada à parte).
+const NOVIDADES = [
+  {
+    titulo: "Administração de locação",
+    descricao: "Repasses, parcelas e recibos ao proprietário.",
+    icon: Wallet,
+    href: "/plataforma/locacao",
+  },
+  {
+    titulo: "DIMOB",
+    descricao: "Declaração anual à Receita, com validação.",
+    icon: FileCheck,
+    href: "/plataforma/dimob",
+  },
+  {
+    titulo: "Contratos com garantias",
+    descricao: "Fiador, seguro-fiança ou caução, com checklist.",
+    icon: ScrollText,
+    href: "/plataforma/contratos",
+  },
+  {
+    titulo: "Captação automática de leads",
+    descricao: "Imóveis de sites de anúncios direto no funil.",
+    icon: Radar,
+    href: "/plataforma/captacao",
+  },
+  {
+    titulo: "Nota fiscal de serviço",
+    descricao: "NFS-e a partir da comissão, na sua conta.",
+    icon: Receipt,
+    href: "/plataforma/nota-fiscal",
+  },
+  {
+    titulo: "Assistente de IA",
+    descricao: "Tire dúvidas sobre imóveis e sobre a plataforma.",
+    icon: Bot,
+    href: "/plataforma/assistente-ia",
+  },
+];
 
 const PHRASES = [
   "com quem entende do seu bairro.",
@@ -154,16 +189,14 @@ function Landing() {
   const [imoveis, setImoveis] = useState<ImovelCard[]>([]);
   const fotosMapa = useFotosPublicas(imoveis.map((i) => i.id));
   const [empreendimentos, setEmpreendimentos] = useState<EmpreendCard[]>([]);
-  const [tenants, setTenants] = useState<TenantCard[]>([]);
-  const [tenantsLoaded, setTenantsLoaded] = useState(false);
 
   useEffect(() => {
     (async () => {
       // Consultas independentes em paralelo (antes eram em cascata: imóveis →
-      // tenants do pool → tenants da vitrine → contagens → empreendimentos).
+      // pool → empreendimentos).
       // O metadado do tenant (slug/tipo) vem embutido no próprio select de
       // imóveis, então não há segunda ida ao banco pra classificar o pool.
-      const [{ data }, region, { data: ts }, { data: empData }] = await Promise.all([
+      const [{ data }, region, { data: empData }] = await Promise.all([
         supabase
           .from("imoveis")
           .select(
@@ -182,18 +215,6 @@ function Landing() {
           .limit(1, { referencedTable: "imovel_fotos" })
           .limit(60),
         getVisitorRegion().catch(() => null),
-        supabase
-          .from("tenants")
-          .select("id,slug,nome,tema,cidades_atuacao,regiao_atuacao")
-          .in("status", ["active", "trial"])
-          // imoB365 (Tenant 0) é a fornecedora da plataforma, não uma cliente —
-          // não pode aparecer na vitrine de "Imobiliárias parceiras" ao lado
-          // dos próprios clientes que usam o SaaS.
-          .neq("slug", CORPORATE_TENANT_SLUG)
-          // Vitrine de parceiros "premium" — só aparece quem o super_admin
-          // liberou explicitamente em /admin/tenants ("Exibir na Home").
-          .eq("exibir_na_home", true)
-          .limit(12),
         (supabase as any)
           .from("empreendimentos")
           .select(
@@ -218,32 +239,6 @@ function Landing() {
       );
       setImoveis(comporDestaques(pool, tenantMeta, region, { limit: 8 }));
       setEmpreendimentos((empData as EmpreendCard[]) ?? []);
-
-      // Contagem por tenant em paralelo (head: sem corpo, só o total).
-      const tenantRows = (ts ?? []) as any[];
-      const totais = await Promise.all(
-        tenantRows.map(async (t) => {
-          const { count } = await supabase
-            .from("imoveis")
-            .select("id", { count: "exact", head: true })
-            .eq("tenant_id", t.id)
-            .eq("publicado", true)
-            .eq("status", "ativo");
-          return count ?? 0;
-        }),
-      );
-      setTenants(
-        tenantRows.map((t, idx) => ({
-          id: t.id,
-          slug: t.slug,
-          nome: t.nome,
-          total: totais[idx],
-          logoUrl: (t.tema as { logo_url?: string } | null)?.logo_url ?? null,
-          cidadesAtuacao: t.cidades_atuacao ?? null,
-          regiaoAtuacao: t.regiao_atuacao ?? null,
-        })),
-      );
-      setTenantsLoaded(true);
     })();
   }, []);
 
@@ -334,83 +329,86 @@ function Landing() {
         </div>
       </section>
 
-      {/* IMOBILIÁRIAS PARCEIRAS (Liquid Glass) — parceiros (70%) | cadastro (30%) */}
+      {/* NOVIDADES — seis widgets curtos (um por recurso). Cada um leva à página que
+          explica o recurso. Faixa curta de cadastro logo abaixo. */}
       <section
-        id="parceiros"
-        className="hero-brand relative isolate scroll-mt-20 overflow-hidden border-b border-border bg-muted/30"
+        id="novidades"
+        aria-labelledby="novidades-titulo"
+        className="hero-brand relative isolate overflow-hidden border-t border-white/10 bg-[#0f1e3a] text-white"
       >
-        {/* fundo Liquid Glass acinzentado suave (sem azul/laranja) */}
-        <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-100 via-zinc-50 to-slate-200/80 dark:from-zinc-900 dark:via-zinc-950 dark:to-zinc-900" />
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(560px_340px_at_8%_100%,rgba(100,116,139,.16),transparent_70%),radial-gradient(480px_300px_at_95%_0%,rgba(148,163,184,.20),transparent_70%)]" />
-
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-stretch gap-6 px-6 py-14 md:grid-cols-[7fr_3fr] md:py-16">
-          <div className="glass-fosco min-w-0 rounded-[28px] p-6 md:p-7">
-            <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
-              Corretores e Imobiliárias parceiras
+        {/* Mesmo tratamento da landing /lp/praia-grande: cidade ao fundo (opacity-35)
+            sobre overlay navy em gradiente (#0f1e3a), igual em ambos os temas. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-30 bg-cover bg-center bg-no-repeat opacity-35"
+          style={{ backgroundImage: `url(${citySkylineHero})` }}
+        />
+        <div className="absolute inset-0 -z-20 bg-gradient-to-br from-[#0f1e3a] via-[#0f1e3a]/85 to-[#0f1e3a]/40" />
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(620px_380px_at_15%_0%,rgba(237,125,49,.22),transparent_70%),radial-gradient(560px_360px_at_90%_35%,rgba(237,125,49,.14),transparent_70%)]" />
+        <div className="mx-auto max-w-6xl px-6 py-14">
+          <div className="flex items-center justify-center gap-3">
+            <h2
+              id="novidades-titulo"
+              className="text-center text-2xl font-bold tracking-tight text-white md:text-3xl"
+            >
+              Novidades para a sua operação
             </h2>
-            <p className="mt-2 text-muted-foreground">
-              Trabalhamos lado a lado com quem entende do mercado local.
-            </p>
-            <div className="mt-6 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {!tenantsLoaded &&
-                Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="glass-claro h-24 animate-pulse rounded-2xl" />
-                ))}
-              {tenants.map((t) => (
-                <Link
-                  key={t.id}
-                  to="/site/$slug"
-                  params={{ slug: t.slug }}
-                  className="glass-claro group flex min-w-0 items-center gap-4 rounded-2xl bg-white/55 p-4 transition hover:-translate-y-0.5 hover:bg-white/80"
-                >
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    {t.logoUrl ? (
-                      <img
-                        src={t.logoUrl}
-                        alt={t.nome}
-                        className="h-14 w-14 rounded-lg object-cover"
-                      />
-                    ) : (
-                      <Building className="h-6 w-6" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold group-hover:text-primary">
-                      {t.nome}
-                    </div>
-                    <div className="text-xs text-muted-foreground">{t.total} imóveis ativos</div>
-                    {(t.cidadesAtuacao?.length || t.regiaoAtuacao) && (
-                      <p
-                        className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground"
-                        title={[...(t.cidadesAtuacao ?? []), t.regiaoAtuacao]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      >
-                        <MapPin className="h-3 w-3 shrink-0" />
-                        {[...(t.cidadesAtuacao ?? []), t.regiaoAtuacao].filter(Boolean).join(" · ")}
-                      </p>
-                    )}
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-primary-foreground">
+              Novo
+            </span>
           </div>
 
-          <div className="glass-fosco relative flex min-w-0 flex-col items-start justify-center overflow-hidden rounded-[28px] p-6 md:p-7">
-            <span className="relative grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[#ed7d31] to-[#b4520f] text-white shadow-md">
-              <Building className="h-6 w-6" />
-            </span>
-            <h3 className="relative mt-4 text-xl font-bold leading-tight tracking-tight md:text-2xl">
-              Você ou sua imobiliária ainda não estão aqui?
-            </h3>
-            <p className="relative mt-2 text-sm text-muted-foreground">
-              Cadastre-se grátis e comece a divulgar seus imóveis em minutos.
+          <ul
+            className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            aria-label="Novidades do produto"
+          >
+            {NOVIDADES.map((n) => (
+              <li key={n.titulo} className="min-w-0">
+                <a
+                  href={n.href}
+                  className="group flex h-full min-w-0 items-start gap-3 rounded-[22px] border border-white/20 bg-[#0f1e3a]/55 p-4 text-white shadow-lg backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-[#0f1e3a]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#ed7d31] to-[#b4520f] text-white shadow-md"
+                  >
+                    <n.icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold leading-tight">{n.titulo}</span>
+                    <span className="mt-1 block text-xs leading-snug text-white/85">
+                      {n.descricao}
+                    </span>
+                  </span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-orange-200 opacity-70 transition group-hover:opacity-100"
+                  />
+                </a>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-[22px] border border-white/20 bg-[#0f1e3a]/55 px-5 py-4 text-white shadow-lg backdrop-blur-md md:flex-row">
+            <p className="text-center text-sm md:text-left">
+              <span className="font-bold">Você ou sua imobiliária ainda não estão aqui?</span>{" "}
+              <span className="text-white/85">Tenha todas as funcionalidades por 30 dias.</span>
             </p>
-            <Link to="/signup" className="relative mt-5 block w-full">
-              <Button className="h-auto w-full whitespace-normal rounded-full px-5 py-2.5 shadow-lg shadow-primary/20">
-                Quero efetuar o cadastro agora!
-              </Button>
-            </Link>
+            <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+              <Link
+                to="/signup"
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground shadow-md transition hover:-translate-y-0.5"
+              >
+                Começar teste grátis
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/planos"
+                className="inline-flex min-h-10 items-center justify-center rounded-full border border-white/50 px-5 py-2 text-sm font-semibold text-white transition hover:bg-white/10"
+              >
+                Ver planos
+              </Link>
+            </div>
           </div>
         </div>
       </section>

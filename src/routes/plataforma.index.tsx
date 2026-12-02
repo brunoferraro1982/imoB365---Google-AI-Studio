@@ -44,7 +44,7 @@ import {
 } from "@/components/portal/PaginaGlass";
 import { Fluxograma, type Etapa } from "@/components/portal/Fluxograma";
 
-export const Route = createFileRoute("/plataforma")({
+export const Route = createFileRoute("/plataforma/")({
   head: async () =>
     seoHead({
       seo: await getSeoConfig(),
@@ -65,6 +65,17 @@ type Pilar = {
   inclui: string[];
   fluxo: Etapa[];
   resultado: string;
+  /** Páginas dedicadas (fluxograma) que detalham este módulo. */
+  paginas?: {
+    label: string;
+    to:
+      | "/plataforma/locacao"
+      | "/plataforma/dimob"
+      | "/plataforma/captacao"
+      | "/plataforma/contratos"
+      | "/plataforma/nota-fiscal"
+      | "/plataforma/assistente-ia";
+  }[];
 };
 
 const PILARES: Pilar[] = [
@@ -87,6 +98,7 @@ const PILARES: Pilar[] = [
       { icon: CalendarCheck, titulo: "Visita", texto: "Agendada e registrada" },
     ],
     resultado: "Negócio encaminhado, sem perder lead",
+    paginas: [{ label: "Ver captação automática", to: "/plataforma/captacao" }],
   },
   {
     id: "financeiro",
@@ -102,6 +114,11 @@ const PILARES: Pilar[] = [
       { icon: BarChart3, titulo: "Relatórios", texto: "Faturamento do período" },
     ],
     resultado: "Fechamento mensal sem surpresa",
+    paginas: [
+      { label: "Administração de locação", to: "/plataforma/locacao" },
+      { label: "DIMOB", to: "/plataforma/dimob" },
+      { label: "Nota fiscal de serviço", to: "/plataforma/nota-fiscal" },
+    ],
   },
   {
     id: "marketing",
@@ -142,6 +159,7 @@ const PILARES: Pilar[] = [
       { icon: ClipboardCheck, titulo: "Checklist", texto: "Documentação conferida" },
     ],
     resultado: "Contrato seguro e rastreável",
+    paginas: [{ label: "Contratos com garantias", to: "/plataforma/contratos" }],
   },
   {
     id: "e-learning",
@@ -178,6 +196,7 @@ const E_TEM_MAIS = [
     icon: Sparkles,
     title: "Assistente de IA especializado em imóveis",
     desc: "Pergunte sobre financiamento, ITBI, documentação e mercado imobiliário e receba resposta na hora, rodando em infraestrutura própria — sem depender de API paga de terceiro. Acesso ilimitado nos planos Pro e Business.",
+    to: "/plataforma/assistente-ia" as const,
   },
   {
     icon: Rocket,
@@ -254,6 +273,19 @@ function PlataformaPage() {
                       </li>
                     ))}
                   </ul>
+                  {p.paginas && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {p.paginas.map((pg) => (
+                        <Link
+                          key={pg.to}
+                          to={pg.to}
+                          className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          {pg.label} →
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className={invertido ? "md:order-1" : ""}>
                   <Fluxograma
@@ -284,6 +316,14 @@ function PlataformaPage() {
                   <div>
                     <h3 className="text-sm font-bold">{m.title}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">{m.desc}</p>
+                    {"to" in m && m.to && (
+                      <Link
+                        to={m.to}
+                        className="mt-2 inline-flex text-xs font-bold text-primary hover:underline"
+                      >
+                        Ver como funciona →
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}
