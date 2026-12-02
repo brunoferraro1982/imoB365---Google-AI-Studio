@@ -68,7 +68,13 @@ type Pilar = {
   /** Páginas dedicadas (fluxograma) que detalham este módulo. */
   paginas?: {
     label: string;
-    to: "/plataforma/locacao" | "/plataforma/dimob" | "/plataforma/captacao";
+    to:
+      | "/plataforma/locacao"
+      | "/plataforma/dimob"
+      | "/plataforma/captacao"
+      | "/plataforma/contratos"
+      | "/plataforma/nota-fiscal"
+      | "/plataforma/assistente-ia";
   }[];
 };
 
@@ -111,6 +117,7 @@ const PILARES: Pilar[] = [
     paginas: [
       { label: "Administração de locação", to: "/plataforma/locacao" },
       { label: "DIMOB", to: "/plataforma/dimob" },
+      { label: "Nota fiscal de serviço", to: "/plataforma/nota-fiscal" },
     ],
   },
   {
@@ -152,6 +159,7 @@ const PILARES: Pilar[] = [
       { icon: ClipboardCheck, titulo: "Checklist", texto: "Documentação conferida" },
     ],
     resultado: "Contrato seguro e rastreável",
+    paginas: [{ label: "Contratos com garantias", to: "/plataforma/contratos" }],
   },
   {
     id: "e-learning",
@@ -188,6 +196,7 @@ const E_TEM_MAIS = [
     icon: Sparkles,
     title: "Assistente de IA especializado em imóveis",
     desc: "Pergunte sobre financiamento, ITBI, documentação e mercado imobiliário e receba resposta na hora, rodando em infraestrutura própria — sem depender de API paga de terceiro. Acesso ilimitado nos planos Pro e Business.",
+    to: "/plataforma/assistente-ia" as const,
   },
   {
     icon: Rocket,
@@ -307,6 +316,14 @@ function PlataformaPage() {
                   <div>
                     <h3 className="text-sm font-bold">{m.title}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">{m.desc}</p>
+                    {"to" in m && m.to && (
+                      <Link
+                        to={m.to}
+                        className="mt-2 inline-flex text-xs font-bold text-primary hover:underline"
+                      >
+                        Ver como funciona →
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}

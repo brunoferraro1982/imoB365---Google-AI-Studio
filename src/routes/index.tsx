@@ -116,7 +116,7 @@ const NOVIDADES = [
     titulo: "Contratos com garantias",
     descricao: "Fiador, seguro-fiança ou caução, com checklist.",
     icon: ScrollText,
-    href: "/plataforma#juridico",
+    href: "/plataforma/contratos",
   },
   {
     titulo: "Captação automática de leads",
@@ -128,13 +128,13 @@ const NOVIDADES = [
     titulo: "Nota fiscal de serviço",
     descricao: "NFS-e a partir da comissão, na sua conta.",
     icon: Receipt,
-    href: "/ajuda/nota-fiscal",
+    href: "/plataforma/nota-fiscal",
   },
   {
     titulo: "Assistente de IA",
     descricao: "Tire dúvidas sobre imóveis e sobre a plataforma.",
     icon: Bot,
-    href: "/ajuda",
+    href: "/plataforma/assistente-ia",
   },
 ];
 
