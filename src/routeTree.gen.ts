@@ -52,9 +52,12 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as VisitaCheckinTokenRouteImport } from './routes/visita-checkin.$token'
 import { Route as SiteSlugRouteImport } from './routes/site.$slug'
 import { Route as QueroAnunciarTenantSlugRouteImport } from './routes/quero-anunciar.$tenantSlug'
+import { Route as PlataformaNotaFiscalRouteImport } from './routes/plataforma.nota-fiscal'
 import { Route as PlataformaLocacaoRouteImport } from './routes/plataforma.locacao'
 import { Route as PlataformaDimobRouteImport } from './routes/plataforma.dimob'
+import { Route as PlataformaContratosRouteImport } from './routes/plataforma.contratos'
 import { Route as PlataformaCaptacaoRouteImport } from './routes/plataforma.captacao'
+import { Route as PlataformaAssistenteIaRouteImport } from './routes/plataforma.assistente-ia'
 import { Route as LpPraiaGrandeRouteImport } from './routes/lp.praia-grande'
 import { Route as LSlugRouteImport } from './routes/l.$slug'
 import { Route as ImovelSlugRouteImport } from './routes/imovel.$slug'
@@ -486,6 +489,11 @@ const QueroAnunciarTenantSlugRoute = QueroAnunciarTenantSlugRouteImport.update({
   path: '/quero-anunciar/$tenantSlug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlataformaNotaFiscalRoute = PlataformaNotaFiscalRouteImport.update({
+  id: '/plataforma/nota-fiscal',
+  path: '/plataforma/nota-fiscal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlataformaLocacaoRoute = PlataformaLocacaoRouteImport.update({
   id: '/plataforma/locacao',
   path: '/plataforma/locacao',
@@ -496,9 +504,19 @@ const PlataformaDimobRoute = PlataformaDimobRouteImport.update({
   path: '/plataforma/dimob',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlataformaContratosRoute = PlataformaContratosRouteImport.update({
+  id: '/plataforma/contratos',
+  path: '/plataforma/contratos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlataformaCaptacaoRoute = PlataformaCaptacaoRouteImport.update({
   id: '/plataforma/captacao',
   path: '/plataforma/captacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlataformaAssistenteIaRoute = PlataformaAssistenteIaRouteImport.update({
+  id: '/plataforma/assistente-ia',
+  path: '/plataforma/assistente-ia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LpPraiaGrandeRoute = LpPraiaGrandeRouteImport.update({
@@ -1733,9 +1751,12 @@ export interface FileRoutesByFullPath {
   '/imovel/$slug': typeof ImovelSlugRoute
   '/l/$slug': typeof LSlugRoute
   '/lp/praia-grande': typeof LpPraiaGrandeRoute
+  '/plataforma/assistente-ia': typeof PlataformaAssistenteIaRoute
   '/plataforma/captacao': typeof PlataformaCaptacaoRoute
+  '/plataforma/contratos': typeof PlataformaContratosRoute
   '/plataforma/dimob': typeof PlataformaDimobRoute
   '/plataforma/locacao': typeof PlataformaLocacaoRoute
+  '/plataforma/nota-fiscal': typeof PlataformaNotaFiscalRoute
   '/quero-anunciar/$tenantSlug': typeof QueroAnunciarTenantSlugRoute
   '/site/$slug': typeof SiteSlugRoute
   '/visita-checkin/$token': typeof VisitaCheckinTokenRoute
@@ -1990,9 +2011,12 @@ export interface FileRoutesByTo {
   '/imovel/$slug': typeof ImovelSlugRoute
   '/l/$slug': typeof LSlugRoute
   '/lp/praia-grande': typeof LpPraiaGrandeRoute
+  '/plataforma/assistente-ia': typeof PlataformaAssistenteIaRoute
   '/plataforma/captacao': typeof PlataformaCaptacaoRoute
+  '/plataforma/contratos': typeof PlataformaContratosRoute
   '/plataforma/dimob': typeof PlataformaDimobRoute
   '/plataforma/locacao': typeof PlataformaLocacaoRoute
+  '/plataforma/nota-fiscal': typeof PlataformaNotaFiscalRoute
   '/quero-anunciar/$tenantSlug': typeof QueroAnunciarTenantSlugRoute
   '/site/$slug': typeof SiteSlugRoute
   '/visita-checkin/$token': typeof VisitaCheckinTokenRoute
@@ -2252,9 +2276,12 @@ export interface FileRoutesById {
   '/imovel/$slug': typeof ImovelSlugRoute
   '/l/$slug': typeof LSlugRoute
   '/lp/praia-grande': typeof LpPraiaGrandeRoute
+  '/plataforma/assistente-ia': typeof PlataformaAssistenteIaRoute
   '/plataforma/captacao': typeof PlataformaCaptacaoRoute
+  '/plataforma/contratos': typeof PlataformaContratosRoute
   '/plataforma/dimob': typeof PlataformaDimobRoute
   '/plataforma/locacao': typeof PlataformaLocacaoRoute
+  '/plataforma/nota-fiscal': typeof PlataformaNotaFiscalRoute
   '/quero-anunciar/$tenantSlug': typeof QueroAnunciarTenantSlugRoute
   '/site/$slug': typeof SiteSlugRoute
   '/visita-checkin/$token': typeof VisitaCheckinTokenRoute
@@ -2516,9 +2543,12 @@ export interface FileRouteTypes {
     | '/imovel/$slug'
     | '/l/$slug'
     | '/lp/praia-grande'
+    | '/plataforma/assistente-ia'
     | '/plataforma/captacao'
+    | '/plataforma/contratos'
     | '/plataforma/dimob'
     | '/plataforma/locacao'
+    | '/plataforma/nota-fiscal'
     | '/quero-anunciar/$tenantSlug'
     | '/site/$slug'
     | '/visita-checkin/$token'
@@ -2773,9 +2803,12 @@ export interface FileRouteTypes {
     | '/imovel/$slug'
     | '/l/$slug'
     | '/lp/praia-grande'
+    | '/plataforma/assistente-ia'
     | '/plataforma/captacao'
+    | '/plataforma/contratos'
     | '/plataforma/dimob'
     | '/plataforma/locacao'
+    | '/plataforma/nota-fiscal'
     | '/quero-anunciar/$tenantSlug'
     | '/site/$slug'
     | '/visita-checkin/$token'
@@ -3034,9 +3067,12 @@ export interface FileRouteTypes {
     | '/imovel/$slug'
     | '/l/$slug'
     | '/lp/praia-grande'
+    | '/plataforma/assistente-ia'
     | '/plataforma/captacao'
+    | '/plataforma/contratos'
     | '/plataforma/dimob'
     | '/plataforma/locacao'
+    | '/plataforma/nota-fiscal'
     | '/quero-anunciar/$tenantSlug'
     | '/site/$slug'
     | '/visita-checkin/$token'
@@ -3257,9 +3293,12 @@ export interface RootRouteChildren {
   ImovelSlugRoute: typeof ImovelSlugRoute
   LSlugRoute: typeof LSlugRoute
   LpPraiaGrandeRoute: typeof LpPraiaGrandeRoute
+  PlataformaAssistenteIaRoute: typeof PlataformaAssistenteIaRoute
   PlataformaCaptacaoRoute: typeof PlataformaCaptacaoRoute
+  PlataformaContratosRoute: typeof PlataformaContratosRoute
   PlataformaDimobRoute: typeof PlataformaDimobRoute
   PlataformaLocacaoRoute: typeof PlataformaLocacaoRoute
+  PlataformaNotaFiscalRoute: typeof PlataformaNotaFiscalRoute
   QueroAnunciarTenantSlugRoute: typeof QueroAnunciarTenantSlugRoute
   SiteSlugRoute: typeof SiteSlugRoute
   VisitaCheckinTokenRoute: typeof VisitaCheckinTokenRoute
@@ -3620,6 +3659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QueroAnunciarTenantSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plataforma/nota-fiscal': {
+      id: '/plataforma/nota-fiscal'
+      path: '/plataforma/nota-fiscal'
+      fullPath: '/plataforma/nota-fiscal'
+      preLoaderRoute: typeof PlataformaNotaFiscalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/plataforma/locacao': {
       id: '/plataforma/locacao'
       path: '/plataforma/locacao'
@@ -3634,11 +3680,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlataformaDimobRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plataforma/contratos': {
+      id: '/plataforma/contratos'
+      path: '/plataforma/contratos'
+      fullPath: '/plataforma/contratos'
+      preLoaderRoute: typeof PlataformaContratosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/plataforma/captacao': {
       id: '/plataforma/captacao'
       path: '/plataforma/captacao'
       fullPath: '/plataforma/captacao'
       preLoaderRoute: typeof PlataformaCaptacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plataforma/assistente-ia': {
+      id: '/plataforma/assistente-ia'
+      path: '/plataforma/assistente-ia'
+      fullPath: '/plataforma/assistente-ia'
+      preLoaderRoute: typeof PlataformaAssistenteIaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lp/praia-grande': {
@@ -5566,9 +5626,12 @@ const rootRouteChildren: RootRouteChildren = {
   ImovelSlugRoute: ImovelSlugRoute,
   LSlugRoute: LSlugRoute,
   LpPraiaGrandeRoute: LpPraiaGrandeRoute,
+  PlataformaAssistenteIaRoute: PlataformaAssistenteIaRoute,
   PlataformaCaptacaoRoute: PlataformaCaptacaoRoute,
+  PlataformaContratosRoute: PlataformaContratosRoute,
   PlataformaDimobRoute: PlataformaDimobRoute,
   PlataformaLocacaoRoute: PlataformaLocacaoRoute,
+  PlataformaNotaFiscalRoute: PlataformaNotaFiscalRoute,
   QueroAnunciarTenantSlugRoute: QueroAnunciarTenantSlugRoute,
   SiteSlugRoute: SiteSlugRoute,
   VisitaCheckinTokenRoute: VisitaCheckinTokenRoute,
