@@ -44,7 +44,7 @@ import {
 } from "@/components/portal/PaginaGlass";
 import { Fluxograma, type Etapa } from "@/components/portal/Fluxograma";
 
-export const Route = createFileRoute("/plataforma")({
+export const Route = createFileRoute("/plataforma/")({
   head: async () =>
     seoHead({
       seo: await getSeoConfig(),
@@ -65,6 +65,11 @@ type Pilar = {
   inclui: string[];
   fluxo: Etapa[];
   resultado: string;
+  /** Páginas dedicadas (fluxograma) que detalham este módulo. */
+  paginas?: {
+    label: string;
+    to: "/plataforma/locacao" | "/plataforma/dimob" | "/plataforma/captacao";
+  }[];
 };
 
 const PILARES: Pilar[] = [
@@ -87,6 +92,7 @@ const PILARES: Pilar[] = [
       { icon: CalendarCheck, titulo: "Visita", texto: "Agendada e registrada" },
     ],
     resultado: "Negócio encaminhado, sem perder lead",
+    paginas: [{ label: "Ver captação automática", to: "/plataforma/captacao" }],
   },
   {
     id: "financeiro",
@@ -102,6 +108,10 @@ const PILARES: Pilar[] = [
       { icon: BarChart3, titulo: "Relatórios", texto: "Faturamento do período" },
     ],
     resultado: "Fechamento mensal sem surpresa",
+    paginas: [
+      { label: "Administração de locação", to: "/plataforma/locacao" },
+      { label: "DIMOB", to: "/plataforma/dimob" },
+    ],
   },
   {
     id: "marketing",
@@ -254,6 +264,19 @@ function PlataformaPage() {
                       </li>
                     ))}
                   </ul>
+                  {p.paginas && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {p.paginas.map((pg) => (
+                        <Link
+                          key={pg.to}
+                          to={pg.to}
+                          className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                          {pg.label} →
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className={invertido ? "md:order-1" : ""}>
                   <Fluxograma

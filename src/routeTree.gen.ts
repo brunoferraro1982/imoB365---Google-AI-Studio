@@ -17,7 +17,6 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as PoliticaDePrivacidadeRouteImport } from './routes/politica-de-privacidade'
-import { Route as PlataformaRouteImport } from './routes/plataforma'
 import { Route as PlanosRouteImport } from './routes/planos'
 import { Route as PerguntasFrequentesRouteImport } from './routes/perguntas-frequentes'
 import { Route as PendingApprovalRouteImport } from './routes/pending-approval'
@@ -45,6 +44,7 @@ import { Route as AnunciarRouteImport } from './routes/anunciar'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AImob365RouteImport } from './routes/a-imob365'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PlataformaIndexRouteImport } from './routes/plataforma.index'
 import { Route as ContaIndexRouteImport } from './routes/conta.index'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AjudaIndexRouteImport } from './routes/ajuda.index'
@@ -52,6 +52,9 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as VisitaCheckinTokenRouteImport } from './routes/visita-checkin.$token'
 import { Route as SiteSlugRouteImport } from './routes/site.$slug'
 import { Route as QueroAnunciarTenantSlugRouteImport } from './routes/quero-anunciar.$tenantSlug'
+import { Route as PlataformaLocacaoRouteImport } from './routes/plataforma.locacao'
+import { Route as PlataformaDimobRouteImport } from './routes/plataforma.dimob'
+import { Route as PlataformaCaptacaoRouteImport } from './routes/plataforma.captacao'
 import { Route as LpPraiaGrandeRouteImport } from './routes/lp.praia-grande'
 import { Route as LSlugRouteImport } from './routes/l.$slug'
 import { Route as ImovelSlugRouteImport } from './routes/imovel.$slug'
@@ -88,6 +91,7 @@ import { Route as ApiSitemapDotxmlRouteImport } from './routes/api/sitemap[.]xml
 import { Route as AjudaNotaFiscalRouteImport } from './routes/ajuda.nota-fiscal'
 import { Route as AjudaFacebookInstagramRouteImport } from './routes/ajuda.facebook-instagram'
 import { Route as AjudaDocusignRouteImport } from './routes/ajuda.docusign'
+import { Route as AjudaDimobGuiaRouteImport } from './routes/ajuda.dimob-guia'
 import { Route as AjudaDimobRouteImport } from './routes/ajuda.dimob'
 import { Route as AjudaCanvaRouteImport } from './routes/ajuda.canva'
 import { Route as AdminVitrineParceirosRouteImport } from './routes/admin.vitrine-parceiros'
@@ -306,11 +310,6 @@ const PoliticaDePrivacidadeRoute = PoliticaDePrivacidadeRouteImport.update({
   path: '/politica-de-privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PlataformaRoute = PlataformaRouteImport.update({
-  id: '/plataforma',
-  path: '/plataforma',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PlanosRoute = PlanosRouteImport.update({
   id: '/planos',
   path: '/planos',
@@ -447,6 +446,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlataformaIndexRoute = PlataformaIndexRouteImport.update({
+  id: '/plataforma/',
+  path: '/plataforma/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContaIndexRoute = ContaIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -480,6 +484,21 @@ const SiteSlugRoute = SiteSlugRouteImport.update({
 const QueroAnunciarTenantSlugRoute = QueroAnunciarTenantSlugRouteImport.update({
   id: '/quero-anunciar/$tenantSlug',
   path: '/quero-anunciar/$tenantSlug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlataformaLocacaoRoute = PlataformaLocacaoRouteImport.update({
+  id: '/plataforma/locacao',
+  path: '/plataforma/locacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlataformaDimobRoute = PlataformaDimobRouteImport.update({
+  id: '/plataforma/dimob',
+  path: '/plataforma/dimob',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlataformaCaptacaoRoute = PlataformaCaptacaoRouteImport.update({
+  id: '/plataforma/captacao',
+  path: '/plataforma/captacao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LpPraiaGrandeRoute = LpPraiaGrandeRouteImport.update({
@@ -661,6 +680,11 @@ const AjudaFacebookInstagramRoute = AjudaFacebookInstagramRouteImport.update({
 const AjudaDocusignRoute = AjudaDocusignRouteImport.update({
   id: '/ajuda/docusign',
   path: '/ajuda/docusign',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AjudaDimobGuiaRoute = AjudaDimobGuiaRouteImport.update({
+  id: '/ajuda/dimob-guia',
+  path: '/ajuda/dimob-guia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AjudaDimobRoute = AjudaDimobRouteImport.update({
@@ -1644,7 +1668,6 @@ export interface FileRoutesByFullPath {
   '/pending-approval': typeof PendingApprovalRoute
   '/perguntas-frequentes': typeof PerguntasFrequentesRoute
   '/planos': typeof PlanosRoute
-  '/plataforma': typeof PlataformaRoute
   '/politica-de-privacidade': typeof PoliticaDePrivacidadeRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1673,6 +1696,7 @@ export interface FileRoutesByFullPath {
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
   '/ajuda/dimob': typeof AjudaDimobRoute
+  '/ajuda/dimob-guia': typeof AjudaDimobGuiaRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -1709,6 +1733,9 @@ export interface FileRoutesByFullPath {
   '/imovel/$slug': typeof ImovelSlugRoute
   '/l/$slug': typeof LSlugRoute
   '/lp/praia-grande': typeof LpPraiaGrandeRoute
+  '/plataforma/captacao': typeof PlataformaCaptacaoRoute
+  '/plataforma/dimob': typeof PlataformaDimobRoute
+  '/plataforma/locacao': typeof PlataformaLocacaoRoute
   '/quero-anunciar/$tenantSlug': typeof QueroAnunciarTenantSlugRoute
   '/site/$slug': typeof SiteSlugRoute
   '/visita-checkin/$token': typeof VisitaCheckinTokenRoute
@@ -1716,6 +1743,7 @@ export interface FileRoutesByFullPath {
   '/ajuda/': typeof AjudaIndexRoute
   '/app/': typeof AppIndexRoute
   '/conta/': typeof ContaIndexRoute
+  '/plataforma/': typeof PlataformaIndexRoute
   '/admin/atendimento/painel': typeof AdminAtendimentoPainelRoute
   '/admin/corretores/$id': typeof AdminCorretoresIdRoute
   '/admin/tenants/$id': typeof AdminTenantsIdRoute
@@ -1899,7 +1927,6 @@ export interface FileRoutesByTo {
   '/pending-approval': typeof PendingApprovalRoute
   '/perguntas-frequentes': typeof PerguntasFrequentesRoute
   '/planos': typeof PlanosRoute
-  '/plataforma': typeof PlataformaRoute
   '/politica-de-privacidade': typeof PoliticaDePrivacidadeRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -1928,6 +1955,7 @@ export interface FileRoutesByTo {
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
   '/ajuda/dimob': typeof AjudaDimobRoute
+  '/ajuda/dimob-guia': typeof AjudaDimobGuiaRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -1962,6 +1990,9 @@ export interface FileRoutesByTo {
   '/imovel/$slug': typeof ImovelSlugRoute
   '/l/$slug': typeof LSlugRoute
   '/lp/praia-grande': typeof LpPraiaGrandeRoute
+  '/plataforma/captacao': typeof PlataformaCaptacaoRoute
+  '/plataforma/dimob': typeof PlataformaDimobRoute
+  '/plataforma/locacao': typeof PlataformaLocacaoRoute
   '/quero-anunciar/$tenantSlug': typeof QueroAnunciarTenantSlugRoute
   '/site/$slug': typeof SiteSlugRoute
   '/visita-checkin/$token': typeof VisitaCheckinTokenRoute
@@ -1969,6 +2000,7 @@ export interface FileRoutesByTo {
   '/ajuda': typeof AjudaIndexRoute
   '/app': typeof AppIndexRoute
   '/conta': typeof ContaIndexRoute
+  '/plataforma': typeof PlataformaIndexRoute
   '/admin/atendimento/painel': typeof AdminAtendimentoPainelRoute
   '/admin/corretores/$id': typeof AdminCorretoresIdRoute
   '/admin/tenants/$id': typeof AdminTenantsIdRoute
@@ -2155,7 +2187,6 @@ export interface FileRoutesById {
   '/pending-approval': typeof PendingApprovalRoute
   '/perguntas-frequentes': typeof PerguntasFrequentesRoute
   '/planos': typeof PlanosRoute
-  '/plataforma': typeof PlataformaRoute
   '/politica-de-privacidade': typeof PoliticaDePrivacidadeRoute
   '/privacidade': typeof PrivacidadeRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -2184,6 +2215,7 @@ export interface FileRoutesById {
   '/admin/vitrine-parceiros': typeof AdminVitrineParceirosRoute
   '/ajuda/canva': typeof AjudaCanvaRoute
   '/ajuda/dimob': typeof AjudaDimobRoute
+  '/ajuda/dimob-guia': typeof AjudaDimobGuiaRoute
   '/ajuda/docusign': typeof AjudaDocusignRoute
   '/ajuda/facebook-instagram': typeof AjudaFacebookInstagramRoute
   '/ajuda/nota-fiscal': typeof AjudaNotaFiscalRoute
@@ -2220,6 +2252,9 @@ export interface FileRoutesById {
   '/imovel/$slug': typeof ImovelSlugRoute
   '/l/$slug': typeof LSlugRoute
   '/lp/praia-grande': typeof LpPraiaGrandeRoute
+  '/plataforma/captacao': typeof PlataformaCaptacaoRoute
+  '/plataforma/dimob': typeof PlataformaDimobRoute
+  '/plataforma/locacao': typeof PlataformaLocacaoRoute
   '/quero-anunciar/$tenantSlug': typeof QueroAnunciarTenantSlugRoute
   '/site/$slug': typeof SiteSlugRoute
   '/visita-checkin/$token': typeof VisitaCheckinTokenRoute
@@ -2227,6 +2262,7 @@ export interface FileRoutesById {
   '/ajuda/': typeof AjudaIndexRoute
   '/app/': typeof AppIndexRoute
   '/conta/': typeof ContaIndexRoute
+  '/plataforma/': typeof PlataformaIndexRoute
   '/admin/atendimento/painel': typeof AdminAtendimentoPainelRoute
   '/admin/corretores/$id': typeof AdminCorretoresIdRoute
   '/admin/tenants_/$id': typeof AdminTenantsIdRoute
@@ -2415,7 +2451,6 @@ export interface FileRouteTypes {
     | '/pending-approval'
     | '/perguntas-frequentes'
     | '/planos'
-    | '/plataforma'
     | '/politica-de-privacidade'
     | '/privacidade'
     | '/reset-password'
@@ -2444,6 +2479,7 @@ export interface FileRouteTypes {
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
     | '/ajuda/dimob'
+    | '/ajuda/dimob-guia'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -2480,6 +2516,9 @@ export interface FileRouteTypes {
     | '/imovel/$slug'
     | '/l/$slug'
     | '/lp/praia-grande'
+    | '/plataforma/captacao'
+    | '/plataforma/dimob'
+    | '/plataforma/locacao'
     | '/quero-anunciar/$tenantSlug'
     | '/site/$slug'
     | '/visita-checkin/$token'
@@ -2487,6 +2526,7 @@ export interface FileRouteTypes {
     | '/ajuda/'
     | '/app/'
     | '/conta/'
+    | '/plataforma/'
     | '/admin/atendimento/painel'
     | '/admin/corretores/$id'
     | '/admin/tenants/$id'
@@ -2670,7 +2710,6 @@ export interface FileRouteTypes {
     | '/pending-approval'
     | '/perguntas-frequentes'
     | '/planos'
-    | '/plataforma'
     | '/politica-de-privacidade'
     | '/privacidade'
     | '/reset-password'
@@ -2699,6 +2738,7 @@ export interface FileRouteTypes {
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
     | '/ajuda/dimob'
+    | '/ajuda/dimob-guia'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -2733,6 +2773,9 @@ export interface FileRouteTypes {
     | '/imovel/$slug'
     | '/l/$slug'
     | '/lp/praia-grande'
+    | '/plataforma/captacao'
+    | '/plataforma/dimob'
+    | '/plataforma/locacao'
     | '/quero-anunciar/$tenantSlug'
     | '/site/$slug'
     | '/visita-checkin/$token'
@@ -2740,6 +2783,7 @@ export interface FileRouteTypes {
     | '/ajuda'
     | '/app'
     | '/conta'
+    | '/plataforma'
     | '/admin/atendimento/painel'
     | '/admin/corretores/$id'
     | '/admin/tenants/$id'
@@ -2925,7 +2969,6 @@ export interface FileRouteTypes {
     | '/pending-approval'
     | '/perguntas-frequentes'
     | '/planos'
-    | '/plataforma'
     | '/politica-de-privacidade'
     | '/privacidade'
     | '/reset-password'
@@ -2954,6 +2997,7 @@ export interface FileRouteTypes {
     | '/admin/vitrine-parceiros'
     | '/ajuda/canva'
     | '/ajuda/dimob'
+    | '/ajuda/dimob-guia'
     | '/ajuda/docusign'
     | '/ajuda/facebook-instagram'
     | '/ajuda/nota-fiscal'
@@ -2990,6 +3034,9 @@ export interface FileRouteTypes {
     | '/imovel/$slug'
     | '/l/$slug'
     | '/lp/praia-grande'
+    | '/plataforma/captacao'
+    | '/plataforma/dimob'
+    | '/plataforma/locacao'
     | '/quero-anunciar/$tenantSlug'
     | '/site/$slug'
     | '/visita-checkin/$token'
@@ -2997,6 +3044,7 @@ export interface FileRouteTypes {
     | '/ajuda/'
     | '/app/'
     | '/conta/'
+    | '/plataforma/'
     | '/admin/atendimento/painel'
     | '/admin/corretores/$id'
     | '/admin/tenants_/$id'
@@ -3184,7 +3232,6 @@ export interface RootRouteChildren {
   PendingApprovalRoute: typeof PendingApprovalRoute
   PerguntasFrequentesRoute: typeof PerguntasFrequentesRoute
   PlanosRoute: typeof PlanosRoute
-  PlataformaRoute: typeof PlataformaRoute
   PoliticaDePrivacidadeRoute: typeof PoliticaDePrivacidadeRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -3195,6 +3242,7 @@ export interface RootRouteChildren {
   TermosRoute: typeof TermosRoute
   AjudaCanvaRoute: typeof AjudaCanvaRoute
   AjudaDimobRoute: typeof AjudaDimobRoute
+  AjudaDimobGuiaRoute: typeof AjudaDimobGuiaRoute
   AjudaDocusignRoute: typeof AjudaDocusignRoute
   AjudaFacebookInstagramRoute: typeof AjudaFacebookInstagramRoute
   AjudaNotaFiscalRoute: typeof AjudaNotaFiscalRoute
@@ -3209,10 +3257,14 @@ export interface RootRouteChildren {
   ImovelSlugRoute: typeof ImovelSlugRoute
   LSlugRoute: typeof LSlugRoute
   LpPraiaGrandeRoute: typeof LpPraiaGrandeRoute
+  PlataformaCaptacaoRoute: typeof PlataformaCaptacaoRoute
+  PlataformaDimobRoute: typeof PlataformaDimobRoute
+  PlataformaLocacaoRoute: typeof PlataformaLocacaoRoute
   QueroAnunciarTenantSlugRoute: typeof QueroAnunciarTenantSlugRoute
   SiteSlugRoute: typeof SiteSlugRoute
   VisitaCheckinTokenRoute: typeof VisitaCheckinTokenRoute
   AjudaIndexRoute: typeof AjudaIndexRoute
+  PlataformaIndexRoute: typeof PlataformaIndexRoute
   ApiAiAssistenteRoute: typeof ApiAiAssistenteRoute
   ApiAiSugestaoChamadoRoute: typeof ApiAiSugestaoChamadoRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
@@ -3321,13 +3373,6 @@ declare module '@tanstack/react-router' {
       path: '/politica-de-privacidade'
       fullPath: '/politica-de-privacidade'
       preLoaderRoute: typeof PoliticaDePrivacidadeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/plataforma': {
-      id: '/plataforma'
-      path: '/plataforma'
-      fullPath: '/plataforma'
-      preLoaderRoute: typeof PlataformaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/planos': {
@@ -3519,6 +3564,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/plataforma/': {
+      id: '/plataforma/'
+      path: '/plataforma'
+      fullPath: '/plataforma/'
+      preLoaderRoute: typeof PlataformaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/conta/': {
       id: '/conta/'
       path: '/'
@@ -3566,6 +3618,27 @@ declare module '@tanstack/react-router' {
       path: '/quero-anunciar/$tenantSlug'
       fullPath: '/quero-anunciar/$tenantSlug'
       preLoaderRoute: typeof QueroAnunciarTenantSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plataforma/locacao': {
+      id: '/plataforma/locacao'
+      path: '/plataforma/locacao'
+      fullPath: '/plataforma/locacao'
+      preLoaderRoute: typeof PlataformaLocacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plataforma/dimob': {
+      id: '/plataforma/dimob'
+      path: '/plataforma/dimob'
+      fullPath: '/plataforma/dimob'
+      preLoaderRoute: typeof PlataformaDimobRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plataforma/captacao': {
+      id: '/plataforma/captacao'
+      path: '/plataforma/captacao'
+      fullPath: '/plataforma/captacao'
+      preLoaderRoute: typeof PlataformaCaptacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lp/praia-grande': {
@@ -3818,6 +3891,13 @@ declare module '@tanstack/react-router' {
       path: '/ajuda/docusign'
       fullPath: '/ajuda/docusign'
       preLoaderRoute: typeof AjudaDocusignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ajuda/dimob-guia': {
+      id: '/ajuda/dimob-guia'
+      path: '/ajuda/dimob-guia'
+      fullPath: '/ajuda/dimob-guia'
+      preLoaderRoute: typeof AjudaDimobGuiaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ajuda/dimob': {
@@ -5461,7 +5541,6 @@ const rootRouteChildren: RootRouteChildren = {
   PendingApprovalRoute: PendingApprovalRoute,
   PerguntasFrequentesRoute: PerguntasFrequentesRoute,
   PlanosRoute: PlanosRoute,
-  PlataformaRoute: PlataformaRoute,
   PoliticaDePrivacidadeRoute: PoliticaDePrivacidadeRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -5472,6 +5551,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermosRoute: TermosRoute,
   AjudaCanvaRoute: AjudaCanvaRoute,
   AjudaDimobRoute: AjudaDimobRoute,
+  AjudaDimobGuiaRoute: AjudaDimobGuiaRoute,
   AjudaDocusignRoute: AjudaDocusignRoute,
   AjudaFacebookInstagramRoute: AjudaFacebookInstagramRoute,
   AjudaNotaFiscalRoute: AjudaNotaFiscalRoute,
@@ -5486,10 +5566,14 @@ const rootRouteChildren: RootRouteChildren = {
   ImovelSlugRoute: ImovelSlugRoute,
   LSlugRoute: LSlugRoute,
   LpPraiaGrandeRoute: LpPraiaGrandeRoute,
+  PlataformaCaptacaoRoute: PlataformaCaptacaoRoute,
+  PlataformaDimobRoute: PlataformaDimobRoute,
+  PlataformaLocacaoRoute: PlataformaLocacaoRoute,
   QueroAnunciarTenantSlugRoute: QueroAnunciarTenantSlugRoute,
   SiteSlugRoute: SiteSlugRoute,
   VisitaCheckinTokenRoute: VisitaCheckinTokenRoute,
   AjudaIndexRoute: AjudaIndexRoute,
+  PlataformaIndexRoute: PlataformaIndexRoute,
   ApiAiAssistenteRoute: ApiAiAssistenteRoute,
   ApiAiSugestaoChamadoRoute: ApiAiSugestaoChamadoRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
