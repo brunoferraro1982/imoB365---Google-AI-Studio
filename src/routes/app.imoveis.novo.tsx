@@ -15,7 +15,10 @@ export const Route = createFileRoute("/app/imoveis/novo")({
 function NovoImovel() {
   const { user, tenantId } = useAuth();
   const navigate = useNavigate();
-  const { savedId, saving, hasUserSaved, save } = useImovelDraft(tenantId, user?.id);
+  const { savedId, initialData, ready, saving, hasUserSaved, save } = useImovelDraft(
+    tenantId,
+    user?.id,
+  );
   const [publicado, setPublicado] = useState(false);
 
   return (
@@ -30,13 +33,19 @@ function NovoImovel() {
 
       <ImovelFotosSection imovelId={savedId} tenantId={tenantId} />
 
-      <ImovelForm
-        onSubmit={save}
-        submitLabel={hasUserSaved ? "Salvar alterações" : "Criar imóvel"}
-        submitting={saving}
-        mode={hasUserSaved ? "edit" : "create"}
-        onDataChange={(d) => setPublicado(d.publicado)}
-      />
+      {/* Só monta o formulário depois de carregar o rascunho, pra que os dados
+          já salvos entrem nos campos (initial é lido uma única vez, na montagem). */}
+      {ready && (
+        <ImovelForm
+          key={savedId ?? "sem-rascunho"}
+          initial={initialData ?? undefined}
+          onSubmit={save}
+          submitLabel={hasUserSaved ? "Salvar alterações" : "Criar imóvel"}
+          submitting={saving}
+          mode={hasUserSaved ? "edit" : "create"}
+          onDataChange={(d) => setPublicado(d.publicado)}
+        />
+      )}
 
       {hasUserSaved && savedId && publicado && (
         <div className="mt-6">

@@ -51,7 +51,10 @@ const ALL_STEPS: { key: StepKey; label: string; icon: typeof Camera }[] = [
 function AssistenteImovel() {
   const { user, tenantId } = useAuth();
   const navigate = useNavigate();
-  const { savedId, saving, hasUserSaved, save } = useImovelDraft(tenantId, user?.id);
+  const { savedId, initialData, ready, saving, hasUserSaved, save } = useImovelDraft(
+    tenantId,
+    user?.id,
+  );
   const fetchMetaStatus = useServerFn(getMetaConnectionStatus);
   const [stepIndex, setStepIndex] = useState(0);
   const [finalidade, setFinalidade] = useState("venda");
@@ -72,6 +75,17 @@ function AssistenteImovel() {
         .filter((s) => s.key !== "redes_sociais" || metaConectado),
     [finalidade, hasCustomFields, metaConectado],
   );
+
+  // Ao trocar a finalidade a lista de etapas muda de tamanho (Condições some em
+  // locação). Mantém o índice dentro da lista pra não apontar pra uma etapa fora.
+  useEffect(() => {
+    if (stepIndex > steps.length - 1) setStepIndex(steps.length - 1);
+  }, [stepIndex, steps.length]);
+
+  // Quando o rascunho carrega com dados salvos, a etapa de finalidade acompanha o valor salvo.
+  useEffect(() => {
+    if (initialData) setFinalidade(initialData.finalidade);
+  }, [initialData]);
 
   const current = steps[Math.min(stepIndex, steps.length - 1)];
   const isFirst = stepIndex === 0;
@@ -155,17 +169,21 @@ function AssistenteImovel() {
         {savedId && <ImovelRedesSociaisSection imovelId={savedId} tenantId={tenantId} />}
       </div>
       <div hidden={current.key === "fotos" || current.key === "redes_sociais"}>
-        <ImovelForm
-          activeSection={
-            current.key === "fotos" || current.key === "redes_sociais" ? "principal" : current.key
-          }
-          onSubmit={handleSubmit}
-          submitLabel={hasUserSaved ? "Salvar alterações" : "Criar imóvel"}
-          submitting={saving}
-          mode={hasUserSaved ? "edit" : "create"}
-          onDataChange={(d) => setFinalidade(d.finalidade)}
-          onCustomFieldsCountChange={(n) => setHasCustomFields(n > 0)}
-        />
+        {ready && (
+          <ImovelForm
+            key={savedId ?? "sem-rascunho"}
+            initial={initialData ?? undefined}
+            activeSection={
+              current.key === "fotos" || current.key === "redes_sociais" ? "principal" : current.key
+            }
+            onSubmit={handleSubmit}
+            submitLabel={hasUserSaved ? "Salvar alterações" : "Criar imóvel"}
+            submitting={saving}
+            mode={hasUserSaved ? "edit" : "create"}
+            onDataChange={(d) => setFinalidade(d.finalidade)}
+            onCustomFieldsCountChange={(n) => setHasCustomFields(n > 0)}
+          />
+        )}
       </div>
 
       <div className="mt-6 flex items-center justify-between">
